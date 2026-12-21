@@ -818,9 +818,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
-        } else if (requestCode == REQUEST_POST_NOTIFICATIONS_PERMISSION && grantResults.length > 0 &&
-            grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Termux notifications are disabled. You can enable them in Android App Settings.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -830,6 +827,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onRequestPermissionsResult: requestCode: " + requestCode + ", permissions: "  + Arrays.toString(permissions) + ", grantResults: "  + Arrays.toString(grantResults));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
+        } else if (requestCode == REQUEST_POST_NOTIFICATIONS_PERMISSION && grantResults.length > 0 &&
+            grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Termux notifications are disabled. You can enable them in Android App Settings.", Toast.LENGTH_LONG).show();
         }
     }
 
