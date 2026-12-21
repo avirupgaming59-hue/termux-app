@@ -5,9 +5,11 @@ on:
     branches:
       - master
       - 'github-releases/**'
+      - 'custom-background-arm64'
   pull_request:
     branches:
       - master
+      - 'custom-background-arm64'
 
 jobs:
   build:
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package_variant: [ apt-android-7, apt-android-5 ]
+        package_variant: [ apt-android-7 ]
 
     steps:
       - name: Clone repository
