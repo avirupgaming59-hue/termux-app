@@ -11,6 +11,7 @@ import android.webkit.WebViewClient;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.shared.termux.TermuxConstants;
@@ -62,16 +63,21 @@ public final class HelpActivity extends AppCompatActivity {
                 setContentView(mWebView);
             }
         });
-        mWebView.loadUrl(TermuxConstants.TERMUX_WIKI_URL);
-    }
+        // Use AndroidX dispatch so predictive/system back gestures work on newer Android versions.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (mWebView != null && mWebView.canGoBack()) {
+                    mWebView.goBack();
+                } else {
+                    // Let the activity's normal back handling finish the screen when there is no history.
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
 
-    @Override
-    public void onBackPressed() {
-        if (mWebView.canGoBack()) {
-            mWebView.goBack();
-        } else {
-            super.onBackPressed();
-        }
+        mWebView.loadUrl(TermuxConstants.TERMUX_WIKI_URL);
     }
 
 }
