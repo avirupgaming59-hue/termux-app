@@ -6,7 +6,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
@@ -27,6 +31,9 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
+
+import java.io.IOException;
+import java.io.InputStream;
 import android.view.autofill.AutofillManager;
 import android.view.autofill.AutofillValue;
 import android.view.inputmethod.BaseInputConnection;
@@ -133,8 +140,15 @@ public final class TerminalView extends View {
 
     private static final String LOG_TAG = "TerminalView";
 
+    /** Optional wallpaper drawn below terminal cells with the default background color. */
+    private Bitmap mTerminalBackgroundBitmap;
+    private final Paint mTerminalBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Rect mTerminalBackgroundSourceRect = new Rect();
+    private final Rect mTerminalBackgroundDestinationRect = new Rect();
+
     public TerminalView(Context context, AttributeSet attributes) { // NO_UCD (unused code)
         super(context, attributes);
+        loadTerminalBackground(context);
         mGestureRecognizer = new GestureAndScaleRecognizer(context, new GestureAndScaleRecognizer.Listener() {
 
             boolean scrolledWithFinger;
@@ -1018,11 +1032,49 @@ public final class TerminalView extends View {
         }
     }
 
+    private void loadTerminalBackground(Context context) {
+        try (InputStream input = context.getAssets().open("termux_background.webp")) {
+            mTerminalBackgroundBitmap = BitmapFactory.decodeStream(input);
+        } catch (IOException | RuntimeException exception) {
+            // Keep the terminal usable with its original black fallback if the asset is unavailable.
+            mTerminalBackgroundBitmap = null;
+        }
+    }
+
+    private void drawTerminalBackground(Canvas canvas) {
+        final Bitmap bitmap = mTerminalBackgroundBitmap;
+        final int viewWidth = getWidth();
+        final int viewHeight = getHeight();
+
+        if (bitmap == null || bitmap.isRecycled() || viewWidth <= 0 || viewHeight <= 0) {
+            canvas.drawColor(0xFF000000);
+            return;
+        }
+
+        // Center-crop the wallpaper to fill the terminal view without distorting its aspect ratio.
+        final float viewAspect = (float) viewWidth / (float) viewHeight;
+        final float bitmapAspect = (float) bitmap.getWidth() / (float) bitmap.getHeight();
+        if (bitmapAspect > viewAspect) {
+            final int cropWidth = Math.max(1, Math.min(bitmap.getWidth(), Math.round(bitmap.getHeight() * viewAspect)));
+            final int left = (bitmap.getWidth() - cropWidth) / 2;
+            mTerminalBackgroundSourceRect.set(left, 0, left + cropWidth, bitmap.getHeight());
+        } else {
+            final int cropHeight = Math.max(1, Math.min(bitmap.getHeight(), Math.round(bitmap.getWidth() / viewAspect)));
+            final int top = (bitmap.getHeight() - cropHeight) / 2;
+            mTerminalBackgroundSourceRect.set(0, top, bitmap.getWidth(), top + cropHeight);
+        }
+
+        mTerminalBackgroundDestinationRect.set(0, 0, viewWidth, viewHeight);
+        canvas.drawBitmap(bitmap, mTerminalBackgroundSourceRect, mTerminalBackgroundDestinationRect, mTerminalBackgroundPaint);
+
+        // A translucent black layer keeps terminal text readable while preserving the image.
+        canvas.drawColor(0x59000000);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
-        if (mEmulator == null) {
-            canvas.drawColor(0XFF000000);
-        } else {
+        drawTerminalBackground(canvas);
+        if (mEmulator != null) {
             // render the terminal view and highlight any selected text
             int[] sel = mDefaultSelectors;
             if (mTextSelectionCursorController != null) {

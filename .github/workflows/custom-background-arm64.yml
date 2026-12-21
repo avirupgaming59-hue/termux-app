@@ -1,0 +1,121 @@
+name: Termux Custom Background ARM64
+
+on:
+  push:
+    branches:
+      - custom-background-arm64
+    paths:
+      - "terminal-view/**"
+      - "app/**"
+      - "build-support/termux-background/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/custom-background-arm64.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: termux-custom-background-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unit tests and ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TERMUX_PACKAGE_VARIANT: apt-android-7
+      TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: "1"
+
+    steps:
+      - name: Checkout source without persisted credentials
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Validate wallpaper fragments and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x ./gradlew
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+
+          parts = sorted(Path("build-support/termux-background").glob("part-*.b64"))
+          if len(parts) != 10:
+              raise SystemExit(f"Expected 10 wallpaper fragments, found {len(parts)}")
+          encoded = "".join(p.read_text(encoding="ascii").strip() for p in parts)
+          try:
+              data = base64.b64decode(encoded, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"Wallpaper Base64 validation failed: {exc}")
+          if len(data) < 1000 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+              raise SystemExit("Wallpaper data is not a valid WEBP container")
+          expected = "f1bc296f229090dcc42119de8349432033a0f0054c0d3e0255561a6612145389"
+          actual = hashlib.sha256(data).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Wallpaper SHA-256 mismatch: {actual}")
+          print(f"Wallpaper validated: {len(data)} bytes; SHA-256 {actual}")
+          PY
+
+      - name: Run unit tests and build Android 7+ APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_VERSION="$(grep -m 1 -E 'versionName "[^"]+"$' ./app/build.gradle | sed -E 's/.*versionName "([^"]+)".*/\1/')"
+          export TERMUX_APP_VERSION_NAME="${CURRENT_VERSION}+custombg.${GITHUB_SHA:0:7}"
+          export TERMUX_APK_VERSION_TAG="v${TERMUX_APP_VERSION_NAME}-apt-android-7-custom-bg-debug"
+          ./gradlew --no-daemon --stacktrace test assembleDebug
+          test -s terminal-view/src/main/assets/termux_background.webp
+          file terminal-view/src/main/assets/termux_background.webp
+
+      - name: Verify ARM64 APK signature and generate checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find app/build/outputs/apk/debug -type f -name '*_arm64-v8a.apk' -print -quit)"
+          if [ -z "$APK_PATH" ]; then
+            echo "ARM64 APK was not generated."
+            find app/build/outputs/apk -maxdepth 4 -type f -print || true
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Android apksigner was not found in the installed SDK."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+
+          mkdir -p dist
+          cp "$APK_PATH" dist/Termux-custom-background-arm64-v8a-debug.apk
+          sha256sum dist/Termux-custom-background-arm64-v8a-debug.apk > dist/SHA256SUMS.txt
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Variant: apt-android-7"
+            echo "ABI: arm64-v8a"
+            echo "Build: debug, repository test key"
+            echo "apksigner verification: passed"
+          } > dist/BUILD_INFO.txt
+
+      - name: Upload verified ARM64 APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-custom-background-arm64-v8a
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

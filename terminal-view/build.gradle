@@ -61,3 +61,53 @@ afterEvaluate {
     }
 }
 
+
+
+/*
+ * Reconstruct the bundled terminal wallpaper from text-only Base64 fragments.
+ * The fragments are checked into the repository so the binary asset can be
+ * regenerated deterministically on every clean CI build.
+ */
+def encodedBackgroundDir = rootProject.file("build-support/termux-background")
+def backgroundAsset = file("src/main/assets/termux_background.webp")
+
+tasks.register("prepareTermuxBackgroundAsset") {
+    inputs.files(fileTree(encodedBackgroundDir) { include "part-*.b64" })
+    outputs.file(backgroundAsset)
+
+    doLast {
+        def parts = fileTree(encodedBackgroundDir).matching { include "part-*.b64" }.files.sort { it.name }
+        if (parts.size() != 10) {
+            throw new GradleException("Expected exactly 10 wallpaper fragments, found " + parts.size())
+        }
+
+        def encoded = parts.collect { it.getText("UTF-8").trim() }.join("")
+        byte[] decoded
+        try {
+            decoded = java.util.Base64.getDecoder().decode(encoded)
+        } catch (IllegalArgumentException exception) {
+            throw new GradleException("Invalid Base64 terminal wallpaper data", exception)
+        }
+
+        if (decoded.length < 1000 ||
+            new String(decoded, 0, 4, "US-ASCII") != "RIFF" ||
+            new String(decoded, 8, 4, "US-ASCII") != "WEBP") {
+            throw new GradleException("Decoded terminal wallpaper is not a valid WEBP container")
+        }
+
+        def digest = java.security.MessageDigest.getInstance("SHA-256").digest(decoded)
+        def actualSha256 = digest.collect { String.format("%02x", it & 0xff) }.join()
+        def expectedSha256 = "f1bc296f229090dcc42119de8349432033a0f0054c0d3e0255561a6612145389"
+        if (actualSha256 != expectedSha256) {
+            throw new GradleException("Terminal wallpaper SHA-256 mismatch: " + actualSha256)
+        }
+
+        backgroundAsset.parentFile.mkdirs()
+        backgroundAsset.bytes = decoded
+        logger.lifecycle("Prepared and checksum-verified terminal wallpaper: " + decoded.length + " bytes")
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareTermuxBackgroundAsset")
+}
