@@ -338,12 +338,50 @@ final class TermuxInstaller {
                     // Create "Android/data/com.termux" symlinks
                     File[] dirs = context.getExternalFilesDirs(null);
                     if (dirs != null && dirs.length > 0) {
+                        File removableSdCardDataDir = null;
+
                         for (int i = 0; i < dirs.length; i++) {
                             File dir = dirs[i];
                             if (dir == null) continue;
+
                             String symlinkName = "external-" + i;
                             Logger.logInfo(LOG_TAG, "Setting up storage symlinks at ~/storage/" + symlinkName + " for \"" + dir.getAbsolutePath() + "\".");
                             Os.symlink(dir.getAbsolutePath(), new File(storageDir, symlinkName).getAbsolutePath());
+
+                            // Keep a portable-storage data folder separate from Termux's executable
+                            // private prefix. Android may unmount removable media at any time.
+                            if (removableSdCardDataDir == null &&
+                                Environment.isExternalStorageRemovable(dir) &&
+                                Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir))) {
+                                File dataDir = new File(dir, "TermuxData");
+                                if (dataDir.isDirectory() || dataDir.mkdirs()) {
+                                    removableSdCardDataDir = dataDir;
+                                } else {
+                                    Logger.logWarn(LOG_TAG, "Could not create Termux data directory on removable storage: " + dataDir.getAbsolutePath());
+                                }
+                            }
+                        }
+
+                        // Expose only Termux's app-specific area on the removable SD card.
+                        // Shared SD-card roots remain protected by Android's storage sandbox.
+                        if (removableSdCardDataDir != null) {
+                            File[] dataFolders = new File[] {
+                                new File(removableSdCardDataDir, "Projects"),
+                                new File(removableSdCardDataDir, "Downloads"),
+                                new File(removableSdCardDataDir, "Backups"),
+                                new File(removableSdCardDataDir, "Shared")
+                            };
+                            for (File dataFolder : dataFolders) {
+                                if (!dataFolder.isDirectory() && !dataFolder.mkdirs()) {
+                                    Logger.logWarn(LOG_TAG, "Could not create SD-card data folder: " + dataFolder.getAbsolutePath());
+                                }
+                            }
+
+                            File sdCardLink = new File(storageDir, "sdcard");
+                            Logger.logInfo(LOG_TAG, "Setting up removable SD-card data link at ~/storage/sdcard for \"" + removableSdCardDataDir.getAbsolutePath() + "\".");
+                            Os.symlink(removableSdCardDataDir.getAbsolutePath(), sdCardLink.getAbsolutePath());
+                        } else {
+                            Logger.logInfo(LOG_TAG, "No mounted removable SD card app-specific directory was returned by Android.");
                         }
                     }
 

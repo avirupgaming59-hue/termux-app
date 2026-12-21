@@ -21,3 +21,24 @@ The CI output is a debug APK signed with the repository's existing test/debug ke
 ## Security scope
 
 The workflow limits GitHub token permissions to repository contents read-only, disables persisted checkout credentials, does not expose secrets, runs unit tests, verifies APK signing, and records a SHA-256 checksum. This is a build-hardening baseline, not proof that the entire upstream application is vulnerability-free or that every runtime path has been device-tested.
+
+
+## Transparent bottom terminal toolbar
+
+The terminal toolbar ViewPager and Extra Keys container use transparent backgrounds. Individual key press feedback and active-key colors remain unchanged.
+
+## Removable SD-card data folder
+
+After installing this build, run `termux-setup-storage` once and grant the requested storage permission. When Android reports a mounted removable SD card through `getExternalFilesDirs()`, Termux creates:
+
+```
+~/storage/sdcard/
+  Projects/
+  Downloads/
+  Backups/
+  Shared/
+```
+
+This is the app-specific Termux data area on the SD card. It is available to the Termux shell without root. The existing `~/storage/external-0`, `external-1`, etc. links are retained.
+
+**Important Android limits:** this is not the full SD-card root. Android restricts direct access to arbitrary SD-card folders for shell processes. The SD-card shared filesystem also does not support normal Linux executable and symlink behavior, so keep `$PREFIX`, packages, executables, and the main private `$HOME` on internal app storage. Use `~/storage/sdcard` for portable data such as projects, downloads, backups, and shared files. Android deletes app-specific external files when the app is uninstalled, and the link is unavailable while the card is unmounted. Back up important data before uninstalling or formatting the card.
