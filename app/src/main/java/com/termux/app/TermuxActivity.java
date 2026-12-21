@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -8,8 +9,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.ServiceConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.ContextMenu;
@@ -62,6 +65,7 @@ import com.termux.view.TerminalViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
@@ -193,6 +197,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
 
     private static final String LOG_TAG = "TermuxActivity";
+    private static final int REQUEST_POST_NOTIFICATIONS_PERMISSION = 3001;
+    private static final String RUNTIME_PERMISSION_PREFERENCES = "termux_runtime_permissions";
+    private static final String KEY_POST_NOTIFICATIONS_REQUESTED = "post_notifications_requested";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -254,6 +261,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registerForContextMenu(mTerminalView);
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
+
+        requestPostNotificationsPermissionIfNeeded();
 
         try {
             // Start the {@link TermuxService} and make it run regardless of who is bound to it
@@ -765,6 +774,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * termux needs to be granted legacy WRITE_EXTERNAL_STORAGE or MANAGE_EXTERNAL_STORAGE permissions
      * if targeting targetSdkVersion 30 (android 11) and running on sdk 30 (android 11) and higher.
      */
+    private void requestPostNotificationsPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        android.content.SharedPreferences permissionPreferences = getSharedPreferences(RUNTIME_PERMISSION_PREFERENCES, MODE_PRIVATE);
+        if (permissionPreferences.getBoolean(KEY_POST_NOTIFICATIONS_REQUESTED, false)) return;
+
+        // Ask once. If declined, the user can enable notifications later in Android App Settings.
+        permissionPreferences.edit().putBoolean(KEY_POST_NOTIFICATIONS_REQUESTED, true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_POST_NOTIFICATIONS_PERMISSION);
+    }
+
     public void requestStoragePermission(boolean isPermissionCallback) {
         new Thread() {
             @Override
@@ -795,6 +818,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
+        } else if (requestCode == REQUEST_POST_NOTIFICATIONS_PERMISSION && grantResults.length > 0 &&
+            grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Termux notifications are disabled. You can enable them in Android App Settings.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -921,7 +947,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
         intentFilter.addAction(TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS);
 
-        registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);
+        ContextCompat.registerReceiver(this, mTermuxActivityBroadcastReceiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     private void unregisterTermuxActivityBroadcastReceiver() {

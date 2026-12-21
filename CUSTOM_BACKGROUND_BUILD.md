@@ -47,3 +47,17 @@ This is the app-specific Termux data area on the SD card. It is available to the
 ## Non-destructive storage setup
 
 Storage setup creates the `~/storage` folder when needed and adds links only where the destination path is unused. It does not clear the folder, delete existing files, replace an existing link, or overwrite a user-created directory. If a destination name is already occupied, it is preserved and the setup logs that the link was skipped.
+
+
+## Current Android target and compatibility
+
+- The application keeps `minSdkVersion=21`; Android 11/API 30 remains above the minimum supported API.
+- The application targets Android 16/API 36 and compiles against SDK 36. This addresses the current Google Play target-API baseline for new submissions and updates, but does not guarantee Play Console approval or remove every Play Protect warning by itself.
+- Android 13+ may ask once for notification permission. If declined, terminal sessions can still run, but notifications may be hidden from the notification drawer until enabled from Android App Settings.
+- Android 14+ foreground services declare the `specialUse` type because they keep user-started terminal sessions and commands alive. Internal activity broadcasts are registered as not exported; package-change system broadcasts explicitly declare their exposure.
+- Notification PendingIntents use immutable flags on Android 6+.
+- CI runs unit tests, Android Lint, checks the packaged minimum/target SDK, verifies the ARM64 APK signature, and records its SHA-256.
+
+## Security and release-signing limits
+
+The workflow artifact is a debug APK signed with the repository's public test key. It is suitable for build verification/testing but is not a private release identity. A production signature must be made with a private keystore kept off the repository. Android Lint and build checks are not a complete penetration test or device-level security certification; the final build still needs real-device testing, particularly notification/service behavior and removable-SD-card read/write behavior.

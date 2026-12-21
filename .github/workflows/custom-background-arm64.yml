@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Unit tests and ARM64 APK
+    name: Unit tests, Android lint, and ARM64 APK
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -78,7 +78,7 @@ jobs:
           CURRENT_VERSION="$(grep -m 1 -E 'versionName "[^"]+"$' ./app/build.gradle | sed -E 's/.*versionName "([^"]+)".*/\1/')"
           export TERMUX_APP_VERSION_NAME="${CURRENT_VERSION}+custombg.${GITHUB_SHA:0:7}"
           export TERMUX_APK_VERSION_TAG="v${TERMUX_APP_VERSION_NAME}-apt-android-7-custom-bg-debug"
-          ./gradlew --no-daemon --stacktrace test assembleDebug
+          ./gradlew --no-daemon --stacktrace test lintDebug assembleDebug
           test -s terminal-view/src/main/assets/termux_background.webp
           file terminal-view/src/main/assets/termux_background.webp
 
@@ -94,6 +94,15 @@ jobs:
           fi
 
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
+          if [ -z "$AAPT" ]; then
+            echo "Android aapt was not found in the installed SDK."
+            exit 1
+          fi
+          APK_BADGING="$("$AAPT" dump badging "$APK_PATH")"
+          grep -Fq "sdkVersion:'21'" <<< "$APK_BADGING" || { echo "Expected minSdk 21"; exit 1; }
+          grep -Fq "targetSdkVersion:'36'" <<< "$APK_BADGING" || { echo "Expected targetSdk 36"; exit 1; }
+
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
           if [ -z "$APKSIGNER" ]; then
             echo "Android apksigner was not found in the installed SDK."
@@ -107,6 +116,9 @@ jobs:
           {
             echo "Commit: $GITHUB_SHA"
             echo "Variant: apt-android-7"
+            echo "Minimum SDK: 21"
+            echo "Target SDK: 36"
+            echo "Checks: unit tests + Android lint"
             echo "ABI: arm64-v8a"
             echo "Build: debug, repository test key"
             echo "apksigner verification: passed"
