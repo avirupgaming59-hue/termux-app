@@ -1,0 +1,92 @@
+name: Production release validation
+
+on:
+  push:
+    branches:
+      - production-hardening
+  pull_request:
+    branches:
+      - production-hardening
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Tests, lint and unsigned production APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout without persisted credentials
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up verified Temurin JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          verify-signature: true
+
+      - name: Run unit tests, Android lint and R8 release build
+        env:
+          TERMUX_PACKAGE_VARIANT: apt-android-7
+          TERMUX_APP_VERSION_NAME: 0.118.3
+          TERMUX_APK_VERSION_TAG: 0.118.3-apt-android-7-production-release
+          TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace test lintRelease assembleRelease
+
+      - name: Verify APK structure, alignment and Android API levels
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/termux-app_0.118.3-apt-android-7-production-release_universal.apk"
+          if [[ ! -f "$APK" ]]; then
+            echo "Expected release APK not found. Actual outputs:"
+            find app/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+
+          unzip -tq "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'21'"
+          printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
+          if printf '%s\n' "$BADGING" | grep -Fq "application-debuggable"; then
+            echo "Release APK is unexpectedly debuggable."
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "$APK" dist/Termux-0.118.3-arm64-production-unsigned.apk
+          sha256sum dist/Termux-0.118.3-arm64-production-unsigned.apk > dist/SHA256SUMS.txt
+          cat > dist/SIGNING-INFO.txt <<'EOF'
+          This is a minified/obfuscated, non-debuggable Android release APK.
+          It is intentionally unsigned because a production signing key must remain
+          private and under the app owner's control. Sign this APK in MT Manager
+          with your own long-term keystore. Do not publish or share the keystore.
+          Keep the same keystore for all future updates and compatible Termux plugins.
+          EOF
+
+      - name: Upload release APK and verification report
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-0.118.3-arm64-production-unsigned
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
