@@ -7,7 +7,7 @@ Review scope: repository configuration and Android manifest on the `production-h
 - `compileSdkVersion=36`
 - `targetSdkVersion=36`
 - `minSdkVersion=21`
-- AGP 8.13.2, Gradle wrapper 9.2.1, JDK 17 in CI.
+- AGP 8.13.2, Gradle wrapper 9.2.1, JDK 21 in CI.
 - Android API 36 is retained as the target. The minimum SDK is not raised, to preserve compatibility with older supported Android versions.
 
 ## Hardening applied in this branch
