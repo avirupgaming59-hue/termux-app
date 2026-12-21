@@ -274,6 +274,25 @@ final class TermuxInstaller {
             true, false, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES, true);
     }
 
+    /**
+     * Create a Termux storage link without deleting or replacing an existing user path.
+     * Existing symlinks and ordinary files/directories are deliberately preserved.
+     */
+    private static void createStorageSymlink(String logTag, File target, File link) {
+        Error error = FileUtils.createSymlinkFile(
+            "Termux storage link",
+            target.getAbsolutePath(),
+            link.getAbsolutePath(),
+            true,
+            false,
+            false
+        );
+        if (error != null) {
+            Logger.logInfo(logTag, "Preserving existing path or skipping unavailable storage link at \"" +
+                link.getAbsolutePath() + "\": " + error.getMessage());
+        }
+    }
+
     static void setupStorageSymlinks(final Context context) {
         final String LOG_TAG = "termux-storage";
         final String title = TermuxConstants.TERMUX_APP_NAME + " Setup Storage Error";
@@ -286,7 +305,9 @@ final class TermuxInstaller {
                     Error error;
                     File storageDir = TermuxConstants.TERMUX_STORAGE_HOME_DIR;
 
-                    error = FileUtils.clearDirectory("~/storage", storageDir.getAbsolutePath());
+                    // Create ~/storage without clearing it. The directory may contain user data,
+                    // so setup must never delete its contents just to recreate storage links.
+                    error = FileUtils.createDirectoryFile(storageDir.getAbsolutePath());
                     if (error != null) {
                         Logger.logErrorAndShowToast(context, LOG_TAG, error.getMessage());
                         Logger.logErrorExtended(LOG_TAG, "Setup Storage Error\n" + error.toString());
@@ -300,32 +321,32 @@ final class TermuxInstaller {
 
                     // Get primary storage root "/storage/emulated/0" symlink
                     File sharedDir = Environment.getExternalStorageDirectory();
-                    Os.symlink(sharedDir.getAbsolutePath(), new File(storageDir, "shared").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, sharedDir, new File(storageDir, "shared"));
 
                     File documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
-                    Os.symlink(documentsDir.getAbsolutePath(), new File(storageDir, "documents").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, documentsDir, new File(storageDir, "documents"));
 
                     File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    Os.symlink(downloadsDir.getAbsolutePath(), new File(storageDir, "downloads").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, downloadsDir, new File(storageDir, "downloads"));
 
                     File dcimDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM);
-                    Os.symlink(dcimDir.getAbsolutePath(), new File(storageDir, "dcim").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, dcimDir, new File(storageDir, "dcim"));
 
                     File picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
-                    Os.symlink(picturesDir.getAbsolutePath(), new File(storageDir, "pictures").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, picturesDir, new File(storageDir, "pictures"));
 
                     File musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC);
-                    Os.symlink(musicDir.getAbsolutePath(), new File(storageDir, "music").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, musicDir, new File(storageDir, "music"));
 
                     File moviesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
-                    Os.symlink(moviesDir.getAbsolutePath(), new File(storageDir, "movies").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, moviesDir, new File(storageDir, "movies"));
 
                     File podcastsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PODCASTS);
-                    Os.symlink(podcastsDir.getAbsolutePath(), new File(storageDir, "podcasts").getAbsolutePath());
+                    createStorageSymlink(LOG_TAG, podcastsDir, new File(storageDir, "podcasts"));
 
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         File audiobooksDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_AUDIOBOOKS);
-                        Os.symlink(audiobooksDir.getAbsolutePath(), new File(storageDir, "audiobooks").getAbsolutePath());
+                        createStorageSymlink(LOG_TAG, audiobooksDir, new File(storageDir, "audiobooks"));
                     }
 
                     // Dir 0 should ideally be for primary storage
@@ -346,7 +367,7 @@ final class TermuxInstaller {
 
                             String symlinkName = "external-" + i;
                             Logger.logInfo(LOG_TAG, "Setting up storage symlinks at ~/storage/" + symlinkName + " for \"" + dir.getAbsolutePath() + "\".");
-                            Os.symlink(dir.getAbsolutePath(), new File(storageDir, symlinkName).getAbsolutePath());
+                            createStorageSymlink(LOG_TAG, dir, new File(storageDir, symlinkName));
 
                             // Keep a portable-storage data folder separate from Termux's executable
                             // private prefix. Android may unmount removable media at any time.
@@ -379,7 +400,7 @@ final class TermuxInstaller {
 
                             File sdCardLink = new File(storageDir, "sdcard");
                             Logger.logInfo(LOG_TAG, "Setting up removable SD-card data link at ~/storage/sdcard for \"" + removableSdCardDataDir.getAbsolutePath() + "\".");
-                            Os.symlink(removableSdCardDataDir.getAbsolutePath(), sdCardLink.getAbsolutePath());
+                            createStorageSymlink(LOG_TAG, removableSdCardDataDir, sdCardLink);
                         } else {
                             Logger.logInfo(LOG_TAG, "No mounted removable SD card app-specific directory was returned by Android.");
                         }
