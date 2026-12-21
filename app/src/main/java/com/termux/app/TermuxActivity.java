@@ -607,7 +607,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    @SuppressLint("RtlHardcoded")
+    // Back navigation is owned by the drawer/session lifecycle; delegating to AppCompat would
+    // finish the activity and can disconnect the user's active terminal UI.
+    @SuppressLint({"RtlHardcoded", "MissingSuperCall"})
     @Override
     public void onBackPressed() {
         if (getDrawer().isDrawerOpen(Gravity.LEFT)) {

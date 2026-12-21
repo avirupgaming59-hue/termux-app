@@ -232,6 +232,8 @@ public class TextIOActivity extends AppCompatActivity {
         return false;
     }
 
+    // Back must return the edited text to the caller with RESULT_OK; super would bypass this contract.
+    @SuppressLint("MissingSuperCall")
     @Override
     public void onBackPressed() {
         confirm();
