@@ -119,6 +119,10 @@ android {
     testOptions {
         unitTests {
             includeAndroidResources = true
+            all {
+                // Use the same reachable Maven Central mirror configured for Gradle dependencies.
+                systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"
+            }
         }
     }
 
