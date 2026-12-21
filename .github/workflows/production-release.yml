@@ -48,6 +48,29 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace test lintRelease assembleRelease
 
+      - name: Print lint report errors for diagnosis
+        if: always()
+        shell: bash
+        run: |
+          REPORT="app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt"
+          if [[ -f "$REPORT" ]]; then
+            echo "Lint errors:"
+            grep -n -A 4 -B 1 "Error:" "$REPORT" || true
+          else
+            echo "No lint text report was generated."
+          fi
+
+      - name: Preserve Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-production-lint-report
+          path: |
+            app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+            app/build/reports/lint-results-release.html
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify APK structure, alignment and Android API levels
         shell: bash
         run: |
