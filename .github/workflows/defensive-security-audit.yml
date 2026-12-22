@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
-          ref: c945ac6193305b4a50400bc5717145659493b210
+          ref: dabe51a034fe70517e13a65e36492ee5330fce1d
           persist-credentials: false
 
       - name: Prepare audit report directory
@@ -241,6 +241,22 @@ jobs:
           except Exception as exc:
               open("reports/mobsf-severity-summary.txt", "w").write(f"Report parse failed: {exc}\\n")
           PY
+
+      - name: Enforce a clean dependency vulnerability scan
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -s reports/osv-exit-code.txt ]]; then
+            echo "::error::OSV scan result is missing; dependency audit is incomplete."
+            exit 1
+          fi
+          OSV_EXIT_CODE="$(tr -d '[:space:]' < reports/osv-exit-code.txt)"
+          if [[ "$OSV_EXIT_CODE" != "0" ]]; then
+            echo "::error::OSV reported vulnerable dependencies or failed (exit code: $OSV_EXIT_CODE). This APK must not be released."
+            exit 1
+          fi
+          echo "OSV dependency scan passed with no findings."
 
       - name: Upload all audit reports even when a scan fails
         if: always()
