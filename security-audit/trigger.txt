@@ -14,3 +14,4 @@ Production validation run: 51132544289.
 Signing run: 51133379401.
 Exact source commit: 7769bb17afbda4d4d7b638ed4ee9804c6c4a42de.
 Signed APK SHA-256: 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf.
+Retry full defensive audit with bounded ClamAV apt/freshclam network operations; exact signed APK SHA-256 remains 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf.
