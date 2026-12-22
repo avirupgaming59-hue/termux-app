@@ -3,3 +3,4 @@ Re-run after password secret parsing correction.
 Secrets refreshed by repository owner; run signing-only job.
 Retry after SDK setup and password parsing fixes.
 Retry with Android SDK setup v4.
+Sign the newly built styling-catalog-fix APK from release run 51031975946.
