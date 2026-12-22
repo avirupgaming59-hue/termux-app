@@ -9,3 +9,8 @@ Production build: 51126525309.
 Signing run: 51127887712.
 Hardened source commit: c945ac6193305b4a50400bc5717145659493b210.
 APK SHA-256: b2be02ca1269a492f060915a4a008c008389c5ca4974cdf5666c5df53aaaec81.
+Full defensive audit for Guava 33.8.0-android signed APK.
+Production validation run: 51132544289.
+Signing run: 51133379401.
+Exact source commit: 7769bb17afbda4d4d7b638ed4ee9804c6c4a42de.
+Signed APK SHA-256: 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf.
