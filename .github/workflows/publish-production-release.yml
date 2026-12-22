@@ -47,15 +47,13 @@ jobs:
           [[ -n "$SIGNING_KEY_PASSWORD" ]] || missing+=("SIGNING_KEY_PASSWORD")
 
           if [[ -n "$APP_ID" && -z "$APP_PRIVATE_KEY" ]]; then
-            echo "::error::ALL_PERMISSION_APP_ID exists but ALL_PERMISSION_APP_PRIVATE_KEY is missing."
-            exit 1
+            missing+=("ALL_PERMISSION_APP_PRIVATE_KEY")
           fi
           if [[ -z "$APP_ID" && -z "$RELEASE_TOKEN" ]]; then
-            echo "::error::Configure a GitHub App token source or RELEASE_TOKEN with Contents: write."
-            exit 1
+            missing+=("RELEASE_TOKEN (or GitHub App ID/private key with Contents: write)")
           fi
           if (( ${#missing[@]} > 0 )); then
-            printf '::error::Missing GitHub Actions signing secrets: %s\n' "${missing[*]}"
+            printf '::error::Missing required GitHub Actions configuration: %s\n' "${missing[*]}"
             exit 1
           fi
           echo "Signing and release credentials are configured."
