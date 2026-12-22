@@ -4,3 +4,8 @@ Production build: 51126525309.
 Signing run: 51127887712.
 Hardened source commit: c945ac6193305b4a50400bc5717145659493b210.
 APK SHA-256: b2be02ca1269a492f060915a4a008c008389c5ca4974cdf5666c5df53aaaec81.
+Retry full Android 11+ signed APK defensive audit after scheme-specific signature verification fix.
+Production build: 51126525309.
+Signing run: 51127887712.
+Hardened source commit: c945ac6193305b4a50400bc5717145659493b210.
+APK SHA-256: b2be02ca1269a492f060915a4a008c008389c5ca4974cdf5666c5df53aaaec81.
