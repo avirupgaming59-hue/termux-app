@@ -4,11 +4,12 @@ on:
   push:
     branches:
       - production-hardening
-    # Docs and release-workflow maintenance must not trigger a redundant APK rebuild.
+    # Documentation and release-workflow maintenance must not trigger a redundant APK rebuild.
     paths-ignore:
       - .github/workflows/production-release.yml
       - .github/workflows/publish-production-release.yml
-      - docs/GITHUB_ACTIONS_SIGNING_SETUP.md
+      - docs/**
+      - SECURITY.md
   pull_request:
     branches:
       - production-hardening
