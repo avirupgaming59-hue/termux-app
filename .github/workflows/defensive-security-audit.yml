@@ -69,6 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install "build-tools;36.0.0"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$RUNNER_TEMP/Termux-audited.apk"
@@ -106,6 +107,11 @@ jobs:
             --type android --json --no-fail --output reports/mobsfscan.json .
           test -s reports/mobsfscan.json
 
+      - name: Set up Go for the pinned OSV scanner
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.2"
+
       - name: Run OSV dependency vulnerability scan
         shell: bash
         run: |
@@ -136,7 +142,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
+          printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
             > "$RUNNER_TEMP/eicar-test.txt"
 
           set +e
