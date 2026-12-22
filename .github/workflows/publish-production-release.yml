@@ -72,11 +72,12 @@ jobs:
           app-id: ${{ vars.ALL_PERMISSION_APP_ID }}
           private-key: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
           permission-contents: write
+          permission-workflows: write
 
       - name: Create GitHub Release and upload verified assets
         env:
-          # Prefer the narrowly scoped GitHub App token, then the prior PAT.
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN || github.token }}
+          # Both token paths must have Contents: write and Workflows: write.
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
