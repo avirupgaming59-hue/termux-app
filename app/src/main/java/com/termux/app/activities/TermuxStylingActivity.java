@@ -508,7 +508,7 @@ public final class TermuxStylingActivity extends AppCompatActivity {
             output.write(data);
             output.flush();
             atomicFile.finishWrite(output);
-        } catch (IOException | RuntimeException exception) {
+        } catch (IOException | ErrnoException | RuntimeException exception) {
             if (output != null) atomicFile.failWrite(output);
             if (exception instanceof IOException) throw (IOException) exception;
             throw new IOException("Could not save styling file", exception);
