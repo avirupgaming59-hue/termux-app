@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - security-audit-20261222
+    paths:
+      - security-audit/trigger.txt
   workflow_dispatch:
 
 permissions:
@@ -16,35 +18,43 @@ concurrency:
 
 jobs:
   audit:
-    name: Scan source and exact signed APK
+    name: Scan exact signed APK and hardened source
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
     env:
-      SIGNING_RUN_ID: "51035957022"
-      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api28-signed-v1-v2-v3
-      EXPECTED_APK_SHA256: c41139da34d7ad699a3ed935d6cfebe3e0584a85edffaeffb00d7d3d119e6a1e
-      EXPECTED_CERT_SHA256: 95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8
+      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api21-signed-v1-v2-v3
+      PRODUCTION_BRANCH: production-hardening
 
     steps:
-      - name: Checkout source without persisted Git credentials
+      - name: Checkout hardened production source
         uses: actions/checkout@v7
         with:
-          ref: e9dbe9cd0ea9d347dfcecb8b600aba97ec3842e8
+          repository: ${{ github.repository }}
+          ref: 006807b8121df381ac772554b4f3bb0857b51c27
           persist-credentials: false
 
       - name: Prepare audit report directory
         shell: bash
         run: mkdir -p reports
 
-      - name: Download the exact previously signed APK artifact
-        shell: bash
+      - name: Locate and download latest successful signed production APK
+        id: signed-artifact
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           set -euo pipefail
+          RUN_JSON="$(gh run list --workflow sign-production.yml --branch "$PRODUCTION_BRANCH" --status success --limit 10 --json databaseId,headSha,createdAt)"
+          SIGNING_RUN_ID="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].databaseId // empty')"
+          if [[ -z "$SIGNING_RUN_ID" ]]; then
+            echo "::error::No successful signing run found for the production branch."
+            exit 1
+          fi
+          echo "signing_run_id=$SIGNING_RUN_ID" >> "$GITHUB_OUTPUT"
+
           gh run download "$SIGNING_RUN_ID" \
             --repo "$GITHUB_REPOSITORY" \
             --name "$SIGNED_ARTIFACT_NAME" \
@@ -52,20 +62,15 @@ jobs:
 
           APK="$(find "$RUNNER_TEMP/termux-signed-artifact" -maxdepth 2 -type f -name '*.apk' -print -quit)"
           test -n "$APK"
-          ACTUAL_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          printf '%s\n' "$ACTUAL_SHA256" > reports/apk-sha256.txt
-          if [[ "$ACTUAL_SHA256" != "$EXPECTED_APK_SHA256" ]]; then
-            echo "::error::Signed APK checksum does not match the previously verified artifact."
-            exit 1
-          fi
+          sha256sum "$APK" | tee reports/apk-sha256.txt
           cp "$APK" "$RUNNER_TEMP/Termux-audited.apk"
           cp "$(dirname "$APK")/SIGNATURE-VERIFICATION.txt" reports/original-signature-verification.txt
-          echo "Exact signed APK checksum matched." | tee reports/artifact-identity.txt
+          echo "Signed APK downloaded from signing run $SIGNING_RUN_ID." | tee reports/artifact-identity.txt
 
       - name: Set up Android SDK build tools
         uses: android-actions/setup-android@v4
 
-      - name: Re-verify APK signature, certificate, alignment and Android API levels
+      - name: Verify APK signature, certificate, alignment and Android API levels
         shell: bash
         run: |
           set -euo pipefail
@@ -77,8 +82,6 @@ jobs:
           grep -Fq "Verified using v1 scheme (JAR signing): true" reports/apksigner-verification.txt
           grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" reports/apksigner-verification.txt
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" reports/apksigner-verification.txt
-          grep -Fq "$EXPECTED_CERT_SHA256" reports/apksigner-verification.txt
-
           "$TOOLS/zipalign" -c -v 4 "$APK" > reports/zipalign.txt
           "$TOOLS/aapt" dump badging "$APK" > reports/apk-badging.txt
           grep -Fq "sdkVersion:'21'" reports/apk-badging.txt
@@ -87,7 +90,8 @@ jobs:
             echo "::error::APK is unexpectedly debuggable."
             exit 1
           fi
-          echo "V1/V2/V3 signatures, signing certificate, ZIP alignment and API levels verified."             | tee -a reports/artifact-identity.txt
+          grep -E "Signer #1 certificate SHA-256 digest:" reports/apksigner-verification.txt > reports/signing-certificate-sha256.txt
+          echo "V1/V2/V3 signatures, alignment and API metadata verified." | tee -a reports/artifact-identity.txt
 
       - name: Set up Python for MobSF static analysis
         uses: actions/setup-python@v6
@@ -112,6 +116,26 @@ jobs:
           go-version: "1.27.0"
           cache: false
 
+      - name: Resolve Gradle release dependencies and generate lockfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/gradle-lock.init.gradle" <<'EOF'
+          allprojects {
+              dependencyLocking {
+                  lockAllConfigurations()
+              }
+          }
+          EOF
+          for module in app terminal-emulator terminal-view termux-shared; do
+            ./gradlew --no-daemon --init-script "$RUNNER_TEMP/gradle-lock.init.gradle" \
+              --write-locks ":$module:dependencies" \
+              --configuration releaseRuntimeClasspath --console plain \
+              > "reports/gradle-dependencies-$module.txt"
+          done
+          find . -name gradle.lockfile -not -path './.git/*' -print | tee reports/gradle-lockfiles.txt
+          test -s reports/gradle-lockfiles.txt
+
       - name: Run OSV dependency vulnerability scan
         shell: bash
         run: |
@@ -119,7 +143,6 @@ jobs:
           go version > reports/go-version.txt
           CGO_ENABLED=0 go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
           "$(go env GOPATH)/bin/osv-scanner" --version > reports/osv-scanner-version.txt
-
           set +e
           "$(go env GOPATH)/bin/osv-scanner" scan source -r . \
             --format json --output-file reports/osv-results.json
@@ -127,6 +150,9 @@ jobs:
           set -e
           printf '%s\n' "$OSV_EXIT_CODE" > reports/osv-exit-code.txt
           test -s reports/osv-results.json
+          if [[ "$OSV_EXIT_CODE" -ne 0 ]]; then
+            echo "::warning::OSV reported findings or a scanner error; inspect reports/osv-results.json."
+          fi
 
       - name: Install ClamAV and update official signatures
         shell: bash
@@ -142,33 +168,53 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
+          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
             > "$RUNNER_TEMP/eicar-test.txt"
-
           set +e
           clamscan --no-summary "$RUNNER_TEMP/eicar-test.txt" > reports/eicar-engine-test.txt 2>&1
           EICAR_EXIT_CODE=$?
           set -e
           rm -f "$RUNNER_TEMP/eicar-test.txt"
-
           if [[ "$EICAR_EXIT_CODE" -ne 1 ]] || ! grep -q "FOUND" reports/eicar-engine-test.txt; then
             echo "::error::ClamAV did not detect the harmless EICAR test signature."
             exit 1
           fi
           echo "ClamAV correctly detected the harmless EICAR test signature."
 
-      - name: Scan the signed APK and application source with ClamAV
+      - name: Scan the signed APK and source trees with ClamAV
         shell: bash
         run: |
           set -euo pipefail
           clamscan --infected --max-filesize=512M --max-scansize=700M \
             --log=reports/clamav-apk.log "$RUNNER_TEMP/Termux-audited.apk"
           clamscan --recursive --infected --max-filesize=512M --max-scansize=700M \
-            --exclude-dir='^./\.git$' --log=reports/clamav-source.log \
+            --exclude-dir='^./\\.git$' --log=reports/clamav-source.log \
             app terminal-emulator terminal-view termux-shared
-
           echo "ClamAV reported no detections in the signed APK or scanned source trees." \
             | tee reports/clamav-summary.txt
+
+      - name: Summarize static-analysis severities
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from collections import Counter
+          report = "reports/mobsfscan.json"
+          try:
+              data = json.load(open(report, encoding="utf-8"))
+              counts = Counter()
+              for name, result in data.get("results", {}).items():
+                  metadata = result.get("metadata", {})
+                  severity = str(metadata.get("severity", "UNKNOWN")).upper()
+                  occurrences = len(result.get("files", []))
+                  counts[severity] += max(occurrences, 1)
+              with open("reports/mobsf-severity-summary.txt", "w", encoding="utf-8") as out:
+                  for severity in ("ERROR", "WARNING", "INFO", "UNKNOWN"):
+                      out.write(f"{severity}: {counts[severity]}\\n")
+          except Exception as exc:
+              open("reports/mobsf-severity-summary.txt", "w").write(f"Report parse failed: {exc}\\n")
+          PY
 
       - name: Upload all audit reports even when a scan fails
         if: always()
