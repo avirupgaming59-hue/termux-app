@@ -57,6 +57,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/application_name"
             android:launchMode="singleTask"
+            android:taskAffinity=""
             android:resizeableActivity="true"
             android:theme="@style/Theme.TermuxActivity.DayNight.NoActionBar"
             tools:targetApi="n">
@@ -79,7 +80,8 @@
         <activity-alias
             android:name=".HomeActivity"
             android:exported="true"
-            android:targetActivity=".app.TermuxActivity">
+            android:targetActivity=".app.TermuxActivity"
+            android:taskAffinity="">
 
             <!-- Launch activity automatically on boot on Android Things devices -->
             <intent-filter>

@@ -36,12 +36,30 @@ jobs:
           echo "Both signing secrets are present."
 
 
-      - name: Download existing unsigned APK artifact (no rebuild)
+      - name: Locate latest successful production build for this branch
+        id: release-run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          RUN_JSON="$(gh run list --workflow production-release.yml --branch "$GITHUB_REF_NAME" --status success --limit 10 --json databaseId,headSha,createdAt)"
+          RUN_ID="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].databaseId // empty')"
+          BUILD_SHA="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].headSha // empty')"
+          if [[ -z "$RUN_ID" || -z "$BUILD_SHA" ]]; then
+            echo "::error::No successful production build is available to sign."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "build_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
+          echo "Signing latest validated build $BUILD_SHA from run $RUN_ID."
+
+      - name: Download the exact validated unsigned APK artifact (no rebuild)
         uses: actions/download-artifact@v6
         with:
           name: termux-0.118.3-arm64-production-unsigned
           repository: ${{ github.repository }}
-          run-id: 51035195768
+          run-id: ${{ steps.release-run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: input
 
@@ -90,7 +108,7 @@ jobs:
             exit 1
           fi
 
-          OUTPUT_APK="dist/Termux-0.118.3-arm64-api28-fixed-signed-v1-v2-v3.apk"
+          OUTPUT_APK="dist/Termux-0.118.3-arm64-api21-signed-v1-v2-v3.apk"
           apksigner sign \
             --ks "$KEYSTORE" \
             --ks-key-alias termux-release \
@@ -119,7 +137,7 @@ jobs:
       - name: Upload signed APK and verification proof (never upload the key)
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.3-arm64-api28-signed-v1-v2-v3
+          name: termux-0.118.3-arm64-api21-signed-v1-v2-v3
           path: dist/*
           if-no-files-found: error
           retention-days: 14

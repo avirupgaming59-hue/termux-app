@@ -95,7 +95,7 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
 
           BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'30'"
+          printf '%s\n' "$BADGING" | grep -F "sdkVersion:'21'"
           # Preserve Termux shell execution compatibility with Android app-data W^X restrictions.
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'28'"
           if printf '%s\n' "$BADGING" | grep -Fq "application-debuggable"; then
