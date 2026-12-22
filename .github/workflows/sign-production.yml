@@ -108,7 +108,7 @@ jobs:
             exit 1
           fi
 
-          OUTPUT_APK="dist/Termux-0.118.3-arm64-api21-signed-v1-v2-v3.apk"
+          OUTPUT_APK="dist/Termux-0.118.3-arm64-api30-signed-v1-v2-v3.apk"
           apksigner sign \
             --ks "$KEYSTORE" \
             --ks-key-alias termux-release \
@@ -127,7 +127,7 @@ jobs:
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION.txt
 
           zipalign -c -v 4 "$OUTPUT_APK"
-          aapt dump badging "$OUTPUT_APK" | grep -F "sdkVersion:'21'"
+          aapt dump badging "$OUTPUT_APK" | grep -F "sdkVersion:'30'"
           aapt dump badging "$OUTPUT_APK" | grep -F "targetSdkVersion:'28'"
           sha256sum "$OUTPUT_APK" > dist/SHA256SUMS.txt
 
@@ -137,7 +137,7 @@ jobs:
       - name: Upload signed APK and verification proof (never upload the key)
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.3-arm64-api21-signed-v1-v2-v3
+          name: termux-0.118.3-arm64-api30-signed-v1-v2-v3
           path: dist/*
           if-no-files-found: error
           retention-days: 14
