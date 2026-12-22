@@ -27,11 +27,13 @@ Review scope: repository configuration and Android manifest on the `production-h
 - The legacy shared UID remains for Termux companion-plugin compatibility. It is deprecated by Android and cannot safely be removed without a coordinated migration of all companion apps and their signing identity.
 - The app is a user-controlled terminal. A blanket cleartext-network restriction or removal of broad filesystem access can break legitimate command-line networking/storage workflows; these have not been changed without a feature-specific design.
 
-## Release and signing limits
+## Release and signing status
 
-The production workflow deliberately emits an **unsigned release APK**. A production signing key must be owned by the app maintainer, kept private, and reused for every future update and compatible companion plugin. It must not be generated as a temporary CI key or included in an artifact. Sign the release APK locally with the maintainer's long-term keystore (for example, MT Manager).
-
-The earlier successful CI artifact was a **debug APK**. Its Android APK Signature Scheme v2 verification passed, but its test certificate does not make it a production-signed release.
+- The production build-validation workflow intentionally emits an **unsigned release APK**. It checks the source artifact, but does not hold a production signing key.
+- A separate explicit GitHub Actions workflow now exists to sign that validated APK with **APK Signature Schemes v1, v2 and v3**, verify all three schemes and ZIP alignment, and publish a signed release.
+- The signing workflow reads a persistent maintainer-owned keystore only from GitHub Actions Secrets. It deletes the temporary runner copy after signing and does not upload the keystore.
+- **The signing workflow is not yet configured or completed.** The initial preflight identified missing signing secrets and release authorization. No signed production release has been created by that workflow yet.
+- See [GitHub Actions signing setup](GITHUB_ACTIONS_SIGNING_SETUP.md) for the one-time secret configuration steps. Do not use a temporary CI-generated key or a public debug/test certificate.
 
 ## Not yet certified
 
