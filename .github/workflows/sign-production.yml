@@ -26,13 +26,15 @@ jobs:
         shell: bash
         env:
           TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          TERMUX_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -z "${TERMUX_SIGNING_KEYSTORE_BASE64}" || -z "${TERMUX_SIGNING_KEYSTORE_PASSWORD}" ]]; then
-            echo "::error::Add repository Actions secrets TERMUX_SIGNING_KEYSTORE_BASE64 and TERMUX_SIGNING_KEYSTORE_PASSWORD, then push signing/trigger-v1-v2-v3.txt again."
+          if [[ -z "${TERMUX_SIGNING_KEYSTORE_BASE64}" || -z "${TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT}" ]]; then
+            echo "::error::Missing required repository Actions secrets."
             exit 1
           fi
+          echo "Both signing secrets are present."
+
 
       - name: Download existing unsigned APK artifact (no rebuild)
         uses: actions/download-artifact@v6
@@ -57,10 +59,22 @@ jobs:
         shell: bash
         env:
           TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          TERMUX_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
+
+          # Accept either the raw password OR the full Termux-Signing-Key-Info.txt
+          # pasted into the secret. Never print the extracted password.
+          if [[ "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" == *"Password:"* ]]; then
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | sed -n 's/^Password:[[:space:]]*//p' | head -n 1 | tr -d '\r')"
+          else
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT"
+          fi
+          if [[ -z "$TERMUX_EFFECTIVE_SIGNING_PASSWORD" ]]; then
+            echo "::error::The password secret did not contain a readable Password value."
+            exit 1
+          fi
           mkdir -p dist "$RUNNER_TEMP/termux-signing"
           KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
@@ -77,8 +91,8 @@ jobs:
           apksigner sign \
             --ks "$KEYSTORE" \
             --ks-key-alias termux-release \
-            --ks-pass env:TERMUX_SIGNING_KEYSTORE_PASSWORD \
-            --key-pass env:TERMUX_SIGNING_KEYSTORE_PASSWORD \
+            --ks-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --key-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
