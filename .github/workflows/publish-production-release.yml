@@ -1,11 +1,8 @@
 name: Publish validated Termux production release
 
 on:
-  push:
-    branches:
-      - production-hardening
-    paths:
-      - .github/workflows/publish-production-release.yml
+  # Publish only after the repository owner explicitly starts this workflow.
+  # This avoids repeated failed release attempts on routine pushes.
   workflow_dispatch:
 
 permissions:
@@ -50,11 +47,36 @@ jobs:
           echo "APK SHA-256 verified: $ACTUAL"
           unzip -tq "$APK"
 
-      - name: Create GitHub Release through the REST API
+      - name: Check release authorization configuration
         env:
-          # Prefer a narrowly scoped fine-grained PAT with Contents: Read and write.
-          # GITHUB_TOKEN remains as a fallback when repository Actions policy allows release writes.
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$APP_ID" && -z "$APP_PRIVATE_KEY" ]]; then
+            echo "::error::ALL_PERMISSION_APP_ID is set but ALL_PERMISSION_APP_PRIVATE_KEY is missing."
+            exit 1
+          fi
+          if [[ -z "$APP_ID" && -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Configure the GitHub App variable/secret pair or the RELEASE_TOKEN secret before publishing."
+            exit 1
+          fi
+          echo "Release authorization configuration is present."
+
+      - name: Create short-lived GitHub App installation token
+        id: app-token
+        if: ${{ vars.ALL_PERMISSION_APP_ID != '' }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.ALL_PERMISSION_APP_ID }}
+          private-key: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Create GitHub Release and upload verified assets
+        env:
+          # Prefer the narrowly scoped GitHub App token, then the prior PAT.
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN || github.token }}
         shell: bash
         run: |
           set -euo pipefail
