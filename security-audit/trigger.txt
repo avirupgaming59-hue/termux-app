@@ -1,1 +1,6 @@
 Run the full defensive audit against the latest signed V1/V2/V3 APK from production-hardening. Build run: 51111858702. Signing run: 51112857128. Source commit: f16afb2694026107960e4c68c738c27500e26f08.
+Run the complete defensive audit against the latest V1/V2/V3-signed Android 11+ APK.
+Production build: 51126525309.
+Signing run: 51127887712.
+Hardened source commit: c945ac6193305b4a50400bc5717145659493b210.
+APK SHA-256: b2be02ca1269a492f060915a4a008c008389c5ca4974cdf5666c5df53aaaec81.
