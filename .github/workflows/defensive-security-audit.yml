@@ -242,6 +242,54 @@ jobs:
               open("reports/mobsf-severity-summary.txt", "w").write(f"Report parse failed: {exc}\\n")
           PY
 
+      - name: Record manual triage notes for MobSF findings
+        if: always()
+        shell: bash
+        run: |
+          cat > reports/mobsf-triage.txt <<'EOF'
+          MOBSF STATIC-ANALYSIS TRIAGE (not a scanner suppression)
+
+          ERROR: android_task_hijacking1 / android_task_hijacking2
+          The release manifest sets an empty taskAffinity on both TermuxActivity
+          and its launcher alias, and the production minSdk is 30 (Android 11+).
+          The app intentionally retains targetSdk 28 for Termux shell compatibility.
+          The scanner rules are generic and do not fully model this combined state.
+          Treat these detections as OS/manifest-mitigated pending device-level testing,
+          not as proof that all task-hijacking risk is absent.
+
+          ERROR: command_injection (AppShell)
+          This is the terminal execution path. AppShell passes a separate String[]
+          argv to Runtime.exec rather than concatenating an untrusted string into a
+          shell command. RunCommandService is protected by the app RUN_COMMAND
+          permission and the allow-external-apps policy. Arbitrary command execution
+          is an intentional Termux feature; external callers must be explicitly trusted.
+
+          WARNING: android_local_server_socket
+          LocalServerSocket obtains peer credentials, rejects invalid UIDs, and only
+          accepts the app UID or root UID. Other UIDs are disconnected. Recheck this
+          boundary whenever the socket protocol or native peer-credential code changes.
+
+          WARNING: object_deserialization (FileUtils)
+          The observed readObject call is used by non-exported ReportActivity to read
+          an app-generated ReportInfo cache object from the app cache directory. The
+          current class cast does not itself provide a Java serialization allowlist;
+          keep the file path internal and do not route attacker-controlled files to it.
+          This is a residual hardening item, not a blanket claim that deserialization
+          is safe for arbitrary inputs.
+
+          WARNING: hardcoded_api_key / hardcoded_username
+          The observed 86 key matches are preference/intent keys, constant names or
+          platform strings rather than credentials in the inspected sample. The
+          username match is app metadata. Continue secret scanning for actual tokens.
+
+          WARNING: java_insecure_random
+          The current two findings are in terminal-emulator test sources, not the
+          release application code.
+
+          INFO findings are informational capabilities (e.g. pinning/root detection)
+          and must be reviewed according to the app's actual network/security model.
+          EOF
+
       - name: Enforce a clean dependency vulnerability scan
         if: always()
         shell: bash
