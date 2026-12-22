@@ -45,15 +45,21 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: input
 
-      - name: Set up Android SDK build-tools
-        uses: android-actions/setup-android@v3
-
-      - name: Install apksigner and zipalign
+      - name: Use runner-provided Android SDK
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "build-tools;36.0.0"
-          echo "${ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android SDK command-line tools were not found on this runner."
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/16.0/bin" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --install "build-tools;36.0.0"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
 
       - name: Sign with the existing Termux release key (V1 + V2 + V3)
         shell: bash
@@ -66,8 +72,8 @@ jobs:
 
           # Accept either the raw password OR the full Termux-Signing-Key-Info.txt
           # pasted into the secret. Never print the extracted password.
-          if [[ "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" == *"Password:"* ]]; then
-            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | sed -n 's/^Password:[[:space:]]*//p' | head -n 1 | tr -d '\r')"
+          if printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | awk 'tolower($1)=="password" { sub(/^[^[:space:]]+[[:space:]]*/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
           else
             TERMUX_EFFECTIVE_SIGNING_PASSWORD="$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT"
           fi
