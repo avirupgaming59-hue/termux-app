@@ -75,6 +75,7 @@ jobs:
             echo "::error::The password secret did not contain a readable Password value."
             exit 1
           fi
+          export TERMUX_EFFECTIVE_SIGNING_PASSWORD
           mkdir -p dist "$RUNNER_TEMP/termux-signing"
           KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
