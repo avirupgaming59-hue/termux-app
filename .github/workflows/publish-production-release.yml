@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-dist
-          gh run download 50897111879 \
+          gh run download 50971583770 \
             --repo "${GITHUB_REPOSITORY}" \
             --name "termux-0.118.3-arm64-production-unsigned" \
             --dir release-dist
@@ -54,15 +54,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="v0.118.3-production.1"
+          TAG="v0.118.3-production.2"
           cat > RELEASE_NOTES.md <<'EOF'
           ## Termux 0.118.3 — ARM64 Production Release
 
           This release contains the ARM64 universal APK produced by the successful
-          production validation run **#11**. Unit tests, Android Lint, R8 release
+          production validation run **#17**. Unit tests, Android Lint, R8 release
           build, ZIP integrity, APK alignment and Android SDK metadata checks passed.
 
-          ### Important signing notice
+          ### In-app Styling
+
+This build adds a **Styling** entry to Termux settings. It downloads color themes
+and fonts from the maintainer's `avirupgaming59-hue/termux-styling` fork of the
+official Termux:Styling project, supports local theme/font imports, and lets users
+choose their own terminal wallpaper from Gallery or Files. Supported image types
+depend on Android's image decoder (including JPEG, PNG and WebP). The background
+is stored in Termux's private app storage, and the built-in image remains the fallback.
+
+### Important signing notice
 
           The APK is intentionally **unsigned**. The application owner's long-term
           signing key must remain private and is not stored in GitHub Actions. Before
@@ -82,6 +91,6 @@ jobs:
             release-dist/SHA256SUMS.txt \
             release-dist/SIGNING-INFO.txt \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "Termux 0.118.3 Production — ARM64" \
+            --title "Termux 0.118.3 Production — ARM64 + In-app Styling" \
             --notes-file RELEASE_NOTES.md \
-            --target "38d8d9cd4df1b4299955b65e2ad61cfedbb463a2"
+            --target "b896e89121ef08d6a0eda86f728f72274e8a70a6"
