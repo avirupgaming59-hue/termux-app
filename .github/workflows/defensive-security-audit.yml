@@ -99,16 +99,18 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/mobsfscan-venv"
-          "$RUNNER_TEMP/mobsfscan-venv/bin/pip" install --disable-pip-version-check mobsfscan
-          "$RUNNER_TEMP/mobsfscan-venv/bin/mobsfscan" --version > reports/mobsfscan-version.txt
-          "$RUNNER_TEMP/mobsfscan-venv/bin/mobsfscan" \
-            --type android --json --no-fail --output reports/mobsfscan.json .
+          "$RUNNER_TEMP/mobsfscan-venv/bin/pip" install --disable-pip-version-check mobsfscan semgrep
+          export PATH="$RUNNER_TEMP/mobsfscan-venv/bin:$PATH"
+          semgrep --version > reports/semgrep-version.txt
+          mobsfscan --version > reports/mobsfscan-version.txt
+          mobsfscan --type android --json --no-fail --output reports/mobsfscan.json .
           test -s reports/mobsfscan.json
 
       - name: Set up Go for the pinned OSV scanner
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.2"
+          go-version: "1.27.0"
+          cache: false
 
       - name: Run OSV dependency vulnerability scan
         shell: bash
