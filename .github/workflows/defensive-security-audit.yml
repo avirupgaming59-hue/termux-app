@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
-          ref: 006807b8121df381ac772554b4f3bb0857b51c27
+          ref: f16afb2694026107960e4c68c738c27500e26f08
           persist-credentials: false
 
       - name: Prepare audit report directory
