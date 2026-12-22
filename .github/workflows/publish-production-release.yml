@@ -6,6 +6,7 @@ on:
       - production-hardening
     paths:
       - .github/workflows/publish-production-release.yml
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -51,7 +52,9 @@ jobs:
 
       - name: Create GitHub Release through the REST API
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Prefer a narrowly scoped fine-grained PAT with Contents: Read and write.
+          # GITHUB_TOKEN remains as a fallback when repository Actions policy allows release writes.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         shell: bash
         run: |
           set -euo pipefail
