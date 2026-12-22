@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - production-hardening
-    # Publishing a release or editing the CI definitions must not trigger a second APK rebuild.
+    # Docs and release-workflow maintenance must not trigger a redundant APK rebuild.
     paths-ignore:
       - .github/workflows/production-release.yml
       - .github/workflows/publish-production-release.yml
+      - docs/GITHUB_ACTIONS_SIGNING_SETUP.md
   pull_request:
     branches:
       - production-hardening
