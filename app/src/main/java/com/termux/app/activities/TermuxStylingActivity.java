@@ -49,10 +49,11 @@ import java.util.concurrent.Executors;
 public final class TermuxStylingActivity extends AppCompatActivity {
 
     private static final String REPOSITORY = "avirupgaming59-hue/termux-styling";
+    // Raw static catalogs avoid GitHub's unauthenticated REST API rate limit.
     private static final String COLOR_CATALOG =
-        "https://api.github.com/repos/" + REPOSITORY + "/contents/app/src/main/assets/colors?ref=master";
+        "https://raw.githubusercontent.com/" + REPOSITORY + "/master/catalogs/colors.json";
     private static final String FONT_CATALOG =
-        "https://api.github.com/repos/" + REPOSITORY + "/contents/app/src/main/assets/fonts?ref=master";
+        "https://raw.githubusercontent.com/" + REPOSITORY + "/master/catalogs/fonts.json";
 
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final int MAX_COLOR_BYTES = 128 * 1024;
@@ -279,31 +280,59 @@ public final class TermuxStylingActivity extends AppCompatActivity {
         });
     }
 
+    private boolean isAllowedDownloadHost(String host) {
+        return "api.github.com".equals(host) ||
+            "raw.githubusercontent.com".equals(host) ||
+            "githubusercontent.com".equals(host) ||
+            host.endsWith(".githubusercontent.com");
+    }
+
     private byte[] fetchUrl(String address, int limit) throws IOException {
         URL url = new URL(address);
-        String host = url.getHost();
-        if (!"api.github.com".equals(host) && !"raw.githubusercontent.com".equals(host)) {
-            throw new IOException("Blocked theme download host");
-        }
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setConnectTimeout(12000);
-        connection.setReadTimeout(20000);
-        connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "Termux-InApp-Styling");
-        try {
-            int response = connection.getResponseCode();
-            if (response != HttpURLConnection.HTTP_OK) {
-                throw new IOException("GitHub returned HTTP " + response);
+        for (int redirectCount = 0; redirectCount <= 3; redirectCount++) {
+            if (!"https".equalsIgnoreCase(url.getProtocol()) ||
+                !isAllowedDownloadHost(url.getHost())) {
+                throw new IOException("Blocked theme download URL");
             }
-            int length = connection.getContentLength();
-            if (length > limit) throw new IOException("Downloaded file exceeds the size limit");
-            try (InputStream input = connection.getInputStream()) {
-                return readLimited(input, limit);
+
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(25000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("User-Agent", "Termux-InApp-Styling");
+            connection.setRequestProperty("Accept",
+                "api.github.com".equals(url.getHost()) ? "application/vnd.github+json" : "*/*");
+            try {
+                int response = connection.getResponseCode();
+                if (response == HttpURLConnection.HTTP_MOVED_PERM ||
+                    response == HttpURLConnection.HTTP_MOVED_TEMP ||
+                    response == HttpURLConnection.HTTP_SEE_OTHER ||
+                    response == 307 || response == 308) {
+                    String location = connection.getHeaderField("Location");
+                    if (location == null || redirectCount == 3) {
+                        throw new IOException("Theme download redirect is invalid or excessive");
+                    }
+                    URL redirected = new URL(url, location);
+                    if (!"https".equalsIgnoreCase(redirected.getProtocol()) ||
+                        !isAllowedDownloadHost(redirected.getHost())) {
+                        throw new IOException("Blocked theme download redirect");
+                    }
+                    url = redirected;
+                    continue;
+                }
+                if (response != HttpURLConnection.HTTP_OK) {
+                    throw new IOException("Theme server returned HTTP " + response);
+                }
+                int length = connection.getContentLength();
+                if (length > limit) throw new IOException("Downloaded file exceeds the size limit");
+                try (InputStream input = connection.getInputStream()) {
+                    return readLimited(input, limit);
+                }
+            } finally {
+                connection.disconnect();
             }
-        } finally {
-            connection.disconnect();
         }
+        throw new IOException("Too many theme download redirects");
     }
 
     private byte[] readLimited(InputStream input, int limit) throws IOException {
