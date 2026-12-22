@@ -59,6 +59,7 @@ public final class TermuxStylingActivity extends AppCompatActivity {
     private static final int MAX_COLOR_BYTES = 128 * 1024;
     private static final int MAX_FONT_BYTES = 20 * 1024 * 1024;
     private static final int MAX_BACKGROUND_BYTES = 40 * 1024 * 1024;
+    private static final long MAX_BACKGROUND_PIXELS = 16_000_000L;
 
     private static final ExecutorService NETWORK_EXECUTOR = Executors.newSingleThreadExecutor();
 
@@ -516,9 +517,11 @@ public final class TermuxStylingActivity extends AppCompatActivity {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, options);
+        long pixelCount = (long) options.outWidth * (long) options.outHeight;
         if (options.outWidth <= 0 || options.outHeight <= 0 ||
-            options.outWidth > 30000 || options.outHeight > 30000) {
-            throw new IOException("Unsupported or invalid image file");
+            options.outWidth > 30000 || options.outHeight > 30000 ||
+            pixelCount > MAX_BACKGROUND_PIXELS) {
+            throw new IOException("Unsupported image dimensions or image exceeds the 16-megapixel limit");
         }
     }
 
