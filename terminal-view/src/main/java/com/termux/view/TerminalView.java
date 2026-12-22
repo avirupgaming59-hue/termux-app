@@ -32,6 +32,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import android.view.autofill.AutofillManager;
@@ -1033,6 +1034,30 @@ public final class TerminalView extends View {
     }
 
     private void loadTerminalBackground(Context context) {
+        // Prefer the private image selected by the user from Gallery/Files.
+        // Decode to a bounded size so large phone photos do not exhaust device memory.
+        File customBackground = new File(new File(context.getFilesDir(), "home/.termux"), "background");
+        if (customBackground.isFile()) {
+            try {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(customBackground.getAbsolutePath(), bounds);
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    int sampleSize = 1;
+                    while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
+                        sampleSize *= 2;
+                    }
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = sampleSize;
+                    options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                    mTerminalBackgroundBitmap = BitmapFactory.decodeFile(customBackground.getAbsolutePath(), options);
+                    if (mTerminalBackgroundBitmap != null) return;
+                }
+            } catch (RuntimeException exception) {
+                // Ignore an invalid or no-longer-readable custom image and use the bundled default.
+            }
+        }
+
         try (InputStream input = context.getAssets().open("termux_background.webp")) {
             mTerminalBackgroundBitmap = BitmapFactory.decodeStream(input);
         } catch (IOException | RuntimeException exception) {

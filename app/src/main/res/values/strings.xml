@@ -193,6 +193,31 @@
         <string name="termux_terminal_view_preferences_title">Terminal View</string>
         <string name="termux_terminal_view_preferences_summary">Preferences for terminal view</string>
 
+        <!-- In-app Styling -->
+        <string name="termux_styling_title">Styling</string>
+        <string name="termux_styling_summary">Download terminal color themes and fonts, import your own files, or choose a custom background image.</string>
+        <string name="termux_styling_description">Customize your terminal colors, font and wallpaper. Theme and font catalogs are loaded from the official Termux:Styling repository. Your imported files stay in Termux private storage.</string>
+        <string name="termux_styling_ready">Ready. Choose an action below.</string>
+        <string name="termux_styling_loading_catalog">Loading official theme catalog…</string>
+        <string name="termux_styling_catalog_failed">Could not load the theme catalog.</string>
+        <string name="termux_styling_download_failed">Download failed: </string>
+        <string name="termux_styling_import_failed">Import failed: </string>
+        <string name="termux_styling_choose_colors">Choose a color theme</string>
+        <string name="termux_styling_choose_font">Choose a terminal font</string>
+        <string name="termux_styling_downloading">Downloading: </string>
+        <string name="termux_styling_applied">Applied successfully: </string>
+        <string name="termux_styling_apply_failed">Could not apply this styling.</string>
+        <string name="termux_styling_default_background">Default background restored.</string>
+        <string name="termux_styling_default_style">Default colors and font restored.</string>
+        <string name="termux_styling_download_colors">Download color themes</string>
+        <string name="termux_styling_download_fonts">Download fonts</string>
+        <string name="termux_styling_import_colors">Import color theme (.properties)</string>
+        <string name="termux_styling_import_font">Import font (.ttf / .otf)</string>
+        <string name="termux_styling_change_background">Choose background image from Gallery / Files</string>
+        <string name="termux_styling_reset_background">Restore built-in background</string>
+        <string name="termux_styling_reset_style">Restore default colors and font</string>
+        <string name="termux_styling_source_notice">Theme catalog: termux/termux-styling (GPL-3.0-only). Supported imports include color properties, TrueType/OpenType fonts and images decoded by Android (such as JPEG, PNG and WebP). Imported files are stored in private app storage.</string>
+
             <!-- View Category -->
             <string name="termux_terminal_view_view_header">View</string>
 
