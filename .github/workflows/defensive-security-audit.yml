@@ -25,7 +25,7 @@ jobs:
       contents: read
       actions: read
     env:
-      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api21-signed-v1-v2-v3
+      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api30-signed-v1-v2-v3
       PRODUCTION_BRANCH: production-hardening
 
     steps:
@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
-          ref: f16afb2694026107960e4c68c738c27500e26f08
+          ref: c945ac6193305b4a50400bc5717145659493b210
           persist-credentials: false
 
       - name: Prepare audit report directory
@@ -84,7 +84,7 @@ jobs:
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" reports/apksigner-verification.txt
           "$TOOLS/zipalign" -c -v 4 "$APK" > reports/zipalign.txt
           "$TOOLS/aapt" dump badging "$APK" > reports/apk-badging.txt
-          grep -Fq "sdkVersion:'21'" reports/apk-badging.txt
+          grep -Fq "sdkVersion:'30'" reports/apk-badging.txt
           grep -Fq "targetSdkVersion:'28'" reports/apk-badging.txt
           if grep -Fq "application-debuggable" reports/apk-badging.txt; then
             echo "::error::APK is unexpectedly debuggable."
