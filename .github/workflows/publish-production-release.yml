@@ -71,7 +71,7 @@ jobs:
           depend on Android's image decoder (including JPEG, PNG and WebP). The background
           is stored in Termux's private app storage, and the built-in image remains the fallback.
           
-### Important signing notice
+          ### Important signing notice
 
           The APK is intentionally **unsigned**. The application owner's long-term
           signing key must remain private and is not stored in GitHub Actions. Before
