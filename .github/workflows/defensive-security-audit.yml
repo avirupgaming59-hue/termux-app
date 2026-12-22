@@ -202,10 +202,12 @@ jobs:
         run: |
           set -euo pipefail
           clamscan --infected --max-filesize=512M --max-scansize=700M \
-            --log=reports/clamav-apk.log "$RUNNER_TEMP/Termux-audited.apk"
+            "$RUNNER_TEMP/Termux-audited.apk" | tee reports/clamav-apk.log
           clamscan --recursive --infected --max-filesize=512M --max-scansize=700M \
-            app terminal-emulator terminal-view termux-shared
-          echo "ClamAV reported no detections in the signed APK or scanned source trees." \
+            app terminal-emulator terminal-view termux-shared | tee reports/clamav-source.log
+          grep -Fq "Infected files: 0" reports/clamav-apk.log
+          grep -Fq "Infected files: 0" reports/clamav-source.log
+          echo "ClamAV found no detections in the signed APK or scanned source trees." \
             | tee reports/clamav-summary.txt
 
       - name: Summarize static-analysis severities
