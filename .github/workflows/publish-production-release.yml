@@ -1,12 +1,17 @@
-name: Publish validated Termux production release
+name: Sign and publish validated Termux production release
 
 on:
-  # Publish only after the repository owner explicitly starts this workflow.
-  # This avoids repeated failed release attempts on routine pushes.
+  # A workflow-file-only push performs a one-time configuration check. Normal
+  # source pushes never publish; after secrets are set, use workflow_dispatch.
+  push:
+    branches:
+      - production-hardening
+    paths:
+      - .github/workflows/publish-production-release.yml
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -15,54 +20,45 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish previously verified ARM64 APK
+    name: Sign APK with V1/V2/V3 and publish verified release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
       actions: read
+    env:
+      APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
     steps:
-      - name: Download APK from successful production validation run
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check required private signing and release credentials
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir -p release-dist
-          gh run download 50971583770 \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name "termux-0.118.3-arm64-production-unsigned" \
-            --dir release-dist
+          missing=()
+          [[ -n "$SIGNING_KEYSTORE_BASE64" ]] || missing+=("SIGNING_KEYSTORE_BASE64")
+          [[ -n "$SIGNING_STORE_PASSWORD" ]] || missing+=("SIGNING_STORE_PASSWORD")
+          [[ -n "$SIGNING_KEY_ALIAS" ]] || missing+=("SIGNING_KEY_ALIAS")
+          [[ -n "$SIGNING_KEY_PASSWORD" ]] || missing+=("SIGNING_KEY_PASSWORD")
 
-      - name: Verify release files and checksum
-        run: |
-          set -euo pipefail
-          APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
-          test -s "$APK"
-          test "$(stat -c %s "$APK")" -gt 50000000
-          test -s release-dist/SHA256SUMS.txt
-          test -s release-dist/SIGNING-INFO.txt
-          EXPECTED="$(awk '{print $1}' release-dist/SHA256SUMS.txt)"
-          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
-          test "$EXPECTED" = "$ACTUAL"
-          echo "APK SHA-256 verified: $ACTUAL"
-          unzip -tq "$APK"
-
-      - name: Check release authorization configuration
-        env:
-          APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
-          APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
           if [[ -n "$APP_ID" && -z "$APP_PRIVATE_KEY" ]]; then
-            echo "::error::ALL_PERMISSION_APP_ID is set but ALL_PERMISSION_APP_PRIVATE_KEY is missing."
+            echo "::error::ALL_PERMISSION_APP_ID exists but ALL_PERMISSION_APP_PRIVATE_KEY is missing."
             exit 1
           fi
           if [[ -z "$APP_ID" && -z "$RELEASE_TOKEN" ]]; then
-            echo "::error::Configure the GitHub App variable/secret pair or the RELEASE_TOKEN secret before publishing."
+            echo "::error::Configure a GitHub App token source or RELEASE_TOKEN with Contents: write."
             exit 1
           fi
-          echo "Release authorization configuration is present."
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Missing GitHub Actions signing secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          echo "Signing and release credentials are configured."
 
       - name: Create short-lived GitHub App installation token
         id: app-token
@@ -72,94 +68,152 @@ jobs:
           app-id: ${{ vars.ALL_PERMISSION_APP_ID }}
           private-key: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
           permission-contents: write
-          permission-workflows: write
 
-      - name: Create GitHub Release and upload verified assets
+      - name: Download previously validated unsigned APK
         env:
-          # Both token paths must have Contents: write and Workflows: write.
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-dist
+          gh run download 50971583770 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "termux-0.118.3-arm64-production-unsigned" \
+            --dir release-dist
+
+      - name: Verify original APK checksum and archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
+          test -s "$APK"
+          test -s release-dist/SHA256SUMS.txt
+          EXPECTED="$(awk 'NR==1 {print $1}' release-dist/SHA256SUMS.txt)"
+          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+          unzip -tq "$APK"
+          echo "Unsigned source APK checksum verified: $ACTUAL"
+
+      - name: Decode private keystore without exposing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > release-dist/production-signing.keystore
+          test -s release-dist/production-signing.keystore
+          keytool -list \
+            -keystore release-dist/production-signing.keystore \
+            -storepass "$SIGNING_STORE_PASSWORD" \
+            -alias "$SIGNING_KEY_ALIAS" >/dev/null
+          echo "Private keystore and configured alias validated."
+
+      - name: Sign APK using all three requested signature schemes
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$SDK_ROOT/build-tools" -type f -name zipalign -print | sort -V | tail -n 1)"
+          if [[ -z "$APKSIGNER" || -z "$ZIPALIGN" ]]; then
+            echo "::error::Android apksigner or zipalign was not found in the installed SDK."
+            exit 1
+          fi
+
+          INPUT_APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
+          OUTPUT_APK="release-dist/Termux-0.118.3-arm64-production.apk"
+          "$ZIPALIGN" -c -v 4 "$INPUT_APK"
+
+          export KEYSTORE_PASSWORD="$SIGNING_STORE_PASSWORD"
+          export KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
+          "$APKSIGNER" sign \
+            --ks release-dist/production-signing.keystore \
+            --ks-key-alias "$SIGNING_KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUTPUT_APK" \
+            "$INPUT_APK"
+
+          "$APKSIGNER" verify --verbose --print-certs "$OUTPUT_APK" 2>&1 | tee release-dist/APK-SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v1 scheme (JAR signing): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
+          "$ZIPALIGN" -c -v 4 "$OUTPUT_APK"
+
+          CERT_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' release-dist/APK-SIGNATURE-VERIFICATION.txt)"
+          test -n "$CERT_SHA256"
+          APK_SHA256="$(sha256sum "$OUTPUT_APK" | awk '{print $1}')"
+          {
+            echo "Package: com.termux"
+            echo "Version: 0.118.3"
+            echo "Source workflow run: 50971583770"
+            echo "Source commit: b896e89121ef08d6a0eda86f728f72274e8a70a6"
+            echo "APK SHA-256: $APK_SHA256"
+            echo "Signing certificate SHA-256: $CERT_SHA256"
+            echo "APK Signature Scheme v1: verified"
+            echo "APK Signature Scheme v2: verified"
+            echo "APK Signature Scheme v3: verified"
+            echo "zipalign: verified"
+            echo "Private keystore: supplied from GitHub Actions Secrets; not uploaded"
+          } > release-dist/SIGNING-INFO.txt
+          sha256sum "$OUTPUT_APK" > release-dist/SHA256SUMS.txt
+
+          rm -f release-dist/production-signing.keystore
+          echo "Signed APK passed V1/V2/V3 verification and alignment checks."
+
+      - name: Publish signed APK and verification records
+        env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           TAG="v0.118.3-production.2"
           TARGET="b896e89121ef08d6a0eda86f728f72274e8a70a6"
-          TITLE="Termux 0.118.3 Production — ARM64 + In-app Styling"
+          TITLE="Termux 0.118.3 Production — ARM64 + In-app Styling (V1/V2/V3 signed)"
 
-          cat > RELEASE_NOTES.md <<'EOF'
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Refusing to overwrite or silently replace published assets."
+            exit 1
+          fi
+
+          cat > release-dist/RELEASE_NOTES.md <<'EOF'
           ## Termux 0.118.3 — ARM64 Production Release
 
-          This release contains the ARM64 universal APK produced by successful
-          production validation run **#17**. Unit tests, Android Lint, R8 release
-          build, ZIP integrity, APK alignment and Android SDK metadata checks passed.
+          This release contains the ARM64 universal APK from successful production
+          validation run #17, signed using the maintainer's persistent private keystore.
+
+          ### Verified signing
+          - APK Signature Scheme v1 (JAR): verified
+          - APK Signature Scheme v2: verified
+          - APK Signature Scheme v3: verified
+          - ZIP alignment: verified
+          - SHA-256 checksum: included
 
           ### In-app Styling
+          Includes the in-app Styling entry, local theme/font import and custom terminal
+          wallpaper support. The background remains in Termux private app storage.
 
-          This build adds a **Styling** entry to Termux settings. It downloads color themes
-          and fonts from the maintainer's `avirupgaming59-hue/termux-styling` fork of the
-          official Termux:Styling project, supports local theme/font imports, and lets users
-          choose a custom terminal wallpaper from Gallery or Files. Supported image types
-          depend on Android's image decoder (including JPEG, PNG and WebP). The background
-          is stored in Termux's private app storage, and the built-in image remains the fallback.
+          ### Build and device-test status
+          Unit tests, Android Lint, R8 release build, APK ZIP integrity, alignment and
+          Android SDK metadata checks passed in CI. This artifact has not undergone
+          physical-device certification. Back up existing Termux data before replacing
+          an installation. Android will reject updates signed by a different certificate.
 
-          ### Important signing notice
-
-          The APK is intentionally **unsigned**. The application's long-term signing key
-          must remain private and is not stored in GitHub Actions. Before installation,
-          sign the APK locally with your own trusted keystore (for example, MT Manager).
-          Keep that same keystore for future updates.
-
-          The APK targets Android API 36 and has minimum SDK 21. This is an ARM64 build.
-          The included SHA256SUMS.txt verifies the APK bytes.
-
-          This release has passed CI build, tests, lint, ZIP and alignment checks; it has
-          not undergone device certification. Back up existing Termux data before replacing
-          an installation. Android will not accept updates signed with a different certificate.
+          The private keystore is not included in this release or any workflow artifact.
+          Preserve the same keystore securely for every future update.
           EOF
 
-          jq -n \
-            --arg tag "$TAG" \
-            --arg target "$TARGET" \
-            --arg name "$TITLE" \
-            --rawfile body RELEASE_NOTES.md \
-            '{tag_name:$tag,target_commitish:$target,name:$name,body:$body,draft:false,prerelease:false}' \
-            > release-request.json
+          gh release create "$TAG" \
+            release-dist/Termux-0.118.3-arm64-production.apk \
+            release-dist/SHA256SUMS.txt \
+            release-dist/SIGNING-INFO.txt \
+            release-dist/APK-SIGNATURE-VERIFICATION.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" \
+            --title "$TITLE" \
+            --notes-file release-dist/RELEASE_NOTES.md
 
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" \
-            --input release-request.json > release-response.json
-
-          RELEASE_ID="$(jq -er '.id' release-response.json)"
-          UPLOAD_URL="$(jq -er '.upload_url' release-response.json | sed 's/{.*$//')"
-          test -n "$RELEASE_ID"
-          test -n "$UPLOAD_URL"
-          echo "Created release ID: $RELEASE_ID"
-
-          upload_asset() {
-            local file="$1"
-            local name
-            local content_type
-            name="$(basename "$file")"
-            case "$name" in
-              *.apk) content_type="application/vnd.android.package-archive" ;;
-              *.txt) content_type="text/plain" ;;
-              *) content_type="application/octet-stream" ;;
-            esac
-
-            local response
-            response="$(curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors \
-              -X POST \
-              -H "Authorization: Bearer ${GH_TOKEN}" \
-              -H "Accept: application/vnd.github+json" \
-              -H "Content-Type: ${content_type}" \
-              --data-binary "@${file}" \
-              "${UPLOAD_URL}?name=${name}")"
-
-            test "$(printf '%s' "$response" | jq -r '.name')" = "$name"
-            test "$(printf '%s' "$response" | jq -r '.state')" = "uploaded"
-            echo "Uploaded: $name ($(printf '%s' "$response" | jq -r '.size') bytes)"
-          }
-
-          upload_asset "release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
-          upload_asset "release-dist/SHA256SUMS.txt"
-          upload_asset "release-dist/SIGNING-INFO.txt"
-
-          echo "Release assets uploaded successfully."
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
