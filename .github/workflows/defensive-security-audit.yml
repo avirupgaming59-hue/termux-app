@@ -1,0 +1,175 @@
+name: Defensive Termux Security Audit
+
+on:
+  push:
+    branches:
+      - security-audit-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: termux-defensive-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Scan source and exact signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SIGNING_RUN_ID: "51035957022"
+      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api28-signed-v1-v2-v3
+      EXPECTED_APK_SHA256: c41139da34d7ad699a3ed935d6cfebe3e0584a85edffaeffb00d7d3d119e6a1e
+      EXPECTED_CERT_SHA256: 95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8
+
+    steps:
+      - name: Checkout source without persisted Git credentials
+        uses: actions/checkout@v7
+        with:
+          ref: e9dbe9cd0ea9d347dfcecb8b600aba97ec3842e8
+          persist-credentials: false
+
+      - name: Prepare audit report directory
+        shell: bash
+        run: mkdir -p reports
+
+      - name: Download the exact previously signed APK artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$SIGNING_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "$SIGNED_ARTIFACT_NAME" \
+            --dir "$RUNNER_TEMP/termux-signed-artifact"
+
+          APK="$(find "$RUNNER_TEMP/termux-signed-artifact" -maxdepth 2 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          ACTUAL_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          printf '%s\n' "$ACTUAL_SHA256" > reports/apk-sha256.txt
+          if [[ "$ACTUAL_SHA256" != "$EXPECTED_APK_SHA256" ]]; then
+            echo "::error::Signed APK checksum does not match the previously verified artifact."
+            exit 1
+          fi
+          cp "$APK" "$RUNNER_TEMP/Termux-audited.apk"
+          cp "$(dirname "$APK")/SIGNATURE-VERIFICATION.txt" reports/original-signature-verification.txt
+          echo "Exact signed APK checksum matched." | tee reports/artifact-identity.txt
+
+      - name: Set up Android SDK build tools
+        uses: android-actions/setup-android@v4
+
+      - name: Re-verify APK signature, certificate, alignment and Android API levels
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "build-tools;36.0.0"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK="$RUNNER_TEMP/Termux-audited.apk"
+
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > reports/apksigner-verification.txt 2>&1
+          grep -Fq "Verified using v1 scheme (JAR signing): true" reports/apksigner-verification.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" reports/apksigner-verification.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" reports/apksigner-verification.txt
+          grep -Fq "$EXPECTED_CERT_SHA256" reports/apksigner-verification.txt
+
+          "$TOOLS/zipalign" -c -v 4 "$APK" > reports/zipalign.txt
+          "$TOOLS/aapt" dump badging "$APK" > reports/apk-badging.txt
+          grep -Fq "sdkVersion:'21'" reports/apk-badging.txt
+          grep -Fq "targetSdkVersion:'28'" reports/apk-badging.txt
+          if grep -Fq "application-debuggable" reports/apk-badging.txt; then
+            echo "::error::APK is unexpectedly debuggable."
+            exit 1
+          fi
+          echo "V1/V2/V3 signatures, signing certificate, ZIP alignment and API levels verified."             | tee -a reports/artifact-identity.txt
+
+      - name: Set up Python for MobSF static analysis
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Run MobSF Android source static analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/mobsfscan-venv"
+          "$RUNNER_TEMP/mobsfscan-venv/bin/pip" install --disable-pip-version-check mobsfscan
+          "$RUNNER_TEMP/mobsfscan-venv/bin/mobsfscan" --version > reports/mobsfscan-version.txt
+          "$RUNNER_TEMP/mobsfscan-venv/bin/mobsfscan" \
+            --type android --json --no-fail --output reports/mobsfscan.json .
+          test -s reports/mobsfscan.json
+
+      - name: Run OSV dependency vulnerability scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          go version > reports/go-version.txt
+          CGO_ENABLED=0 go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
+          "$(go env GOPATH)/bin/osv-scanner" --version > reports/osv-scanner-version.txt
+
+          set +e
+          "$(go env GOPATH)/bin/osv-scanner" scan source -r . \
+            --format json --output-file reports/osv-results.json
+          OSV_EXIT_CODE=$?
+          set -e
+          printf '%s\n' "$OSV_EXIT_CODE" > reports/osv-exit-code.txt
+          test -s reports/osv-results.json
+
+      - name: Install ClamAV and update official signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam.service 2>/dev/null || true
+          sudo freshclam --stdout --verbose | tee reports/freshclam-update.txt
+          clamscan --version > reports/clamav-version.txt
+
+      - name: Confirm antivirus engine detects the harmless EICAR test signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' \
+            > "$RUNNER_TEMP/eicar-test.txt"
+
+          set +e
+          clamscan --no-summary "$RUNNER_TEMP/eicar-test.txt" > reports/eicar-engine-test.txt 2>&1
+          EICAR_EXIT_CODE=$?
+          set -e
+          rm -f "$RUNNER_TEMP/eicar-test.txt"
+
+          if [[ "$EICAR_EXIT_CODE" -ne 1 ]] || ! grep -q "FOUND" reports/eicar-engine-test.txt; then
+            echo "::error::ClamAV did not detect the harmless EICAR test signature."
+            exit 1
+          fi
+          echo "ClamAV correctly detected the harmless EICAR test signature."
+
+      - name: Scan the signed APK and application source with ClamAV
+        shell: bash
+        run: |
+          set -euo pipefail
+          clamscan --infected --max-filesize=512M --max-scansize=700M \
+            --log=reports/clamav-apk.log "$RUNNER_TEMP/Termux-audited.apk"
+          clamscan --recursive --infected --max-filesize=512M --max-scansize=700M \
+            --exclude-dir='^./\.git$' --log=reports/clamav-source.log \
+            app terminal-emulator terminal-view termux-shared
+
+          echo "ClamAV reported no detections in the signed APK or scanned source trees." \
+            | tee reports/clamav-summary.txt
+
+      - name: Upload all audit reports even when a scan fails
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-defensive-security-audit-reports
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
