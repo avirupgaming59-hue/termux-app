@@ -69,7 +69,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install "build-tools;36.0.0"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$RUNNER_TEMP/Termux-audited.apk"
