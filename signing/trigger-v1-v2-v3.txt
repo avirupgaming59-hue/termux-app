@@ -4,3 +4,4 @@ Secrets refreshed by repository owner; run signing-only job.
 Retry after SDK setup and password parsing fixes.
 Retry with Android SDK setup v4.
 Sign the newly built styling-catalog-fix APK from release run 51031975946.
+Sign latest production APK with existing release key: 17c6ef6ad0ac0b989de74ff68239628978186a52
