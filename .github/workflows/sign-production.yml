@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RUN_JSON="$(gh run list --workflow production-release.yml --branch "$GITHUB_REF_NAME" --status success --limit 10 --json databaseId,headSha,createdAt)"
+          RUN_JSON="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow production-release.yml --branch "$GITHUB_REF_NAME" --status success --limit 10 --json databaseId,headSha,createdAt)"
           RUN_ID="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].databaseId // empty')"
           BUILD_SHA="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].headSha // empty')"
           if [[ -z "$RUN_ID" || -z "$BUILD_SHA" ]]; then
