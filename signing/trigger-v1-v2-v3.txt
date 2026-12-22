@@ -9,3 +9,4 @@ Sign latest successfully validated API21/target28 hardened production APK from t
 Retry signing after explicit-repository workflow lookup fix; use latest successful production build run 51111858702.
 Sign latest successful Android 11+ API30 hardened production APK from build run 51126525309 using the existing Termux release key; verify V1/V2/V3 and API metadata.
 Retry V1/V2/V3 signing verification using API-specific verification levels for build run 51126525309; do not rebuild.
+Retry API-specific V1/V2/V3 verification for existing successful Android 11+ production build 51126525309; do not rebuild.
