@@ -120,11 +120,18 @@ jobs:
             --out "$OUTPUT_APK" \
             "$INPUT_APK"
 
+          # Android verifies the strongest signature supported by the running OS.
+          # Verify each scheme separately at the API level where it was introduced.
+          apksigner verify --verbose --min-sdk-version 1 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V1.txt
+          apksigner verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V2.txt
+          apksigner verify --verbose --min-sdk-version 28 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V3.txt
           apksigner verify --verbose --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION.txt
-          cat dist/SIGNATURE-VERIFICATION.txt
-          grep -Fq "Verified using v1 scheme (JAR signing): true" dist/SIGNATURE-VERIFICATION.txt
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/SIGNATURE-VERIFICATION.txt
+
+          grep -Fq "Verified using v1 scheme (JAR signing): true" dist/SIGNATURE-VERIFICATION-V1.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/SIGNATURE-VERIFICATION-V2.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION-V3.txt
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION.txt
+          cat dist/SIGNATURE-VERIFICATION.txt
 
           zipalign -c -v 4 "$OUTPUT_APK"
           aapt dump badging "$OUTPUT_APK" | grep -F "sdkVersion:'30'"
