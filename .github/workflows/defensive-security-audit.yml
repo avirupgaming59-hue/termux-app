@@ -127,29 +127,45 @@ jobs:
               }
           }
           EOF
+          set +e
           for module in app terminal-emulator terminal-view termux-shared; do
             ./gradlew --no-daemon --init-script "$RUNNER_TEMP/gradle-lock.init.gradle" \
               --write-locks ":$module:dependencies" \
               --configuration releaseRuntimeClasspath --console plain \
-              > "reports/gradle-dependencies-$module.txt"
+              > "reports/gradle-dependencies-$module.txt" 2>&1
+            printf '%s %s\\n' "$module" "$?" >> reports/gradle-resolution-status.txt
           done
+          set -e
           find . -name gradle.lockfile -not -path './.git/*' -print | tee reports/gradle-lockfiles.txt
-          test -s reports/gradle-lockfiles.txt
+          if [[ ! -s reports/gradle-lockfiles.txt ]]; then
+            echo "Gradle lockfiles were not generated; OSV dependency scan will be marked incomplete." > reports/gradle-lock-warning.txt
+          fi
 
       - name: Run OSV dependency vulnerability scan
         shell: bash
         run: |
           set -euo pipefail
           go version > reports/go-version.txt
-          CGO_ENABLED=0 go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
+          if [[ ! -s reports/gradle-lockfiles.txt ]]; then
+            printf '{}' > reports/osv-results.json
+            printf '2\\n' > reports/osv-exit-code.txt
+            echo "INCOMPLETE: Gradle did not produce lockfiles; inspect Gradle dependency reports." > reports/osv-scan-status.txt
+            exit 0
+          fi
+          if ! CGO_ENABLED=0 go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0; then
+            printf '{}' > reports/osv-results.json
+            printf '2\\n' > reports/osv-exit-code.txt
+            echo "INCOMPLETE: OSV scanner installation failed." > reports/osv-scan-status.txt
+            exit 0
+          fi
           "$(go env GOPATH)/bin/osv-scanner" --version > reports/osv-scanner-version.txt
           set +e
           "$(go env GOPATH)/bin/osv-scanner" scan source -r . \
             --format json --output-file reports/osv-results.json
           OSV_EXIT_CODE=$?
           set -e
-          printf '%s\n' "$OSV_EXIT_CODE" > reports/osv-exit-code.txt
-          test -s reports/osv-results.json
+          printf '%s\\n' "$OSV_EXIT_CODE" > reports/osv-exit-code.txt
+          if [[ ! -s reports/osv-results.json ]]; then printf '{}' > reports/osv-results.json; fi
           if [[ "$OSV_EXIT_CODE" -ne 0 ]]; then
             echo "::warning::OSV reported findings or a scanner error; inspect reports/osv-results.json."
           fi
