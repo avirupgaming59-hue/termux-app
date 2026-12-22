@@ -20,17 +20,16 @@ jobs:
     permissions:
       contents: write
       actions: read
-    env:
-      APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
-      APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-
     steps:
       - name: Check required private signing and release credentials
+        env:
+          APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -88,6 +87,10 @@ jobs:
           echo "Unsigned source APK checksum verified: $ACTUAL"
 
       - name: Decode private keystore without exposing it
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +104,10 @@ jobs:
           echo "Private keystore and configured alias validated."
 
       - name: Sign APK using all three requested signature schemes
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
