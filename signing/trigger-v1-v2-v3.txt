@@ -7,3 +7,4 @@ Sign the newly built styling-catalog-fix APK from release run 51031975946.
 Sign latest production APK with existing release key: 17c6ef6ad0ac0b989de74ff68239628978186a52
 Sign latest successfully validated API21/target28 hardened production APK from the current production-hardening branch; run build 51111858702.
 Retry signing after explicit-repository workflow lookup fix; use latest successful production build run 51111858702.
+Sign latest successful Android 11+ API30 hardened production APK from build run 51126525309 using the existing Termux release key; verify V1/V2/V3 and API metadata.
