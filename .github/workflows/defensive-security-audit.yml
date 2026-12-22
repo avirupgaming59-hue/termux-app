@@ -65,6 +65,9 @@ jobs:
           sha256sum "$APK" | tee reports/apk-sha256.txt
           cp "$APK" "$RUNNER_TEMP/Termux-audited.apk"
           cp "$(dirname "$APK")/SIGNATURE-VERIFICATION.txt" reports/original-signature-verification.txt
+          cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V1.txt" reports/original-signature-verification-v1.txt
+          cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V2.txt" reports/original-signature-verification-v2.txt
+          cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V3.txt" reports/original-signature-verification-v3.txt
           echo "Signed APK downloaded from signing run $SIGNING_RUN_ID." | tee reports/artifact-identity.txt
 
       - name: Set up Android SDK build tools
@@ -78,9 +81,14 @@ jobs:
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APK="$RUNNER_TEMP/Termux-audited.apk"
 
+          # Check each scheme at the first API level that supports it.
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 18 --print-certs "$APK" > reports/apksigner-verification-v1.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 24 --print-certs "$APK" > reports/apksigner-verification-v2.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 28 --print-certs "$APK" > reports/apksigner-verification-v3.txt 2>&1
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > reports/apksigner-verification.txt 2>&1
-          grep -Fq "Verified using v1 scheme (JAR signing): true" reports/apksigner-verification.txt
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" reports/apksigner-verification.txt
+          grep -Fq "Verified using v1 scheme (JAR signing): true" reports/apksigner-verification-v1.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" reports/apksigner-verification-v2.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" reports/apksigner-verification-v3.txt
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" reports/apksigner-verification.txt
           "$TOOLS/zipalign" -c -v 4 "$APK" > reports/zipalign.txt
           "$TOOLS/aapt" dump badging "$APK" > reports/apk-badging.txt
@@ -90,6 +98,7 @@ jobs:
             echo "::error::APK is unexpectedly debuggable."
             exit 1
           fi
+          grep -Fq "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8" reports/apksigner-verification.txt
           grep -E "Signer #1 certificate SHA-256 digest:" reports/apksigner-verification.txt > reports/signing-certificate-sha256.txt
           echo "V1/V2/V3 signatures, alignment and API metadata verified." | tee -a reports/artifact-identity.txt
 
