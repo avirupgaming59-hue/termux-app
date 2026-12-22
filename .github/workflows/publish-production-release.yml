@@ -1,13 +1,7 @@
 name: Sign and publish validated Termux production release
 
 on:
-  # A workflow-file-only push performs a one-time configuration check. Normal
-  # source pushes never publish; after secrets are set, use workflow_dispatch.
-  push:
-    branches:
-      - production-hardening
-    paths:
-      - .github/workflows/publish-production-release.yml
+  # Publishing is explicit so routine pushes can never publish a release.
   workflow_dispatch:
 
 permissions:
