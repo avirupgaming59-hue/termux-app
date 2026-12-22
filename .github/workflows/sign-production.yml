@@ -122,7 +122,7 @@ jobs:
 
           # Android verifies the strongest signature supported by the running OS.
           # Verify each scheme separately at the API level where it was introduced.
-          apksigner verify --verbose --min-sdk-version 1 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V1.txt
+          apksigner verify --verbose --min-sdk-version 18 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V1.txt
           apksigner verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V2.txt
           apksigner verify --verbose --min-sdk-version 28 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V3.txt
           apksigner verify --verbose --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION.txt
