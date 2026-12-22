@@ -1,2 +1,3 @@
 Trigger V1 + V2 + V3 signing of the existing successful unsigned release artifact. No rebuild.
 Re-run after password secret parsing correction.
+Secrets refreshed by repository owner; run signing-only job.
