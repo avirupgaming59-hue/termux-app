@@ -1,0 +1,84 @@
+name: Publish validated Termux production release
+
+on:
+  push:
+    branches:
+      - production-hardening
+    paths:
+      - .github/workflows/publish-production-release.yml
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-termux-production-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish previously verified ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download APK from successful production validation run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-dist
+          gh run download 50897111879 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name "termux-0.118.3-arm64-production-unsigned" \
+            --dir release-dist
+
+      - name: Verify release files and checksum
+        run: |
+          set -euo pipefail
+          APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
+          test -s "$APK"
+          test "$(stat -c %s "$APK")" -gt 50000000
+          test -s release-dist/SHA256SUMS.txt
+          test -s release-dist/SIGNING-INFO.txt
+          (cd release-dist && sha256sum -c SHA256SUMS.txt)
+          unzip -tq "$APK"
+
+      - name: Publish GitHub Release with verified APK and integrity files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v0.118.3-production.1"
+          cat > RELEASE_NOTES.md <<'EOF'
+          ## Termux 0.118.3 — ARM64 Production Release
+
+          This release contains the ARM64 universal APK produced by the successful
+          production validation run **#11**. Unit tests, Android Lint, R8 release
+          build, ZIP integrity, APK alignment and Android SDK metadata checks passed.
+
+          ### Important signing notice
+
+          The APK is intentionally **unsigned**. The application owner's long-term
+          signing key must remain private and is not stored in GitHub Actions. Before
+          installation, sign the APK locally with your own trusted keystore (for
+          example, with MT Manager). Keep that same keystore for future updates.
+
+          The APK targets Android API 36 and has minimum SDK 21. This is an ARM64
+          build. The included SHA256SUMS.txt verifies the downloaded APK bytes.
+
+          This is a release build, not a device-tested certification. Back up existing
+          Termux data before replacing an installation, and note that Android will not
+          accept an update signed with a different certificate.
+          EOF
+
+          gh release create "$TAG" \
+            release-dist/Termux-0.118.3-arm64-production-unsigned.apk \
+            release-dist/SHA256SUMS.txt \
+            release-dist/SIGNING-INFO.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Termux 0.118.3 Production — ARM64" \
+            --notes-file RELEASE_NOTES.md \
+            --target "38d8d9cd4df1b4299955b65e2ad61cfedbb463a2"
