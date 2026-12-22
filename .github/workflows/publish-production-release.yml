@@ -64,13 +64,13 @@ jobs:
 
           ### In-app Styling
 
-This build adds a **Styling** entry to Termux settings. It downloads color themes
-and fonts from the maintainer's `avirupgaming59-hue/termux-styling` fork of the
-official Termux:Styling project, supports local theme/font imports, and lets users
-choose their own terminal wallpaper from Gallery or Files. Supported image types
-depend on Android's image decoder (including JPEG, PNG and WebP). The background
-is stored in Termux's private app storage, and the built-in image remains the fallback.
-
+          This build adds a **Styling** entry to Termux settings. It downloads color themes
+          and fonts from the maintainer's `avirupgaming59-hue/termux-styling` fork of the
+          official Termux:Styling project, supports local theme/font imports, and lets users
+          choose their own terminal wallpaper from Gallery or Files. Supported image types
+          depend on Android's image decoder (including JPEG, PNG and WebP). The background
+          is stored in Termux's private app storage, and the built-in image remains the fallback.
+          
 ### Important signing notice
 
           The APK is intentionally **unsigned**. The application owner's long-term
