@@ -3,6 +3,12 @@ name: Automatic Dependency Submission
 on:
   push:
     branches: [ 'master' ]
+    paths-ignore:
+      - .github/workflows/publish-production-release.yml
+      - .github/workflows/debug_build.yml
+      - .github/workflows/run_tests.yml
+      - .github/workflows/gradle-wrapper-validation.yml
+      - .github/workflows/dependency-submission.yml
   workflow_dispatch:
 
 permissions:
