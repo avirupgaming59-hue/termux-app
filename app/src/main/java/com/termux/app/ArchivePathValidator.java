@@ -11,6 +11,13 @@ public final class ArchivePathValidator {
         if (stagingRoot == null || archiveEntryName == null || archiveEntryName.isEmpty()) {
             throw new IOException("Archive entry path is empty");
         }
+        File relativeEntry = new File(archiveEntryName);
+        if (relativeEntry.isAbsolute() || archiveEntryName.startsWith("/") ||
+            archiveEntryName.startsWith("\\\\") ||
+            archiveEntryName.matches("^[A-Za-z]:.*")) {
+            throw new IOException("Absolute archive entry paths are not allowed: " + archiveEntryName);
+        }
+
         File canonicalRoot = stagingRoot.getCanonicalFile();
         File target = new File(canonicalRoot, archiveEntryName).getCanonicalFile();
         String rootPrefix = canonicalRoot.getPath() + File.separator;
