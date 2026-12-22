@@ -1,0 +1,109 @@
+name: Sign existing Termux APK (V1 + V2 + V3)
+
+on:
+  push:
+    branches:
+      - production-hardening
+    paths:
+      - signing/trigger-v1-v2-v3.txt
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: termux-apk-signing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: Sign and verify existing release artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check signing secrets without exposing values
+        shell: bash
+        env:
+          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TERMUX_SIGNING_KEYSTORE_BASE64}" || -z "${TERMUX_SIGNING_KEYSTORE_PASSWORD}" ]]; then
+            echo "::error::Add repository Actions secrets TERMUX_SIGNING_KEYSTORE_BASE64 and TERMUX_SIGNING_KEYSTORE_PASSWORD, then push signing/trigger-v1-v2-v3.txt again."
+            exit 1
+          fi
+
+      - name: Download existing unsigned APK artifact (no rebuild)
+        uses: actions/download-artifact@v6
+        with:
+          name: termux-0.118.3-arm64-production-unsigned
+          repository: ${{ github.repository }}
+          run-id: 51022984668
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: input
+
+      - name: Set up Android SDK build-tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install apksigner and zipalign
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "build-tools;36.0.0"
+          echo "${ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Sign with the existing Termux release key (V1 + V2 + V3)
+        shell: bash
+        env:
+          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p dist "$RUNNER_TEMP/termux-signing"
+          KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
+          printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          INPUT_APK="input/Termux-0.118.3-arm64-production-unsigned.apk"
+          if [[ ! -s "$INPUT_APK" ]]; then
+            echo "::error::Expected unsigned APK was not found in the saved Actions artifact."
+            find input -maxdepth 2 -type f -print
+            exit 1
+          fi
+
+          OUTPUT_APK="dist/Termux-0.118.3-arm64-api28-fixed-signed-v1-v2-v3.apk"
+          apksigner sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias termux-release \
+            --ks-pass env:TERMUX_SIGNING_KEYSTORE_PASSWORD \
+            --key-pass env:TERMUX_SIGNING_KEYSTORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUTPUT_APK" \
+            "$INPUT_APK"
+
+          apksigner verify --verbose --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION.txt
+          cat dist/SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v1 scheme (JAR signing): true" dist/SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/SIGNATURE-VERIFICATION.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION.txt
+
+          zipalign -c -v 4 "$OUTPUT_APK"
+          aapt dump badging "$OUTPUT_APK" | grep -F "sdkVersion:'21'"
+          aapt dump badging "$OUTPUT_APK" | grep -F "targetSdkVersion:'28'"
+          sha256sum "$OUTPUT_APK" > dist/SHA256SUMS.txt
+
+          rm -f "$KEYSTORE"
+          echo "APK signing and V1/V2/V3 verification completed." > dist/RESULT.txt
+
+      - name: Upload signed APK and verification proof (never upload the key)
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-0.118.3-arm64-api28-signed-v1-v2-v3
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
