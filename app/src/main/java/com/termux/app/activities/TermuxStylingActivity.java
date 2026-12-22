@@ -2,9 +2,13 @@ package com.termux.app.activities;
 
 import android.content.Intent;
 import android.graphics.BitmapFactory;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Process;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructStat;
 import android.util.AtomicFile;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -34,18 +38,17 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * In-app styling manager. Theme catalog and artwork are fetched from the official
- * termux/termux-styling repository; user imports are copied into Termux's private
- * ~/.termux directory using atomic writes.
+ * In-app styling manager. Theme catalog assets are fetched from the user's
+ * termux-styling fork over HTTPS; validated imports are copied into Termux's
+ * private ~/.termux directory using symlink checks and atomic writes.
  */
 public final class TermuxStylingActivity extends AppCompatActivity {
 
-    private static final String REPOSITORY = "termux/termux-styling";
+    private static final String REPOSITORY = "avirupgaming59-hue/termux-styling";
     private static final String COLOR_CATALOG =
         "https://api.github.com/repos/" + REPOSITORY + "/contents/app/src/main/assets/colors?ref=master";
     private static final String FONT_CATALOG =
@@ -137,12 +140,52 @@ public final class TermuxStylingActivity extends AppCompatActivity {
     }
 
     private File termuxConfigDirectory() throws IOException {
-        File home = new File(getFilesDir(), "home");
+        File filesRoot = getFilesDir().getCanonicalFile();
+        File home = new File(filesRoot, "home");
+        ensurePrivateDirectory(home, new File(filesRoot, "home"));
         File config = new File(home, ".termux");
-        if (!config.isDirectory() && !config.mkdirs()) {
+        ensurePrivateDirectory(config, new File(home, ".termux"));
+        return config;
+    }
+
+    private void ensurePrivateDirectory(File directory, File expectedPath) throws IOException {
+        if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Cannot create Termux configuration directory");
         }
-        return config.getCanonicalFile();
+        final StructStat stat;
+        try {
+            stat = Os.lstat(directory.getAbsolutePath());
+        } catch (ErrnoException exception) {
+            throw new IOException("Cannot inspect Termux configuration directory", exception);
+        }
+        if (OsConstants.S_ISLNK(stat.st_mode) || !OsConstants.S_ISDIR(stat.st_mode) ||
+            stat.st_uid != Process.myUid() ||
+            !directory.getCanonicalFile().equals(expectedPath.getAbsoluteFile())) {
+            throw new IOException("Unsafe Termux configuration directory");
+        }
+    }
+
+    private void assertSafeDestination(File destination) throws IOException {
+        File config = termuxConfigDirectory();
+        if (!destination.getParentFile().getCanonicalFile().equals(config.getCanonicalFile())) {
+            throw new IOException("Styling destination escaped the private Termux directory");
+        }
+        String[] names = new String[]{destination.getName(), destination.getName() + ".new",
+            destination.getName() + ".bak"};
+        for (String name : names) {
+            File candidate = new File(config, name);
+            final StructStat stat;
+            try {
+                stat = Os.lstat(candidate.getAbsolutePath());
+            } catch (ErrnoException exception) {
+                if (exception.errno == OsConstants.ENOENT) continue;
+                throw new IOException("Cannot inspect styling destination", exception);
+            }
+            if (OsConstants.S_ISLNK(stat.st_mode) || !OsConstants.S_ISREG(stat.st_mode) ||
+                stat.st_uid != Process.myUid()) {
+                throw new IOException("Unsafe existing styling file: " + name);
+            }
+        }
     }
 
     private void setStatus(String message) {
@@ -154,14 +197,14 @@ public final class TermuxStylingActivity extends AppCompatActivity {
     }
 
     private void downloadColorCatalog() {
-        downloadCatalog(COLOR_CATALOG, ".properties", true);
+        downloadCatalog(COLOR_CATALOG, new String[]{".properties"}, true);
     }
 
     private void downloadFontCatalog() {
-        downloadCatalog(FONT_CATALOG, ".ttf", false);
+        downloadCatalog(FONT_CATALOG, new String[]{".ttf", ".otf"}, false);
     }
 
-    private void downloadCatalog(String catalogUrl, String extension, boolean colors) {
+    private void downloadCatalog(String catalogUrl, String[] extensions, boolean colors) {
         setStatus(getString(R.string.termux_styling_loading_catalog));
         NETWORK_EXECUTOR.execute(() -> {
             try {
@@ -172,7 +215,7 @@ public final class TermuxStylingActivity extends AppCompatActivity {
                     JSONObject item = files.getJSONObject(i);
                     String name = item.optString("name", "");
                     String downloadUrl = item.optString("download_url", "");
-                    if (name.endsWith(extension) && downloadUrl.startsWith(
+                    if (hasExtension(name, extensions) && downloadUrl.startsWith(
                         "https://raw.githubusercontent.com/" + REPOSITORY + "/")) {
                         items.add(new ThemeItem(name, downloadUrl));
                     }
@@ -184,6 +227,14 @@ public final class TermuxStylingActivity extends AppCompatActivity {
                 showMessage(getString(R.string.termux_styling_download_failed) + exception.getMessage());
             }
         });
+    }
+
+    private boolean hasExtension(String name, String[] extensions) {
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        for (String extension : extensions) {
+            if (lower.endsWith(extension)) return true;
+        }
+        return false;
     }
 
     private void showCatalog(List<ThemeItem> items, boolean colors) {
@@ -305,38 +356,130 @@ public final class TermuxStylingActivity extends AppCompatActivity {
     }
 
     private void validateColors(byte[] data) throws IOException {
-        Properties properties = new Properties();
-        try (ByteArrayInputStream input = new ByteArrayInputStream(data)) {
-            properties.load(input);
-        } catch (IllegalArgumentException exception) {
-            throw new IOException("Invalid color properties file", exception);
-        }
-        if (!isColor(properties.getProperty("background")) ||
-            !isColor(properties.getProperty("foreground"))) {
-            throw new IOException("Theme must contain valid background and foreground colors");
-        }
-        for (String key : properties.stringPropertyNames()) {
-            if (!("background".equals(key) || "foreground".equals(key) || "cursor".equals(key) ||
-                key.matches("color([0-9]|1[0-5])"))) {
-                throw new IOException("Unsupported theme property: " + key);
-            }
-            if (!isColor(properties.getProperty(key))) {
-                throw new IOException("Invalid color value for " + key);
-            }
-        }
-    }
+        final int maxBytes = 256 * 1024;
+        if (data.length == 0 || data.length > maxBytes) throw new IOException("Theme is empty or exceeds 256 KiB");
+        for (byte value : data) if (value == 0) throw new IOException("Theme contains a null byte");
 
-    private boolean isColor(String value) {
-        return value != null && value.matches("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?");
+        final String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(data)).toString();
+        } catch (java.nio.charset.CharacterCodingException exception) {
+            throw new IOException("Theme must be valid UTF-8", exception);
+        }
+        if (text.length() > maxBytes || text.matches("(?s).*[\\u202A-\\u202E\\u2066-\\u2069].*")) {
+            throw new IOException("Theme contains disallowed formatting characters");
+        }
+
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        String normalized = text.replace("\r\n", "\n");
+        if (normalized.indexOf('\r') >= 0) throw new IOException("Unsupported line ending");
+        String[] lines = normalized.split("\n", -1);
+        if (lines.length > 1024) throw new IOException("Theme has too many lines");
+        java.util.regex.Pattern keyPattern = java.util.regex.Pattern.compile(
+            "^(foreground|background|cursor|color(?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5]))$");
+        java.util.regex.Pattern colorPattern = java.util.regex.Pattern.compile(
+            "^(#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgb:(?:[0-9a-fA-F]{2}|[0-9a-fA-F]{4})/(?:[0-9a-fA-F]{2}|[0-9a-fA-F]{4})/(?:[0-9a-fA-F]{2}|[0-9a-fA-F]{4}))$");
+        int entries = 0;
+        for (int index = 0; index < lines.length; index++) {
+            String raw = lines[index];
+            if (raw.length() > 256) throw new IOException("Theme line " + (index + 1) + " is too long");
+            for (int j = 0; j < raw.length(); j++) {
+                char ch = raw.charAt(j);
+                if ((ch < 0x20 && ch != '\t') || ch == 0x7f ||
+                    (Character.isWhitespace(ch) && ch != ' ' && ch != '\t') ||
+                    Character.getType(ch) == Character.FORMAT) {
+                    throw new IOException("Theme contains disallowed characters");
+                }
+            }
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) continue;
+            int equals = line.indexOf('=');
+            int colon = line.indexOf(':');
+            int separator = equals >= 0 && colon >= 0 ? Math.min(equals, colon) : Math.max(equals, colon);
+            if (separator <= 0) throw new IOException("Invalid theme key/value at line " + (index + 1));
+            String key = line.substring(0, separator).trim();
+            String value = line.substring(separator + 1).trim();
+            if (!keyPattern.matcher(key).matches()) throw new IOException("Unsupported theme key: " + key);
+            if (!seen.add(key.toLowerCase(java.util.Locale.ROOT))) throw new IOException("Duplicate theme key: " + key);
+            if (!colorPattern.matcher(value).matches()) throw new IOException("Invalid color value for " + key);
+            entries++;
+        }
+        if (entries == 0) throw new IOException("Theme contains no color entries");
     }
 
     private void validateFont(byte[] data) throws IOException {
-        if (data.length < 12) throw new IOException("Font file is too small");
+        final int maximumBytes = 20 * 1024 * 1024;
+        final int minimumHeader = 12;
+        if (data.length < minimumHeader || data.length > maximumBytes) {
+            throw new IOException("Font file is empty or outside the supported 20 MiB limit");
+        }
+
         String signature = new String(data, 0, 4, StandardCharsets.US_ASCII);
-        boolean valid = signature.equals("OTTO") || signature.equals("true") ||
-            signature.equals("typ1") || (data[0] == 0 && data[1] == 1 &&
-                data[2] == 0 && data[3] == 0);
-        if (!valid) throw new IOException("Selected file is not a supported TrueType/OpenType font");
+        boolean supported = signature.equals("OTTO") || signature.equals("true") ||
+            signature.equals("typ1") || (data[0] == 0 && data[1] == 1 && data[2] == 0 && data[3] == 0);
+        if (!supported) throw new IOException("Unsupported TrueType/OpenType font header");
+
+        int tableCount = readUInt16(data, 4);
+        if (tableCount < 1 || tableCount > 256) throw new IOException("Invalid font table count");
+        long directoryEnd = 12L + tableCount * 16L;
+        if (directoryEnd > data.length) throw new IOException("Truncated font table directory");
+
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        java.util.List<long[]> ranges = new java.util.ArrayList<>();
+        long headOffset = -1;
+        long[] minimumTables = new long[]{54, 36, 6, 6, 4};
+        String[] requiredTags = new String[]{"head", "hhea", "maxp", "name", "cmap"};
+        java.util.Map<String, Long> minimumLengths = new java.util.HashMap<>();
+        for (int i = 0; i < requiredTags.length; i++) minimumLengths.put(requiredTags[i], minimumTables[i]);
+
+        for (int index = 0; index < tableCount; index++) {
+            int base = 12 + index * 16;
+            for (int j = 0; j < 4; j++) {
+                int value = data[base + j] & 0xff;
+                if (value < 0x20 || value > 0x7e) throw new IOException("Invalid font table tag");
+            }
+            String tag = new String(data, base, 4, StandardCharsets.US_ASCII);
+            if (!tags.add(tag)) throw new IOException("Duplicate font table: " + tag);
+            long offset = readUInt32(data, base + 8);
+            long length = readUInt32(data, base + 12);
+            if (length == 0 || offset < directoryEnd || (offset & 3L) != 0 ||
+                length > maximumBytes || offset > maximumBytes - length) {
+                throw new IOException("Invalid font table range: " + tag);
+            }
+            Long minimum = minimumLengths.get(tag);
+            if (minimum != null && length < minimum) throw new IOException("Font table too short: " + tag);
+            if (tag.equals("head")) headOffset = offset;
+            long end = offset + length;
+            if (end > data.length) throw new IOException("Font data is truncated: " + tag);
+            ranges.add(new long[]{offset, end});
+        }
+        if (headOffset < 0) throw new IOException("Font is missing required tables");
+        for (String tag : requiredTags) if (!tags.contains(tag)) throw new IOException("Font is missing " + tag + " table");
+
+        ranges.sort((left, right) -> Long.compare(left[0], right[0]));
+        for (int i = 1; i < ranges.size(); i++) {
+            if (ranges.get(i - 1)[1] > ranges.get(i)[0]) throw new IOException("Font tables overlap");
+        }
+
+        int head = (int) headOffset;
+        if (readUInt16(data, head) != 1 || readUInt16(data, head + 2) != 0 ||
+            readUInt32(data, head + 12) != 0x5f0f3cf5L) {
+            throw new IOException("Invalid font head table signature");
+        }
+    }
+
+    private int readUInt16(byte[] data, int offset) {
+        return ((data[offset] & 0xff) << 8) | (data[offset + 1] & 0xff);
+    }
+
+    private long readUInt32(byte[] data, int offset) {
+        return ((long) (data[offset] & 0xff) << 24) |
+            ((long) (data[offset + 1] & 0xff) << 16) |
+            ((long) (data[offset + 2] & 0xff) << 8) |
+            (long) (data[offset + 3] & 0xff);
     }
 
     private void validateImage(byte[] data) throws IOException {
@@ -351,10 +494,17 @@ public final class TermuxStylingActivity extends AppCompatActivity {
     }
 
     private void atomicWrite(File destination, byte[] data) throws IOException {
+        assertSafeDestination(destination);
         AtomicFile atomicFile = new AtomicFile(destination);
         FileOutputStream output = null;
         try {
             output = atomicFile.startWrite();
+            StructStat opened = Os.fstat(output.getFD());
+            if (!OsConstants.S_ISREG(opened.st_mode) || opened.st_uid != Process.myUid()) {
+                atomicFile.failWrite(output);
+                output = null;
+                throw new IOException("Opened styling file failed ownership/type verification");
+            }
             output.write(data);
             output.flush();
             atomicFile.finishWrite(output);
