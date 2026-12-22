@@ -8,6 +8,8 @@ on:
     paths-ignore:
       - .github/workflows/production-release.yml
       - .github/workflows/publish-production-release.yml
+      - .github/workflows/sign-production.yml
+      - signing/**
       - docs/**
       - SECURITY.md
   pull_request:
