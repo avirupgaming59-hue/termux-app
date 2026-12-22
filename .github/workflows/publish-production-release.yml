@@ -43,7 +43,10 @@ jobs:
           test "$(stat -c %s "$APK")" -gt 50000000
           test -s release-dist/SHA256SUMS.txt
           test -s release-dist/SIGNING-INFO.txt
-          (cd release-dist && sed 's#^dist/##' SHA256SUMS.txt | sha256sum -c -)
+          EXPECTED="$(awk '{print $1}' release-dist/SHA256SUMS.txt)"
+          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
+          echo "APK SHA-256 verified: $ACTUAL"
           unzip -tq "$APK"
 
       - name: Publish GitHub Release with verified APK and integrity files
