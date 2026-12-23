@@ -329,13 +329,13 @@
     <string name="drive_workspace_preference_title">Google Drive Workspace</string>
     <string name="drive_workspace_preference_summary">Connect a Drive folder to back up and restore workspace snapshots</string>
     <string name="drive_workspace_title">Google Drive Workspace</string>
-    <string name="drive_workspace_notice">Choose a Google Drive folder using Android\\'s folder picker. The app uses the access you grant; it never asks for your Google password. Backups are timestamped snapshots. Restore adds files without overwriting existing local files. Google Drive is cloud backup, not a mounted Linux filesystem, so the terminal runs in the local phone/SD workspace.</string>
+    <string name="drive_workspace_notice">Choose a Google Drive folder using Android\'s folder picker. The app uses the access you grant; it never asks for your Google password. Backups are timestamped snapshots. Restore adds files without overwriting existing local files. Google Drive is cloud backup, not a mounted Linux filesystem, so the terminal runs in the local phone/SD workspace.</string>
     <string name="drive_workspace_connect">Connect or change Drive folder</string>
     <string name="drive_workspace_backup">Back up local workspace to Drive</string>
     <string name="drive_workspace_restore">Restore a Drive snapshot</string>
     <string name="drive_workspace_local_settings">Choose local workspace folder</string>
     <string name="drive_workspace_disconnect">Disconnect Drive folder</string>
-    <string name="drive_workspace_disconnect_warning">Remove this app\\'s saved folder permission only. Existing Drive files and backups will not be deleted.</string>
+    <string name="drive_workspace_disconnect_warning">Remove this app\'s saved folder permission only. Existing Drive files and backups will not be deleted.</string>
     <string name="drive_workspace_picker_error">Android could not open the cloud folder picker.</string>
     <string name="drive_workspace_connected">Cloud folder connected.</string>
     <string name="drive_workspace_not_connected">No Drive folder connected.</string>
