@@ -20,7 +20,6 @@ public final class TerminalWallpaperController {
     private static final int FRAME_INTERVAL_MS = 250;
     private static final long FRAME_INTERVAL_US = FRAME_INTERVAL_MS * 1000L;
     private static final int MAX_IMAGE_DIMENSION = 960;
-    private static final int WALLPAPER_ALPHA = 150;
 
     private final TerminalView terminalView;
     private volatile boolean started;
@@ -42,7 +41,7 @@ public final class TerminalWallpaperController {
     public synchronized void onStop() {
         started = false;
         stopDecoder();
-        terminalView.setWallpaperBitmap(null, WALLPAPER_ALPHA);
+        terminalView.setWallpaperBitmap(null);
     }
 
     public synchronized void reload() {
@@ -135,7 +134,7 @@ public final class TerminalWallpaperController {
         boolean posted = terminalView.post(() -> {
             try {
                 if (started && token == generation) {
-                    terminalView.setWallpaperBitmap(frame, WALLPAPER_ALPHA);
+                    terminalView.setWallpaperBitmap(frame);
                 } else if (!frame.isRecycled()) {
                     frame.recycle();
                 }

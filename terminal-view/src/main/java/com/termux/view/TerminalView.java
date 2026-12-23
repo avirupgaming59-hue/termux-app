@@ -66,7 +66,6 @@ public final class TerminalView extends View {
     private Bitmap mTerminalWallpaperBitmap;
     private final Paint mTerminalWallpaperPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF mTerminalWallpaperDestination = new RectF();
-    private int mTerminalWallpaperAlpha = 150;
 
     private Handler mTerminalCursorBlinkerHandler;
     private TerminalCursorBlinkerRunnable mTerminalCursorBlinkerRunnable;
@@ -534,15 +533,14 @@ public final class TerminalView extends View {
 
     /**
      * Set a terminal background frame. Ownership of the bitmap is transferred to this view.
-     * Alpha is deliberately limited to keep terminal text readable over photographs and video.
+     * The source pixels and source alpha are preserved; the app does not dim or recolor wallpapers.
      */
-    public void setWallpaperBitmap(Bitmap bitmap, int alpha) {
+    public void setWallpaperBitmap(Bitmap bitmap) {
         if (mTerminalWallpaperBitmap != null && mTerminalWallpaperBitmap != bitmap &&
             !mTerminalWallpaperBitmap.isRecycled()) {
             mTerminalWallpaperBitmap.recycle();
         }
         mTerminalWallpaperBitmap = bitmap;
-        mTerminalWallpaperAlpha = Math.max(0, Math.min(255, alpha));
         invalidate();
     }
 
@@ -557,7 +555,7 @@ public final class TerminalView extends View {
         float left = (getWidth() - width) / 2f;
         float top = (getHeight() - height) / 2f;
         mTerminalWallpaperDestination.set(left, top, left + width, top + height);
-        mTerminalWallpaperPaint.setAlpha(mTerminalWallpaperAlpha);
+        mTerminalWallpaperPaint.setAlpha(255);
         canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
     }
 
