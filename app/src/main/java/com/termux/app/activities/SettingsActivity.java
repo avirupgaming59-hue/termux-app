@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
 
@@ -14,6 +15,7 @@ import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
 import com.termux.app.models.UserAction;
+import com.termux.app.activities.SdCardStorageActivity;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences;
@@ -59,6 +61,14 @@ public class SettingsActivity extends AppCompatActivity {
             if (context == null) return;
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+
+            Preference sdCardStoragePreference = findPreference("sd_card_storage");
+            if (sdCardStoragePreference != null) {
+                sdCardStoragePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), SdCardStorageActivity.class));
+                    return true;
+                });
+            }
 
             new Thread() {
                 @Override
