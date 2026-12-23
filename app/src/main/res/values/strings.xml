@@ -235,4 +235,28 @@
     <!-- Donate Preference -->
     <string name="donate_preference_title">Donate</string>
 
+    <!-- SD Card Storage Engine -->
+    <string name="sd_storage_preference_title">SD Card Storage</string>
+    <string name="sd_storage_preference_summary">Configure an external SD-card workspace for projects and user data</string>
+    <string name="sd_storage_title">SD Card Storage</string>
+    <string name="sd_storage_heading">External SD-card workspace</string>
+    <string name="sd_storage_explanation">Choose a folder on your removable SD card. The app will verify read/write access, create workspace folders, and configure new terminal sessions to open there. Your existing files are not moved or deleted. Termux runtime, executable packages, and $PREFIX remain in internal app storage because portable SD cards do not provide the required Linux execution and filesystem behavior.</string>
+    <string name="sd_storage_select">Select SD-card folder</string>
+    <string name="sd_storage_verify">Verify workspace access</string>
+    <string name="sd_storage_disable">Disable SD workspace</string>
+    <string name="sd_storage_picker_unavailable">Android could not open the folder picker.</string>
+    <string name="sd_storage_confirm_title">Activate SD-card workspace?</string>
+    <string name="sd_storage_confirm_message">The selected removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will be appended to supported shell startup files. Existing HOME and PREFIX data will not be moved or deleted. Linux root filesystems and executable packages must remain in internal storage to keep Termux working.</string>
+    <string name="sd_storage_activate">Activate</string>
+    <string name="sd_storage_activated">SD-card workspace activated. Restart your terminal session.</string>
+    <string name="sd_storage_status_not_configured">No SD-card workspace is configured.</string>
+    <string name="sd_storage_status_active">SD-card workspace is active:\n%1$s</string>
+    <string name="sd_storage_status_unavailable">Configured SD-card workspace is unavailable (card may be removed):\n%1$s</string>
+    <string name="sd_storage_status_error">SD-card storage error:\n%1$s</string>
+    <string name="sd_storage_verify_ok">SD-card workspace read/write test passed.</string>
+    <string name="sd_storage_verify_failed">SD-card workspace could not be verified.</string>
+    <string name="sd_storage_disable_title">Disable SD-card workspace?</string>
+    <string name="sd_storage_disable_message">This removes the startup hook and saved folder permission only. Files already stored on the SD card will be kept. Termux will start in its normal internal home directory.</string>
+    <string name="sd_storage_disabled">SD-card workspace disabled. Existing SD-card files were kept.</string>
+
 </resources>
