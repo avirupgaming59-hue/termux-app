@@ -1,11 +1,15 @@
 package com.termux.app.terminal.io;
 
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 
 import org.junit.Assert;
 import org.junit.Test;
 
+@RunWith(RobolectricTestRunner.class)
 public class TermuxTerminalExtraKeysTest {
     @Test
     public void flattensExistingRowsAndAddsPhoneTerminalKeys() throws Exception {
