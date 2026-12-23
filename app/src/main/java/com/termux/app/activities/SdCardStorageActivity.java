@@ -1,7 +1,10 @@
 package com.termux.app.activities;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -23,6 +26,7 @@ import java.io.File;
 public class SdCardStorageActivity extends AppCompatActivity {
 
     private static final int REQUEST_SD_TREE = 4817;
+    private static final int REQUEST_STORAGE_PERMISSION = 4818;
     private TextView statusView;
 
     @Override
@@ -71,6 +75,19 @@ public class SdCardStorageActivity extends AppCompatActivity {
     }
 
     private void selectSdCardFolder() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ||
+             checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)) {
+            requestPermissions(new String[] {
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            }, REQUEST_STORAGE_PERMISSION);
+            return;
+        }
+        openFolderPicker();
+    }
+
+    private void openFolderPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
             Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
@@ -79,6 +96,20 @@ public class SdCardStorageActivity extends AppCompatActivity {
             startActivityForResult(intent, REQUEST_SD_TREE);
         } catch (RuntimeException e) {
             Toast.makeText(this, R.string.sd_storage_picker_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_STORAGE_PERMISSION) return;
+        boolean granted = grantResults.length >= 2 &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+            grantResults[1] == PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            openFolderPicker();
+        } else {
+            Toast.makeText(this, R.string.sd_storage_permission_required, Toast.LENGTH_LONG).show();
         }
     }
 
