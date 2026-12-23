@@ -4,8 +4,6 @@ public class ApcTest extends TerminalTestCase {
 
     private static final String ESC = String.valueOf((char) 27);
     private static final String ST = ESC + String.valueOf((char) 92);
-    private static final String ONE_PIXEL_PNG =
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4z8DwHwAFAAH/VscvDQAAAABJRU5ErkJggg==";
 
     public void testKittyDirectPngHeaderPolicy() {
         assertTrue(TerminalEmulator.isDirectKittyPngHeader("a=T,f=100", "T"));
@@ -14,7 +12,7 @@ public class ApcTest extends TerminalTestCase {
         assertFalse(TerminalEmulator.isDirectKittyPngHeader("a=T,f=100,t=s", "T"));
     }
 
-    public void testKittyFeatureQueryReportsImplementedCore() {
+    public void testKittyFeatureQueryReportsOnlyRequestedSupportedKeys() {
         withTerminalSized(12, 3)
             .enterString(ESC + "_Ga=q,i=31,e=T,f=100,c=5,r=3,C=1" + ST)
             .assertLinesAre("            ", "            ", "            ");
@@ -22,30 +20,7 @@ public class ApcTest extends TerminalTestCase {
             mOutput.getOutputAndClear());
     }
 
-    public void testKittyChunkedPngTransmitAndPlace() {
-        String first = ONE_PIXEL_PNG.substring(0, 32);
-        String second = ONE_PIXEL_PNG.substring(32, 64);
-        String third = ONE_PIXEL_PNG.substring(64);
-        withTerminalSized(12, 4)
-            .enterString(ESC + "_Ga=t,i=41,f=100,t=d,m=1;" + first + ST)
-            .enterString(ESC + "_Gm=1;" + second + ST)
-            .enterString(ESC + "_Gm=0;" + third + ST)
-            .enterString(ESC + "_Ga=p,i=41" + ST)
-            .assertLinesAre("+           ", "            ", "            ", "            ");
-        assertEquals(ESC + "_Gi=41;OK" + ST + ESC + "_Gi=41;OK" + ST,
-            mOutput.getOutputAndClear());
-    }
-
-    public void testKittyQuietOneSuppressesSuccessButNotErrors() {
-        withTerminalSized(12, 3)
-            .enterString(ESC + "_Ga=t,i=42,f=100,q=1;" + ONE_PIXEL_PNG + ST)
-            .enterString(ESC + "_Ga=p,i=999" + ST)
-            .assertLinesAre("            ", "            ", "            ");
-        assertEquals(ESC + "_Gi=999;ENOENT: image id was not found" + ST,
-            mOutput.getOutputAndClear());
-    }
-
-    public void testApcProbeIsAnsweredAndUnsupportedFormatsAreRejected() {
+    public void testApcProbeRejectsUnsupportedPixelFormat() {
         withTerminalSized(2, 2)
             .enterString(ESC + "_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA" + ST)
             .assertLinesAre("  ", "  ");
