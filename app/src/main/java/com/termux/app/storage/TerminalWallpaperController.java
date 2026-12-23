@@ -123,7 +123,7 @@ public final class TerminalWallpaperController {
         } catch (RuntimeException ignored) {
             // Invalid or unsupported video files are ignored rather than crashing the terminal.
         } finally {
-            try { retriever.release(); } catch (RuntimeException ignored) {}
+            try { retriever.release(); } catch (Exception ignored) {}
         }
     }
 
