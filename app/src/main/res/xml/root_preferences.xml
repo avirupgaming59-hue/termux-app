@@ -7,6 +7,12 @@
         app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
 
     <Preference
+        app:key="sd_card_storage"
+        app:title="@string/sd_storage_preference_title"
+        app:summary="@string/sd_storage_preference_summary"
+        app:persistent="false" />
+
+    <Preference
         app:key="termux_api"
         app:title="@string/termux_api_preferences_title"
         app:summary="@string/termux_api_preferences_summary"
