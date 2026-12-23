@@ -11,7 +11,11 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** GUI-managed terminal themes, font import and welcome-banner settings. */
@@ -77,6 +81,57 @@ public final class TerminalAppearanceManager {
         installHooks();
     }
 
+    /** Readable system font files exposed by Android's standard font partitions. */
+    public static List<File> getSystemFontFiles() {
+        File[] roots = {
+            new File("/system/fonts"),
+            new File("/product/fonts"),
+            new File("/system_ext/fonts"),
+            new File("/vendor/fonts")
+        };
+        List<File> fonts = new ArrayList<>();
+        for (File root : roots) {
+            File[] entries = root.listFiles();
+            if (entries == null) continue;
+            for (File entry : entries) {
+                if (!entry.isFile() || !entry.canRead() || entry.length() < 12 ||
+                    entry.length() > MAX_FONT_BYTES) continue;
+                String name = entry.getName().toLowerCase(java.util.Locale.US);
+                if (name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc"))
+                    fonts.add(entry);
+            }
+        }
+        Collections.sort(fonts, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        return fonts;
+    }
+
+    /** Copy a system font into ~/.termux/font.ttf after validating its path, size and signature. */
+    public static void importSystemFont(File source) throws IOException {
+        if (source == null || !source.isFile() || !source.canRead() ||
+            source.length() < 12 || source.length() > MAX_FONT_BYTES)
+            throw new IOException("The selected system font is unavailable or too large.");
+        String path = source.getCanonicalPath();
+        boolean allowed = path.startsWith("/system/fonts/") ||
+            path.startsWith("/product/fonts/") ||
+            path.startsWith("/system_ext/fonts/") ||
+            path.startsWith("/vendor/fonts/");
+        if (!allowed) throw new IOException("Only Android system font files can be selected here.");
+
+        byte[] header = new byte[4];
+        try (FileInputStream input = new FileInputStream(source)) {
+            if (input.read(header) != 4 || !validFontHeader(header))
+                throw new IOException("The selected file is not a supported TTF, OTF or TTC font.");
+        }
+        File config = getConfigDirectory();
+        ensureDirectory(config);
+        backupOriginals(config);
+        File temporary = new File(config, ".font-system-importing");
+        if (temporary.exists() && !temporary.delete())
+            throw new IOException("A previous system font import could not be cleared.");
+        copyFile(source, temporary);
+        replaceAtomically(temporary, new File(config, "font.ttf"));
+    }
+
     public static void importFont(Context context, Uri uri) throws IOException {
         if (uri == null) throw new IOException("No font file was selected.");
         File config = getConfigDirectory();
@@ -115,6 +170,7 @@ public final class TerminalAppearanceManager {
             throw new IOException("Choose a valid TTF, OTF or TTC font.");
         }
         replaceAtomically(temporary, new File(config, "font.ttf"));
+        context.sendBroadcast(new android.content.Intent("com.termux.app.reload_style").setPackage("com.termux"));
     }
 
     public static void restoreOriginalAppearance() throws IOException {

@@ -16,6 +16,9 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+import java.util.List;
+
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -31,6 +34,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private static final int REQUEST_COLORS = 7402;
     private static final int REQUEST_WALLPAPER = 7403;
     private static final int REQUEST_ASCII = 7404;
+    private static final int REQUEST_WALLPAPER_VIDEO = 7405;
 
     private Spinner theme, cursor, layout, keyStyle, banner;
     private Spinner promptStyle, promptIcon, promptFrame, asciiArt;
@@ -116,10 +120,14 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
 
         Button font = button(R.string.terminal_appearance_choose_font, content);
         font.setOnClickListener(view -> chooseDocument(REQUEST_FONT, "*/*"));
+        Button systemFont = button(R.string.terminal_appearance_choose_system_font, content);
+        systemFont.setOnClickListener(view -> chooseSystemFont());
         Button colors = button(R.string.terminal_appearance_import_colors, content);
         colors.setOnClickListener(view -> chooseDocument(REQUEST_COLORS, "*/*"));
         Button wallpaper = button(R.string.terminal_appearance_wallpaper, content);
         wallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER, "image/*"));
+        Button videoWallpaper = button(R.string.terminal_appearance_video_wallpaper, content);
+        videoWallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER_VIDEO, "video/*"));
         Button art = button(R.string.terminal_appearance_import_ascii, content);
         art.setOnClickListener(view -> chooseDocument(REQUEST_ASCII, "text/plain"));
         Button apply = button(R.string.terminal_appearance_apply, content);
@@ -182,9 +190,33 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 preferences.setFontSize(px);
             }
             Toast.makeText(this, R.string.terminal_appearance_saved, Toast.LENGTH_LONG).show();
+            sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
         } catch (Exception error) {
             showError(error);
         }
+    }
+
+    private void chooseSystemFont() {
+        List<File> fonts = TerminalAppearanceManager.getSystemFontFiles();
+        if (fonts.isEmpty()) {
+            Toast.makeText(this, R.string.terminal_appearance_no_system_fonts, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] labels = new String[fonts.size()];
+        for (int i = 0; i < fonts.size(); i++) labels[i] = fonts.get(i).getName();
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.terminal_appearance_choose_system_font)
+            .setItems(labels, (dialog, which) -> {
+                try {
+                    TerminalAppearanceManager.importSystemFont(fonts.get(which));
+                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                    Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
+                } catch (Exception error) {
+                    showError(error);
+                }
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
 
     private void chooseDocument(int requestCode, String mimeType) {
@@ -207,6 +239,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         try {
             if (requestCode == REQUEST_FONT) {
                 TerminalAppearanceManager.importFont(this, uri);
+                sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
                 Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
             } else if (requestCode == REQUEST_COLORS) {
                 TerminalCustomizationManager.importColorScheme(this, uri);
@@ -214,6 +247,9 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
             } else if (requestCode == REQUEST_WALLPAPER) {
                 TerminalCustomizationManager.importWallpaper(this, uri);
                 Toast.makeText(this, R.string.terminal_appearance_wallpaper_saved, Toast.LENGTH_LONG).show();
+            } else if (requestCode == REQUEST_WALLPAPER_VIDEO) {
+                TerminalCustomizationManager.importWallpaperVideo(this, uri);
+                Toast.makeText(this, R.string.terminal_appearance_video_wallpaper_saved, Toast.LENGTH_LONG).show();
             } else if (requestCode == REQUEST_ASCII) {
                 TerminalCustomizationManager.importAsciiArt(this, uri);
                 Toast.makeText(this, R.string.terminal_appearance_ascii_saved, Toast.LENGTH_LONG).show();

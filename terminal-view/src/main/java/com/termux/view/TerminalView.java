@@ -6,7 +6,10 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
@@ -58,6 +61,12 @@ public final class TerminalView extends View {
     public TerminalViewClient mClient;
 
     private TextSelectionCursorController mTextSelectionCursorController;
+
+    /** Current wallpaper frame; owned and recycled by this view. */
+    private Bitmap mTerminalWallpaperBitmap;
+    private final Paint mTerminalWallpaperPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF mTerminalWallpaperDestination = new RectF();
+    private int mTerminalWallpaperAlpha = 150;
 
     private Handler mTerminalCursorBlinkerHandler;
     private TerminalCursorBlinkerRunnable mTerminalCursorBlinkerRunnable;
@@ -521,6 +530,35 @@ public final class TerminalView extends View {
         mRenderer = new TerminalRenderer(mRenderer.mTextSize, newTypeface);
         updateSize();
         invalidate();
+    }
+
+    /**
+     * Set a terminal background frame. Ownership of the bitmap is transferred to this view.
+     * Alpha is deliberately limited to keep terminal text readable over photographs and video.
+     */
+    public void setWallpaperBitmap(Bitmap bitmap, int alpha) {
+        if (mTerminalWallpaperBitmap != null && mTerminalWallpaperBitmap != bitmap &&
+            !mTerminalWallpaperBitmap.isRecycled()) {
+            mTerminalWallpaperBitmap.recycle();
+        }
+        mTerminalWallpaperBitmap = bitmap;
+        mTerminalWallpaperAlpha = Math.max(0, Math.min(255, alpha));
+        invalidate();
+    }
+
+    private void drawTerminalWallpaper(Canvas canvas) {
+        Bitmap bitmap = mTerminalWallpaperBitmap;
+        if (bitmap == null || bitmap.isRecycled() || getWidth() <= 0 || getHeight() <= 0) return;
+        canvas.drawColor(0xFF000000);
+        float scale = Math.max(getWidth() / (float) bitmap.getWidth(),
+            getHeight() / (float) bitmap.getHeight());
+        float width = bitmap.getWidth() * scale;
+        float height = bitmap.getHeight() * scale;
+        float left = (getWidth() - width) / 2f;
+        float top = (getHeight() - height) / 2f;
+        mTerminalWallpaperDestination.set(left, top, left + width, top + height);
+        mTerminalWallpaperPaint.setAlpha(mTerminalWallpaperAlpha);
+        canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
     }
 
     @Override
@@ -1020,9 +1058,12 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (mEmulator == null) {
+        if (mTerminalWallpaperBitmap != null && !mTerminalWallpaperBitmap.isRecycled()) {
+            drawTerminalWallpaper(canvas);
+        } else if (mEmulator == null) {
             canvas.drawColor(0XFF000000);
-        } else {
+        }
+        if (mEmulator != null) {
             // render the terminal view and highlight any selected text
             int[] sel = mDefaultSelectors;
             if (mTextSelectionCursorController != null) {

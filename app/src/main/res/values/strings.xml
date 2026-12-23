@@ -316,6 +316,9 @@
     <string name="terminal_appearance_font_size">Terminal font size</string>
     <string name="terminal_appearance_font_size_value">%1$d sp</string>
     <string name="terminal_appearance_choose_font">Import TTF / OTF / TTC font</string>
+    <string name="terminal_appearance_choose_system_font">Choose an installed Android system font</string>
+    <string name="terminal_appearance_no_system_fonts">No readable system font files were found on this device.</string>
+    <string name="terminal_appearance_video_wallpaper">Choose short video wallpaper (loop)</string>
     <string name="terminal_appearance_apply">Apply appearance</string>
     <string name="terminal_appearance_restore">Restore original appearance</string>
     <string name="terminal_appearance_restore_warning">Restore the saved colors, terminal properties, font, wallpaper, prompt files, display name, ASCII art and dashboard. Changes made after the original backup may be replaced.</string>
@@ -362,7 +365,8 @@
     <string name="terminal_appearance_wallpaper">Choose terminal background image</string>
     <string name="terminal_appearance_import_ascii">Import your own ASCII art</string>
     <string name="terminal_appearance_colors_saved">Color scheme imported. Restart the terminal to reload colors.</string>
-    <string name="terminal_appearance_wallpaper_saved">Background image installed and style reload requested.</string>
+    <string name="terminal_appearance_wallpaper_saved">Static background image installed.</string>
+    <string name="terminal_appearance_video_wallpaper_saved">Silent video wallpaper installed. It loops while Termux is in the foreground.</string>
     <string name="terminal_appearance_ascii_saved">ASCII art saved for the startup dashboard.</string>
 
 </resources>

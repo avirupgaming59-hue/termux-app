@@ -5,6 +5,15 @@ import org.junit.Test;
 
 public class TerminalCustomizationManagerTest {
     @Test
+    public void wallpaperVideoDurationIsBoundedForMobilePlayback() {
+        Assert.assertFalse(TerminalCustomizationManager.isSupportedWallpaperVideoDuration(99L));
+        Assert.assertTrue(TerminalCustomizationManager.isSupportedWallpaperVideoDuration(100L));
+        Assert.assertTrue(TerminalCustomizationManager.isSupportedWallpaperVideoDuration(1000L));
+        Assert.assertTrue(TerminalCustomizationManager.isSupportedWallpaperVideoDuration(10000L));
+        Assert.assertFalse(TerminalCustomizationManager.isSupportedWallpaperVideoDuration(10001L));
+    }
+
+    @Test
     public void acceptsAllRequiredTermuxColorKeys() throws Exception {
         StringBuilder scheme = new StringBuilder("# Test theme\n");
         String[] keys = {

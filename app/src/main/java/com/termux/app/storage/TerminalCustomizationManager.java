@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 
 import com.termux.shared.termux.TermuxConstants;
@@ -28,6 +29,7 @@ public final class TerminalCustomizationManager {
     private static final int MAX_THEME_BYTES = 64 * 1024;
     private static final int MAX_ART_BYTES = 64 * 1024;
     private static final long MAX_BACKGROUND_BYTES = 24L * 1024L * 1024L;
+    private static final long MAX_BACKGROUND_VIDEO_DURATION_MS = 10000L;
 
     private static final String[] ART_NAMES = {
         "Minimal", "Cat", "Hello Kitty", "Tux", "Heart", "Arch", "Robot", "Ghost", "Rocket", "Dragon"
@@ -197,7 +199,74 @@ public final class TerminalCustomizationManager {
             removeIfExists(raw);
         }
         replaceAtomically(converted, new File(config, "background.jpeg"));
+        removeIfExists(new File(config, "background-video.mp4"));
         context.sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+    }
+
+    /**
+     * Import a short, silent terminal wallpaper video. Frames are decoded at runtime so only
+     * one frame is held in memory; the original clip is retained in app-private HOME storage.
+     */
+    public static void importWallpaperVideo(Context context, Uri uri) throws IOException {
+        if (uri == null) throw new IOException("Choose a video first.");
+        File config = getConfigDirectory();
+        ensureDirectory(config);
+        backupOriginals(TermuxConstants.TERMUX_HOME_DIR, config);
+
+        File temporary = new File(config, ".background-video.importing");
+        removeIfExists(temporary);
+        long total = 0;
+        try (InputStream input = context.getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(temporary, false)) {
+            if (input == null) throw new IOException("Android could not read the selected video.");
+            byte[] buffer = new byte[32 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_BACKGROUND_BYTES)
+                    throw new IOException("Video files larger than 24 MiB are not accepted.");
+                output.write(buffer, 0, count);
+            }
+            output.getFD().sync();
+        } catch (IOException error) {
+            removeIfExists(temporary);
+            throw error;
+        }
+
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(temporary.getAbsolutePath());
+            String durationValue = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            long durationMs;
+            try {
+                durationMs = Long.parseLong(durationValue == null ? "" : durationValue);
+            } catch (NumberFormatException error) {
+                throw new IOException("The selected video has no readable duration.", error);
+            }
+            if (!isSupportedWallpaperVideoDuration(durationMs))
+                throw new IOException("Choose a video between 0.1 and 10 seconds long.");
+            Bitmap firstFrame = retriever.getFrameAtTime(0,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (firstFrame == null || firstFrame.getWidth() < 1 || firstFrame.getHeight() < 1)
+                throw new IOException("The selected video could not be decoded.");
+            firstFrame.recycle();
+        } catch (IOException error) {
+            removeIfExists(temporary);
+            throw error;
+        } catch (RuntimeException error) {
+            removeIfExists(temporary);
+            throw new IOException("The selected video format could not be decoded on this Android device.", error);
+        } finally {
+            try { retriever.release(); } catch (RuntimeException ignored) {}
+        }
+
+        replaceAtomically(temporary, new File(config, "background-video.mp4"));
+        removeIfExists(new File(config, "background.jpeg"));
+        context.sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+    }
+
+    static boolean isSupportedWallpaperVideoDuration(long durationMs) {
+        return durationMs >= 100L && durationMs <= MAX_BACKGROUND_VIDEO_DURATION_MS;
     }
 
     public static void restoreOriginals() throws IOException {
@@ -403,6 +472,7 @@ public final class TerminalCustomizationManager {
         files.put("current-art", new File(config, "current_art.txt"));
         files.put("motd", new File(config, "motd.sh"));
         files.put("background", new File(config, "background.jpeg"));
+        files.put("background-video", new File(config, "background-video.mp4"));
         return files;
     }
 
