@@ -47,6 +47,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          # Reuse the Gradle cache across code-only changes to reduce CI downloads.
+          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
       - name: Set up Android SDK and Build Tools
         uses: android-actions/setup-android@v4
         with:

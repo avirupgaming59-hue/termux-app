@@ -1,7 +1,10 @@
 buildscript {
     repositories {
-        mavenCentral()
         google()
+        // Prefer the Google Cloud Storage-hosted Maven Central mirror to reduce
+        // intermittent rate limiting from repo.maven.apache.org in CI.
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+        mavenCentral()
     }
     dependencies {
         classpath "com.android.tools.build:gradle:8.13.2"
@@ -11,6 +14,8 @@ buildscript {
 allprojects {
     repositories {
         google()
+        // Keep Maven Central available as a fallback if the mirror is temporarily stale.
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
         maven { url "https://jitpack.io" }
     }
