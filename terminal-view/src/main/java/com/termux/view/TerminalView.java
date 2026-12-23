@@ -66,6 +66,9 @@ public final class TerminalView extends View {
     private Bitmap mTerminalWallpaperBitmap;
     private final Paint mTerminalWallpaperPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF mTerminalWallpaperDestination = new RectF();
+    private final Paint mTerminalWallpaperDimPaint = new Paint();
+    private int mTerminalWallpaperDimPercent;
+    private boolean mTerminalWallpaperShowWholeImage = true;
 
     private Handler mTerminalCursorBlinkerHandler;
     private TerminalCursorBlinkerRunnable mTerminalCursorBlinkerRunnable;
@@ -532,31 +535,62 @@ public final class TerminalView extends View {
     }
 
     /**
-     * Set a terminal background frame. Ownership of the bitmap is transferred to this view.
-     * The source pixels and source alpha are preserved; the app does not dim or recolor wallpapers.
+     * Set a terminal background frame. The source bitmap is never modified.
+     * Dimming is a separate render overlay controlled from Terminal Appearance.
      */
-    public void setWallpaperBitmap(Bitmap bitmap) {
+    public void setWallpaperBitmap(Bitmap bitmap, int dimPercent, boolean showWholeImage) {
         if (mTerminalWallpaperBitmap != null && mTerminalWallpaperBitmap != bitmap &&
             !mTerminalWallpaperBitmap.isRecycled()) {
             mTerminalWallpaperBitmap.recycle();
         }
         mTerminalWallpaperBitmap = bitmap;
+        mTerminalWallpaperDimPercent = Math.max(0, Math.min(80, dimPercent));
+        mTerminalWallpaperShowWholeImage = showWholeImage;
         invalidate();
+    }
+
+    /** Backwards-compatible setter for existing callers. */
+    public void setWallpaperBitmap(Bitmap bitmap) {
+        setWallpaperBitmap(bitmap, 0, true);
     }
 
     private void drawTerminalWallpaper(Canvas canvas) {
         Bitmap bitmap = mTerminalWallpaperBitmap;
         if (bitmap == null || bitmap.isRecycled() || getWidth() <= 0 || getHeight() <= 0) return;
+
         canvas.drawColor(0xFF000000);
-        float scale = Math.max(getWidth() / (float) bitmap.getWidth(),
+
+        // Fill the viewport with a centered crop of the same image to avoid black bars.
+        float coverScale = Math.max(getWidth() / (float) bitmap.getWidth(),
             getHeight() / (float) bitmap.getHeight());
-        float width = bitmap.getWidth() * scale;
-        float height = bitmap.getHeight() * scale;
-        float left = (getWidth() - width) / 2f;
-        float top = (getHeight() - height) / 2f;
-        mTerminalWallpaperDestination.set(left, top, left + width, top + height);
+        float coverWidth = bitmap.getWidth() * coverScale;
+        float coverHeight = bitmap.getHeight() * coverScale;
+        float coverLeft = (getWidth() - coverWidth) / 2f;
+        float coverTop = (getHeight() - coverHeight) / 2f;
         mTerminalWallpaperPaint.setAlpha(255);
+        mTerminalWallpaperDestination.set(coverLeft, coverTop,
+            coverLeft + coverWidth, coverTop + coverHeight);
         canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
+
+        if (mTerminalWallpaperShowWholeImage) {
+            // Draw the complete original image over the matching fill layer.
+            float fitScale = Math.min(getWidth() / (float) bitmap.getWidth(),
+                getHeight() / (float) bitmap.getHeight());
+            float fitWidth = bitmap.getWidth() * fitScale;
+            float fitHeight = bitmap.getHeight() * fitScale;
+            float fitLeft = (getWidth() - fitWidth) / 2f;
+            float fitTop = (getHeight() - fitHeight) / 2f;
+            mTerminalWallpaperDestination.set(fitLeft, fitTop,
+                fitLeft + fitWidth, fitTop + fitHeight);
+            canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
+        }
+
+        if (mTerminalWallpaperDimPercent > 0) {
+            int alpha = Math.round(mTerminalWallpaperDimPercent * 255f / 100f);
+            mTerminalWallpaperDimPaint.setColor(0xFF000000);
+            mTerminalWallpaperDimPaint.setAlpha(alpha);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), mTerminalWallpaperDimPaint);
+        }
     }
 
     @Override

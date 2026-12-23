@@ -54,7 +54,8 @@ public final class TerminalAppearanceManager {
         if (selected < 0) throw new IOException("Unknown color theme.");
         if (!"block".equals(cursor) && !"bar".equals(cursor) && !"underline".equals(cursor))
             throw new IOException("Invalid cursor style.");
-        if (!"compact".equals(keys) && !"developer".equals(keys) && !"navigation".equals(keys))
+        if (!"single".equals(keys) && !"compact".equals(keys) &&
+            !"developer".equals(keys) && !"navigation".equals(keys))
             throw new IOException("Invalid extra-key layout.");
         if (!"default".equals(keyStyle) && !"arrows-only".equals(keyStyle) &&
             !"arrows-all".equals(keyStyle) && !"all".equals(keyStyle) && !"none".equals(keyStyle))
@@ -259,12 +260,12 @@ public final class TerminalAppearanceManager {
         return out.toString();
     }
 
-    private static String extraKeys(String layout) {
-        if ("developer".equals(layout))
-            return "[[ESC, '/', '-', HOME, UP, END, PGUP], [TAB, CTRL, ALT, LEFT, DOWN, RIGHT, PGDN]]";
+    static String extraKeys(String layout) {
+        if ("compact".equals(layout))
+            return "[[ESC, TAB, CTRL, ALT, LEFT, DOWN, UP, RIGHT, KEYBOARD]]";
         if ("navigation".equals(layout))
-            return "[[ESC, TAB, CTRL, ALT, HOME, UP, END], [LEFT, DOWN, RIGHT, PGUP, PGDN, DEL, BKSP]]";
-        return "[[ESC, TAB, CTRL, ALT, LEFT, DOWN, UP, RIGHT]]";
+            return "[[HOME, UP, END, PGUP, LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, TAB, ESC, CTRL, ALT, SHIFT, FN, PASTE, KEYBOARD, DRAWER]]";
+        return "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP, LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER, SCROLL, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]]";
     }
 
     private static void writeBanner(File config, String name, String style) throws IOException {

@@ -18,7 +18,9 @@ import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.view.TerminalView;
 
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
@@ -62,13 +64,15 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
                 extraKeysStyle = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE;
             }
 
-            mExtraKeysInfo = new ExtraKeysInfo(extrakeys, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+            mExtraKeysInfo = new ExtraKeysInfo(normalizeSingleToolbarRow(extrakeys),
+                extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES);
         } catch (JSONException e) {
             Logger.showToast(mActivity, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: " + e.toString(), true);
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: ", e);
 
             try {
-                mExtraKeysInfo = new ExtraKeysInfo(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS, TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE, ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+                mExtraKeysInfo = new ExtraKeysInfo(normalizeSingleToolbarRow(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS),
+                    TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE, ExtraKeysConstants.CONTROL_CHARS_ALIASES);
             } catch (JSONException e2) {
                 Logger.showToast(mActivity, "Can't create default extra keys",true);
                 Logger.logStackTraceWithMessage(LOG_TAG, "Could create default extra keys: ", e);
@@ -79,6 +83,37 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
     public ExtraKeysInfo getExtraKeysInfo() {
         return mExtraKeysInfo;
+    }
+
+    static String normalizeSingleToolbarRow(String configuredKeys) throws JSONException {
+        JSONArray configuredRows = new JSONArray(configuredKeys);
+        JSONArray row = new JSONArray();
+        for (int rowIndex = 0; rowIndex < configuredRows.length(); rowIndex++) {
+            JSONArray currentRow = configuredRows.getJSONArray(rowIndex);
+            for (int column = 0; column < currentRow.length(); column++) row.put(currentRow.get(column));
+        }
+
+        String[] additionalKeys = {
+            "SHIFT", "FN", "INS", "PASTE", "KEYBOARD", "DRAWER", "SCROLL",
+            "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
+        };
+        for (String key : additionalKeys) {
+            if (!containsToolbarKey(row, key)) row.put(key);
+        }
+
+        JSONArray singleRow = new JSONArray();
+        singleRow.put(row);
+        return singleRow.toString();
+    }
+
+    private static boolean containsToolbarKey(JSONArray row, String key) throws JSONException {
+        for (int i = 0; i < row.length(); i++) {
+            Object item = row.get(i);
+            if (item instanceof String && key.equals(item)) return true;
+            if (item instanceof JSONObject && key.equals(((JSONObject) item).optString("key", null)))
+                return true;
+        }
+        return false;
     }
 
     @SuppressLint("RtlHardcoded")

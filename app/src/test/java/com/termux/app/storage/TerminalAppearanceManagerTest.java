@@ -36,6 +36,26 @@ public class TerminalAppearanceManagerTest {
     }
 
     @Test
+    public void allAppearanceKeyLayoutsUseOneScrollableRow() throws Exception {
+        String[] layouts = {"single", "compact", "navigation"};
+        for (String layout : layouts) {
+            com.termux.shared.termux.extrakeys.ExtraKeysInfo info =
+                new com.termux.shared.termux.extrakeys.ExtraKeysInfo(
+                    TerminalAppearanceManager.extraKeys(layout), "default",
+                    com.termux.shared.termux.extrakeys.ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+            Assert.assertEquals(layout, 1, info.getMatrix().length);
+        }
+        Assert.assertTrue(TerminalAppearanceManager.extraKeys("single").contains("F12"));
+    }
+
+    @Test
+    public void wallpaperDimPercentIsClamped() {
+        Assert.assertEquals(0, TerminalWallpaperController.clampDimPercent(-5));
+        Assert.assertEquals(60, TerminalWallpaperController.clampDimPercent(60));
+        Assert.assertEquals(80, TerminalWallpaperController.clampDimPercent(120));
+    }
+
+    @Test
     public void rejectsLineBreaksInCustomName() throws Exception {
         Assert.assertEquals("Avirup", TerminalAppearanceManager.validateDisplayName(" Avirup "));
         try {

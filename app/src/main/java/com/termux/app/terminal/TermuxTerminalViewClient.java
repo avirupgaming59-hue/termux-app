@@ -19,6 +19,7 @@ import android.widget.Toast;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.storage.TerminalWallpaperController;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
@@ -63,6 +64,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     boolean mVirtualControlKeyDown, mVirtualFnKeyDown;
 
     private Runnable mShowSoftKeyboardRunnable;
+    private TerminalWallpaperController mTerminalWallpaperController;
 
     private boolean mShowSoftKeyboardIgnoreOnce;
     private boolean mShowSoftKeyboardWithDelayOnce;
@@ -87,6 +89,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void onCreate() {
         onReloadProperties();
+        mTerminalWallpaperController = new TerminalWallpaperController(mActivity.getTerminalView());
 
         mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
         mActivity.getTerminalView().setKeepScreenOn(mActivity.getPreferences().shouldKeepScreenOn());
@@ -104,6 +107,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Piggyback on the terminal view key logging toggle for now, should add a separate toggle in future
         mActivity.getTermuxActivityRootView().setIsRootViewLoggingEnabled(isTerminalViewKeyLoggingEnabled);
         ViewUtils.setIsViewUtilsLoggingEnabled(isTerminalViewKeyLoggingEnabled);
+        if (mTerminalWallpaperController != null) mTerminalWallpaperController.onStart();
     }
 
     /**
@@ -131,6 +135,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void onStop() {
         // Stop terminal cursor blinking if enabled
         setTerminalCursorBlinkerState(false);
+        if (mTerminalWallpaperController != null) mTerminalWallpaperController.onStop();
     }
 
     /**
@@ -144,8 +149,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.reloadActivityStyling() is called
      */
     public void onReloadActivityStyling() {
-        // Show the soft keyboard if required
         setSoftKeyboardState(false, true);
+        if (mTerminalWallpaperController != null) mTerminalWallpaperController.reload();
 
         // Start terminal cursor blinking if enabled
         setTerminalCursorBlinkerState(true);

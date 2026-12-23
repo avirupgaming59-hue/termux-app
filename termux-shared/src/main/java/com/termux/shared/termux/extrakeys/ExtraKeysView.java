@@ -180,6 +180,8 @@ public final class ExtraKeysView extends GridLayout {
     /** Defines whether text for the extra keys button should be all capitalized automatically. */
     protected boolean mButtonTextAllCaps = true;
 
+    private int mButtonWidthPx;
+
 
     /**
      * Defines the duration in milliseconds before a press turns into a long press. The default
@@ -332,6 +334,11 @@ public final class ExtraKeysView extends GridLayout {
         mButtonTextAllCaps = buttonTextAllCaps;
     }
 
+    public void setButtonWidthDp(int widthDp) {
+        mButtonWidthPx = widthDp <= 0 ? 0 :
+            Math.round(widthDp * getResources().getDisplayMetrics().density);
+    }
+
 
     /** Get {@link #mLongPressTimeout}. */
     public int getLongPressTimeout() {
@@ -470,15 +477,17 @@ public final class ExtraKeysView extends GridLayout {
                 });
 
                 LayoutParams param = new GridLayout.LayoutParams();
-                param.width = 0;
+                param.width = mButtonWidthPx > 0 ? mButtonWidthPx : 0;
                 if(Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP) {
                    param.height = (int)(heightPx + 0.5);
                 } else {
                     param.height = 0;
                 }
                 param.setMargins(0, 0, 0, 0);
-                param.columnSpec = GridLayout.spec(col, GridLayout.FILL, 1.f);
+                param.columnSpec = mButtonWidthPx > 0 ?
+                    GridLayout.spec(col, GridLayout.FILL) : GridLayout.spec(col, GridLayout.FILL, 1.f);
                 param.rowSpec = GridLayout.spec(row, GridLayout.FILL, 1.f);
+                if (mButtonWidthPx > 0) button.setTextSize(10f);
                 button.setLayoutParams(param);
 
                 addView(button);

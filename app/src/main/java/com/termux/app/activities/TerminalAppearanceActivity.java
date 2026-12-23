@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.termux.R;
 import com.termux.app.storage.TerminalAppearanceManager;
 import com.termux.app.storage.TerminalCustomizationManager;
+import com.termux.app.storage.TerminalWallpaperController;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /** GUI for common Termux styling controls; no large shell scripts need to be pasted. */
@@ -42,6 +43,9 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private CheckBox blink, dashboard;
     private SeekBar fontSize;
     private TextView fontSizeValue;
+    private SeekBar wallpaperDim;
+    private TextView wallpaperDimValue;
+    private Spinner wallpaperMode;
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
@@ -65,7 +69,8 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         cursor = addSpinner(content, R.string.terminal_appearance_cursor,
             new String[] {"Block", "Bar", "Underline"});
         layout = addSpinner(content, R.string.terminal_appearance_extra_keys,
-            new String[] {"Compact", "Developer two-row", "Navigation"});
+            new String[] {"Full terminal keys (one row)", "Compact (one row)", "Navigation (one row)"});
+        layout.setSelection(0);
         keyStyle = addSpinner(content, R.string.terminal_appearance_key_style,
             new String[] {"Default", "Arrows only", "Arrows all", "All symbols", "None"});
         banner = addSpinner(content, R.string.terminal_appearance_banner,
@@ -128,6 +133,27 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         wallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER, "image/*"));
         Button videoWallpaper = button(R.string.terminal_appearance_video_wallpaper, content);
         videoWallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER_VIDEO, "video/*"));
+
+        wallpaperMode = addSpinner(content, "Wallpaper framing",
+            new String[] {"Show whole image (no black borders)", "Fill screen (center crop)"});
+        wallpaperMode.setSelection(TerminalWallpaperController.shouldShowWholeImage(this) ? 0 : 1);
+
+        wallpaperDimValue = new TextView(this);
+        wallpaperDimValue.setPadding(0, dp(12), 0, dp(4));
+        content.addView(wallpaperDimValue, params());
+        wallpaperDim = new SeekBar(this);
+        wallpaperDim.setMax(TerminalWallpaperController.MAX_DIM_PERCENT);
+        wallpaperDim.setProgress(TerminalWallpaperController.getDimPercent(this));
+        wallpaperDim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
+                wallpaperDimValue.setText("Wallpaper dimming: " + value + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        wallpaperDimValue.setText("Wallpaper dimming: " + wallpaperDim.getProgress() + "%");
+        content.addView(wallpaperDim, params());
+
         Button art = button(R.string.terminal_appearance_import_ascii, content);
         art.setOnClickListener(view -> chooseDocument(REQUEST_ASCII, "text/plain"));
         Button apply = button(R.string.terminal_appearance_apply, content);
@@ -136,6 +162,20 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         restore.setOnClickListener(view -> confirmRestore());
 
         setContentView(scroll);
+    }
+
+    private Spinner addSpinner(LinearLayout parent, String labelText, String[] values) {
+        TextView label = new TextView(this);
+        label.setText(labelText);
+        label.setPadding(0, dp(12), 0, dp(4));
+        parent.addView(label, params());
+        Spinner view = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item, values);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        view.setAdapter(adapter);
+        parent.addView(view, params());
+        return view;
     }
 
     private Spinner addSpinner(LinearLayout parent, int labelId, String[] values) {
@@ -164,7 +204,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private void applySettings() {
         String[] themeIds = TerminalAppearanceManager.getThemeIds();
         String[] cursors = {"block", "bar", "underline"};
-        String[] layouts = {"compact", "developer", "navigation"};
+        String[] layouts = {"single", "compact", "navigation"};
         String[] styles = {"default", "arrows-only", "arrows-all", "all", "none"};
         String[] banners = {"box", "minimal", "cyber"};
         String[] prompts = {"classic", "minimal", "compact", "powerline"};
@@ -176,6 +216,8 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 cursors[cursor.getSelectedItemPosition()], blink.isChecked(),
                 layouts[layout.getSelectedItemPosition()], styles[keyStyle.getSelectedItemPosition()],
                 displayName.getText().toString(), banners[banner.getSelectedItemPosition()]);
+            TerminalWallpaperController.saveSettings(this, wallpaperDim.getProgress(),
+                wallpaperMode.getSelectedItemPosition() == 0);
             TerminalCustomizationManager.applyOptions(displayName.getText().toString(),
                 prompts[promptStyle.getSelectedItemPosition()],
                 icons[promptIcon.getSelectedItemPosition()],
@@ -268,9 +310,12 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 try {
                     TerminalCustomizationManager.restoreOriginals();
                     TerminalAppearanceManager.restoreOriginalAppearance();
+                    TerminalWallpaperController.resetSettings(this);
                     TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
                     if (preferences != null)
                         preferences.setFontSize(TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
+                    wallpaperDim.setProgress(TerminalWallpaperController.DEFAULT_DIM_PERCENT);
+                    wallpaperMode.setSelection(TerminalWallpaperController.DEFAULT_SHOW_WHOLE_IMAGE ? 0 : 1);
                     sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
                     Toast.makeText(this, R.string.terminal_appearance_restored, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {

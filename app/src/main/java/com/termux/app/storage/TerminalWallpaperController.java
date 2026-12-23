@@ -1,5 +1,7 @@
 package com.termux.app.storage;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
@@ -20,6 +22,39 @@ public final class TerminalWallpaperController {
     private static final int FRAME_INTERVAL_MS = 250;
     private static final long FRAME_INTERVAL_US = FRAME_INTERVAL_MS * 1000L;
     private static final int MAX_IMAGE_DIMENSION = 960;
+    private static final String WALLPAPER_PREFERENCES = "terminal_wallpaper_settings";
+    private static final String KEY_DIM_PERCENT = "dim_percent";
+    private static final String KEY_SHOW_WHOLE_IMAGE = "show_whole_image";
+    public static final int MAX_DIM_PERCENT = 80;
+    public static final int DEFAULT_DIM_PERCENT = 0;
+    public static final boolean DEFAULT_SHOW_WHOLE_IMAGE = true;
+
+    public static int clampDimPercent(int value) {
+        return Math.max(0, Math.min(MAX_DIM_PERCENT, value));
+    }
+
+    public static int getDimPercent(Context context) {
+        return wallpaperPreferences(context).getInt(KEY_DIM_PERCENT, DEFAULT_DIM_PERCENT);
+    }
+
+    public static boolean shouldShowWholeImage(Context context) {
+        return wallpaperPreferences(context).getBoolean(KEY_SHOW_WHOLE_IMAGE, DEFAULT_SHOW_WHOLE_IMAGE);
+    }
+
+    public static void saveSettings(Context context, int dimPercent, boolean showWholeImage) {
+        wallpaperPreferences(context).edit()
+            .putInt(KEY_DIM_PERCENT, clampDimPercent(dimPercent))
+            .putBoolean(KEY_SHOW_WHOLE_IMAGE, showWholeImage)
+            .apply();
+    }
+
+    public static void resetSettings(Context context) {
+        wallpaperPreferences(context).edit().remove(KEY_DIM_PERCENT).remove(KEY_SHOW_WHOLE_IMAGE).apply();
+    }
+
+    private static SharedPreferences wallpaperPreferences(Context context) {
+        return context.getApplicationContext().getSharedPreferences(WALLPAPER_PREFERENCES, Context.MODE_PRIVATE);
+    }
 
     private final TerminalView terminalView;
     private volatile boolean started;
@@ -41,12 +76,15 @@ public final class TerminalWallpaperController {
     public synchronized void onStop() {
         started = false;
         stopDecoder();
-        terminalView.setWallpaperBitmap(null);
+        terminalView.setWallpaperBitmap(null,
+            getDimPercent(terminalView.getContext()), shouldShowWholeImage(terminalView.getContext()));
     }
 
     public synchronized void reload() {
         stopDecoder();
-        terminalView.setWallpaperBitmap(null);
+        final int dimPercent = getDimPercent(terminalView.getContext());
+        final boolean showWholeImage = shouldShowWholeImage(terminalView.getContext());
+        terminalView.setWallpaperBitmap(null, dimPercent, showWholeImage);
 
         final int token = ++generation;
         final File config = new File(TermuxConstants.TERMUX_HOME_DIR, ".termux");
@@ -56,7 +94,7 @@ public final class TerminalWallpaperController {
         Thread worker = new Thread(() -> {
             if (video.isFile()) {
                 if (!started) return;
-                playVideo(video, token);
+                playVideo(video, token, dimPercent, showWholeImage);
                 return;
             }
             if (!image.isFile()) return;
@@ -74,14 +112,14 @@ public final class TerminalWallpaperController {
             }
             Bitmap bitmap = BitmapFactory.decodeFile(image.getAbsolutePath(), options);
             if (bitmap == null) return;
-            postFrame(bitmap, token);
+            postFrame(bitmap, token, dimPercent, showWholeImage);
         }, "Termux-Wallpaper-Decoder");
         worker.setDaemon(true);
         decoderThread = worker;
         worker.start();
     }
 
-    private void playVideo(File video, int token) {
+    private void playVideo(File video, int token, int dimPercent, boolean showWholeImage) {
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
         try {
             retriever.setDataSource(video.getAbsolutePath());
@@ -102,7 +140,7 @@ public final class TerminalWallpaperController {
                         MediaMetadataRetriever.OPTION_CLOSEST);
                     frame = scaleFrame(raw);
                 }
-                if (frame != null) postFrame(frame, token);
+                if (frame != null) postFrame(frame, token, dimPercent, showWholeImage);
 
                 positionUs += FRAME_INTERVAL_US;
                 if (positionUs >= durationUs) positionUs = 0L;
@@ -124,7 +162,7 @@ public final class TerminalWallpaperController {
      * Transfer bitmap ownership to the view without allowing a backlog of decoded frames.
      * Frames are dropped and recycled whenever the UI is busy or this generation is stale.
      */
-    private void postFrame(Bitmap frame, int token) {
+    private void postFrame(Bitmap frame, int token, int dimPercent, boolean showWholeImage) {
         if (frame == null) return;
         if (!started || token != generation || !pendingFrameToken.compareAndSet(0, token)) {
             if (!frame.isRecycled()) frame.recycle();
@@ -134,7 +172,7 @@ public final class TerminalWallpaperController {
         boolean posted = terminalView.post(() -> {
             try {
                 if (started && token == generation) {
-                    terminalView.setWallpaperBitmap(frame);
+                    terminalView.setWallpaperBitmap(frame, dimPercent, showWholeImage);
                 } else if (!frame.isRecycled()) {
                     frame.recycle();
                 }
