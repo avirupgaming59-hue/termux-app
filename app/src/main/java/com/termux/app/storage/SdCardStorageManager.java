@@ -52,6 +52,8 @@ public final class SdCardStorageManager {
         try {
             int flags = grantFlags &
                 (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (flags == 0)
+                throw new IOException("Android did not grant read/write access to the selected folder.");
             context.getContentResolver().takePersistableUriPermission(treeUri, flags);
         } catch (SecurityException | UnsupportedOperationException e) {
             throw new IOException("Android did not allow persistent access to the selected folder.", e);
@@ -188,7 +190,7 @@ public final class SdCardStorageManager {
     }
 
     private static void verifyWriteAccess(File workspace) throws IOException {
-        File testFile = new File(workspace, ".termux-sd-write-test");
+        File testFile = new File(workspace, ".termux-sd-write-test-" + System.nanoTime());
         byte[] expected = "termux-sd-storage-ok".getBytes(StandardCharsets.UTF_8);
         try {
             try (FileOutputStream output = new FileOutputStream(testFile)) {
@@ -262,16 +264,36 @@ public final class SdCardStorageManager {
         if (!home.exists() && !home.mkdirs())
             throw new IOException("Could not access the internal Termux home directory.");
 
-        for (String name : startupFiles) {
-            File file = new File(home, name);
+        // Prepare every update before replacing files, so a preflight failure cannot leave
+        // only part of the startup configuration changed.
+        String[] updatedContents = new String[startupFiles.length];
+        for (int i = 0; i < startupFiles.length; i++) {
+            File file = new File(home, startupFiles[i]);
             String current = file.isFile() ? readText(file) : "";
-            if (current.contains(BEGIN_MARKER)) continue;
-            try (FileOutputStream output = new FileOutputStream(file, true)) {
-                if (current.length() > 0 && !current.endsWith("\n"))
-                    output.write("\n".getBytes(StandardCharsets.UTF_8));
-                output.write(block.getBytes(StandardCharsets.UTF_8));
-                output.getFD().sync();
-            }
+            String cleaned = removeMarkedBlocks(current);
+            if (!cleaned.equals(current) && cleaned.contains(BEGIN_MARKER))
+                throw new IOException("An incomplete SD workspace marker exists in " + startupFiles[i] + ".");
+            StringBuilder updated = new StringBuilder(cleaned);
+            if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n')
+                updated.append('\n');
+            updated.append(block);
+            updatedContents[i] = updated.toString();
+        }
+
+        for (int i = 0; i < startupFiles.length; i++)
+            writeTextAtomically(new File(home, startupFiles[i]), updatedContents[i]);
+    }
+
+    private static void writeTextAtomically(File destination, String content) throws IOException {
+        File parent = destination.getParentFile();
+        File temporary = new File(parent, destination.getName() + ".sd-workspace.tmp");
+        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+            output.write(content.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+        if (!temporary.renameTo(destination)) {
+            if (temporary.exists()) temporary.delete();
+            throw new IOException("Could not safely update shell startup file: " + destination.getName());
         }
     }
 
@@ -294,6 +316,15 @@ public final class SdCardStorageManager {
 
     private static String removeMarkedBlocks(String value) {
         String[] lines = value.split("\n", -1);
+        int beginCount = 0;
+        int endCount = 0;
+        for (String line : lines) {
+            if (BEGIN_MARKER.equals(line)) beginCount++;
+            if (END_MARKER.equals(line)) endCount++;
+        }
+        // Never truncate a user's startup file if a marker was manually damaged.
+        if (beginCount != endCount) return value;
+
         StringBuilder result = new StringBuilder();
         boolean removing = false;
         for (String line : lines) {
