@@ -45,6 +45,14 @@ public final class SdCardStorageManager {
     public static File activate(Context context, Uri treeUri, int grantFlags) throws IOException {
         if (treeUri == null) throw new IOException("No SD-card folder was selected.");
         File workspace = resolveRemovableTreeToFile(context, treeUri);
+        String canonicalWorkspace = workspace.getCanonicalPath();
+        String existingWorkspace = getWorkspacePath(context);
+        if (existingWorkspace != null) {
+            if (new File(existingWorkspace).getCanonicalPath().equals(canonicalWorkspace) &&
+                treeUri.equals(getTreeUri(context)) && verifyConfiguredWorkspace(context))
+                return workspace;
+            throw new IOException("An SD-card workspace is already configured. Disable it before selecting a different folder.");
+        }
         ensureWritableDirectory(workspace);
         createWorkspaceDirectories(workspace);
         verifyWriteAccess(workspace);
@@ -59,8 +67,25 @@ public final class SdCardStorageManager {
             throw new IOException("Android did not allow persistent access to the selected folder.", e);
         }
 
-        writeShellInitScript(workspace);
-        installShellStartupIntegration(workspace);
+        try {
+            writeShellInitScript(workspace);
+            installShellStartupIntegration(workspace);
+        } catch (IOException e) {
+            try {
+                removeShellStartupIntegration();
+            } catch (IOException ignored) {
+                // Preserve the original error; startup markers are guarded against malformed edits.
+            }
+            File initScript = new File(workspace, INIT_SCRIPT_NAME);
+            if (initScript.exists()) initScript.delete();
+            try {
+                context.getContentResolver().releasePersistableUriPermission(treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // Permission may already have been revoked.
+            }
+            throw e;
+        }
         preferences(context).edit()
             .putString(PREF_WORKSPACE, workspace.getCanonicalPath())
             .putString(PREF_TREE_URI, treeUri.toString())
@@ -308,12 +333,10 @@ public final class SdCardStorageManager {
             if (!file.isFile()) continue;
             String text = readText(file);
             String cleaned = removeMarkedBlocks(text);
-            if (!cleaned.equals(text)) {
-                try (FileOutputStream output = new FileOutputStream(file, false)) {
-                    output.write(cleaned.getBytes(StandardCharsets.UTF_8));
-                    output.getFD().sync();
-                }
-            }
+            if (text.contains(BEGIN_MARKER) && cleaned.equals(text))
+                throw new IOException("Cannot safely remove a damaged SD workspace marker from " + name + ".");
+            if (!cleaned.equals(text))
+                writeTextAtomically(file, cleaned);
         }
     }
 
