@@ -260,4 +260,43 @@
     <string name="sd_storage_disable_message">This removes the startup hook and saved folder permission only. Files already stored on the SD card will be kept. Termux will start in its normal internal home directory.</string>
     <string name="sd_storage_disabled">SD-card workspace disabled. Existing SD-card files were kept.</string>
 
+
+    <!-- Termux Private File Manager -->
+    <string name="file_manager_preference_title">File Manager</string>
+    <string name="file_manager_preference_summary">Manage Termux private files and transfer files to the SD-card workspace</string>
+    <string name="file_manager_title">Termux File Manager</string>
+    <string name="file_manager_notice">Internal view: only this Termux app's private data. It does not grant Android root or access to other apps' private folders. Editing or deleting package, database, or configuration files can break Termux.</string>
+    <string name="file_manager_internal">Internal app data</string>
+    <string name="file_manager_sd_card">SD-card workspace</string>
+    <string name="file_manager_path">%1$s\nPath: %2$s</string>
+    <string name="file_manager_root_error">The Termux app-data directory could not be opened.</string>
+    <string name="file_manager_sd_not_ready">Configure and verify the SD-card workspace in Settings first.</string>
+    <string name="file_manager_refresh">Refresh</string>
+    <string name="file_manager_new">New</string>
+    <string name="file_manager_import">Import file</string>
+    <string name="file_manager_new_file">New file</string>
+    <string name="file_manager_new_folder">New folder</string>
+    <string name="file_manager_file_name">File name</string>
+    <string name="file_manager_folder_name">Folder name</string>
+    <string name="file_manager_create">Create</string>
+    <string name="file_manager_import_unavailable">Android could not open the file picker.</string>
+    <string name="file_manager_importing">Importing file…</string>
+    <string name="file_manager_open">Open folder</string>
+    <string name="file_manager_edit">Edit text file</string>
+    <string name="file_manager_edit_title">Edit %1$s</string>
+    <string name="file_manager_save">Save</string>
+    <string name="file_manager_saved">File saved.</string>
+    <string name="file_manager_copy">Copy to other storage</string>
+    <string name="file_manager_move">Move to other storage</string>
+    <string name="file_manager_rename">Rename</string>
+    <string name="file_manager_delete">Delete</string>
+    <string name="file_manager_confirm_delete">Delete this item and all files inside it?\n%1$s</string>
+    <string name="file_manager_confirm_move">Move %1$s to the other storage? The source is removed only after copying completes.</string>
+    <string name="file_manager_choose_destination">Choose destination folder\n%1$s</string>
+    <string name="file_manager_choose_this_folder">Choose this folder</string>
+    <string name="file_manager_copying">Copying…</string>
+    <string name="file_manager_moving">Moving…</string>
+    <string name="file_manager_deleting">Deleting…</string>
+    <string name="file_manager_operation_done">Operation completed.</string>
+
 </resources>

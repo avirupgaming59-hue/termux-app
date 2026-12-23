@@ -31,8 +31,8 @@ jobs:
       contents: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: 0.118.4
-      TERMUX_APK_VERSION_TAG: 0.118.4-apt-android-7-sd-card-production
+      TERMUX_APP_VERSION_NAME: 0.118.5
+      TERMUX_APK_VERSION_TAG: 0.118.5-apt-android-7-sd-card-production
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
     steps:
       - name: Checkout source
@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.4-apt-android-7-sd-card-production_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.5-apt-android-7-sd-card-production_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected production release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -100,19 +100,19 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > release-dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > release-dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='119' versionName='0.118.4'" release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" release-dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" release-dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" release-dist/APK-BADGING-UNSIGNED.txt
           if grep -Fq "application-debuggable" release-dist/APK-BADGING-UNSIGNED.txt; then
             echo "::error::Release APK is unexpectedly debuggable."
             exit 1
           fi
-          cp "$APK" release-dist/Termux-Minus-F-0.118.4-universal-unsigned.apk
-          sha256sum release-dist/Termux-Minus-F-0.118.4-universal-unsigned.apk > release-dist/SHA256-UNSIGNED.txt
+          cp "$APK" release-dist/Termux-Minus-F-0.118.5-universal-unsigned.apk
+          sha256sum release-dist/Termux-Minus-F-0.118.5-universal-unsigned.apk > release-dist/SHA256-UNSIGNED.txt
       - name: Upload exact unsigned release APK
         uses: actions/upload-artifact@v6
         with:
-          name: termux-minus-f-sd-card-0.118.4-production-unsigned
+          name: termux-minus-f-sd-card-0.118.5-production-unsigned
           path: release-dist/*
           if-no-files-found: error
           retention-days: 14
@@ -141,7 +141,7 @@ jobs:
       - name: Download exact tested release APK
         uses: actions/download-artifact@v6
         with:
-          name: termux-minus-f-sd-card-0.118.4-production-unsigned
+          name: termux-minus-f-sd-card-0.118.5-production-unsigned
           path: input
       - name: Set up Android SDK and Build Tools
         uses: android-actions/setup-android@v4
@@ -170,9 +170,9 @@ jobs:
           export TERMUX_EFFECTIVE_SIGNING_PASSWORD
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          INPUT_APK="input/Termux-Minus-F-0.118.4-universal-unsigned.apk"
+          INPUT_APK="input/Termux-Minus-F-0.118.5-universal-unsigned.apk"
           test -s "$INPUT_APK"
-          OUTPUT_APK="dist/Termux-Minus-F-0.118.4-universal-signed-v1-v2-v3.apk"
+          OUTPUT_APK="dist/Termux-Minus-F-0.118.5-universal-signed-v1-v2-v3.apk"
           "$TOOLS/apksigner" sign \
             --ks "$KEYSTORE" \
             --ks-key-alias termux-release \
@@ -193,7 +193,7 @@ jobs:
           grep -Fq "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8" dist/VERIFY-V1.txt
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='119' versionName='0.118.4'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           if grep -Fq "application-debuggable" dist/APK-BADGING-SIGNED.txt; then
@@ -205,7 +205,7 @@ jobs:
           cat > dist/SIGNING-INFO.txt <<'EOF'
           Application: Termux Minus F
           Package: com.termux
-          Version: 0.118.4 (versionCode 119)
+          Version: 0.118.5 (versionCode 119)
           APK: universal
           Minimum Android API: 21
           Target Android API: 28
@@ -223,7 +223,7 @@ jobs:
       - name: Upload signed production APK and verification proof
         uses: actions/upload-artifact@v6
         with:
-          name: termux-minus-f-sd-card-0.118.4-production-signed-v1-v2-v3
+          name: termux-minus-f-sd-card-0.118.5-production-signed-v1-v2-v3
           path: dist/*
           if-no-files-found: error
           retention-days: 14

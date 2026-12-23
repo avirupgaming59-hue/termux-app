@@ -70,6 +70,14 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
+            Preference fileManagerPreference = findPreference("file_manager");
+            if (fileManagerPreference != null) {
+                fileManagerPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), TermuxFileManagerActivity.class));
+                    return true;
+                });
+            }
+
             new Thread() {
                 @Override
                 public void run() {

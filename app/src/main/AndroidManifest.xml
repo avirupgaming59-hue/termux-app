@@ -54,6 +54,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".app.activities.TermuxFileManagerActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".app.TermuxActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
