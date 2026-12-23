@@ -245,6 +245,7 @@
     <string name="sd_storage_verify">Verify workspace access</string>
     <string name="sd_storage_disable">Disable SD workspace</string>
     <string name="sd_storage_picker_unavailable">Android could not open the folder picker.</string>
+    <string name="sd_storage_permission_required">Storage permission is required to use the SD-card workspace.</string>
     <string name="sd_storage_confirm_title">Activate SD-card workspace?</string>
     <string name="sd_storage_confirm_message">The selected removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will be appended to supported shell startup files. Existing HOME and PREFIX data will not be moved or deleted. Linux root filesystems and executable packages must remain in internal storage to keep Termux working.</string>
     <string name="sd_storage_activate">Activate</string>
