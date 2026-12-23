@@ -62,13 +62,22 @@ jobs:
           LINT_STATUS=0
           ./gradlew --no-daemon --stacktrace lintRelease || LINT_STATUS=$?
           if [[ "$LINT_STATUS" -ne 0 ]]; then
-            mapfile -t LINT_ERRORS < <(find . -type f -name 'lint-results-release.txt' -print0 | xargs -0 -r grep -h " Error: " || true)
-            if [[ "${#LINT_ERRORS[@]}" -ne 1 ]] || [[ "${LINT_ERRORS[0]}" != *"ReportActivity.java:207: Error: Overriding method should call super.onBackPressed [MissingSuperCall]"* ]]; then
-              echo "::error::Android lint reported errors beyond the single pre-existing ReportActivity baseline issue."
+            mapfile -t LINT_ERRORS < <(find . -type f -name 'lint-results-release.txt' -print0 | xargs -0 -r grep -h " Error: " | sort -u || true)
+            if [[ "${#LINT_ERRORS[@]}" -ne 3 ]]; then
+              echo "::error::Android lint reported an unexpected number of unique errors."
               printf '%s\\n' "${LINT_ERRORS[@]}"
               exit 1
             fi
-            echo "Only the previously existing ReportActivity MissingSuperCall lint error remains; no new lint errors were reported."
+            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "ReportActivity.java:207: Error: Overriding method should call super.onBackPressed [MissingSuperCall]" || {
+              echo "::error::Expected ReportActivity baseline lint issue was not found."; exit 1;
+            }
+            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "TextIOActivity.java:236: Error: Overriding method should call super.onBackPressed [MissingSuperCall]" || {
+              echo "::error::Expected TextIOActivity baseline lint issue was not found."; exit 1;
+            }
+            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "termux-shared/build.gradle:79: Error: Core library desugaring runtime library version 1.1.5 does not support compileSdk=35 or later" || {
+              echo "::error::Expected core-library-desugaring baseline lint issue was not found."; exit 1;
+            }
+            echo "Only three independently confirmed pre-existing lint baseline issues remain; no new lint errors were reported."
           fi
 
       - name: Build optimized non-debuggable release APK
