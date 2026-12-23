@@ -10,6 +10,7 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.view.TerminalView;
 
 import java.io.File;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Displays a still image or silently loops a short video behind the terminal text.
@@ -25,6 +26,8 @@ public final class TerminalWallpaperController {
     private volatile boolean started;
     private volatile int generation;
     private volatile Thread decoderThread;
+    /** At most one decoded frame may wait in the UI queue at any time. */
+    private final AtomicInteger pendingFrameToken = new AtomicInteger();
 
     public TerminalWallpaperController(TerminalView terminalView) {
         if (terminalView == null) throw new IllegalArgumentException("TerminalView is required.");
@@ -72,10 +75,7 @@ public final class TerminalWallpaperController {
             }
             Bitmap bitmap = BitmapFactory.decodeFile(image.getAbsolutePath(), options);
             if (bitmap == null) return;
-            terminalView.post(() -> {
-                if (token == generation) terminalView.setWallpaperBitmap(bitmap, WALLPAPER_ALPHA);
-                else if (!bitmap.isRecycled()) bitmap.recycle();
-            });
+            postFrame(bitmap, token);
         }, "Termux-Wallpaper-Decoder");
         worker.setDaemon(true);
         decoderThread = worker;
@@ -103,13 +103,7 @@ public final class TerminalWallpaperController {
                         MediaMetadataRetriever.OPTION_CLOSEST);
                     frame = scaleFrame(raw);
                 }
-                if (frame != null) {
-                    terminalView.post(() -> {
-                        if (started && token == generation)
-                            terminalView.setWallpaperBitmap(frame, WALLPAPER_ALPHA);
-                        else if (!frame.isRecycled()) frame.recycle();
-                    });
-                }
+                if (frame != null) postFrame(frame, token);
 
                 positionUs += FRAME_INTERVAL_US;
                 if (positionUs >= durationUs) positionUs = 0L;
@@ -127,6 +121,34 @@ public final class TerminalWallpaperController {
         }
     }
 
+    /**
+     * Transfer bitmap ownership to the view without allowing a backlog of decoded frames.
+     * Frames are dropped and recycled whenever the UI is busy or this generation is stale.
+     */
+    private void postFrame(Bitmap frame, int token) {
+        if (frame == null) return;
+        if (!started || token != generation || !pendingFrameToken.compareAndSet(0, token)) {
+            if (!frame.isRecycled()) frame.recycle();
+            return;
+        }
+
+        boolean posted = terminalView.post(() -> {
+            try {
+                if (started && token == generation) {
+                    terminalView.setWallpaperBitmap(frame, WALLPAPER_ALPHA);
+                } else if (!frame.isRecycled()) {
+                    frame.recycle();
+                }
+            } finally {
+                pendingFrameToken.compareAndSet(token, 0);
+            }
+        });
+        if (!posted) {
+            pendingFrameToken.compareAndSet(token, 0);
+            if (!frame.isRecycled()) frame.recycle();
+        }
+    }
+
     private static Bitmap scaleFrame(Bitmap raw) {
         if (raw == null) return null;
         float scale = Math.min(1f, Math.min(640f / raw.getWidth(), 360f / raw.getHeight()));
@@ -140,6 +162,7 @@ public final class TerminalWallpaperController {
 
     private synchronized void stopDecoder() {
         generation++;
+        pendingFrameToken.set(0);
         Thread old = decoderThread;
         decoderThread = null;
         if (old != null) old.interrupt();
