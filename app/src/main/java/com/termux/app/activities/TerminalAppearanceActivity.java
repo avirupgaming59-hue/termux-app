@@ -10,6 +10,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -21,14 +22,20 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
 import com.termux.app.storage.TerminalAppearanceManager;
+import com.termux.app.storage.TerminalCustomizationManager;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-/** Common terminal customization in Settings; no shell commands need to be pasted. */
+/** GUI for common Termux styling controls; no large shell scripts need to be pasted. */
 public class TerminalAppearanceActivity extends AppCompatActivity {
     private static final int REQUEST_FONT = 7401;
+    private static final int REQUEST_COLORS = 7402;
+    private static final int REQUEST_WALLPAPER = 7403;
+    private static final int REQUEST_ASCII = 7404;
+
     private Spinner theme, cursor, layout, keyStyle, banner;
+    private Spinner promptStyle, promptIcon, promptFrame, asciiArt;
     private EditText displayName;
-    private CheckBox blink;
+    private CheckBox blink, dashboard;
     private SeekBar fontSize;
     private TextView fontSizeValue;
 
@@ -36,10 +43,13 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
         setTitle(R.string.terminal_appearance_title);
+
+        ScrollView scroll = new ScrollView(this);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         content.setPadding(pad, pad, pad, pad);
+        scroll.addView(content);
 
         TextView intro = new TextView(this);
         intro.setText(R.string.terminal_appearance_notice);
@@ -57,6 +67,15 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         banner = addSpinner(content, R.string.terminal_appearance_banner,
             new String[] {"Box", "Minimal", "Cyber"});
 
+        promptStyle = addSpinner(content, R.string.terminal_appearance_prompt,
+            new String[] {"Classic", "Minimal", "Compact", "Powerline"});
+        promptIcon = addSpinner(content, R.string.terminal_appearance_prompt_icon,
+            new String[] {"❯", "➜", "λ", "›", "❮", "▶", "$"});
+        promptFrame = addSpinner(content, R.string.terminal_appearance_prompt_frame,
+            new String[] {"Rounded", "Minimal", "Heavy", "Dots"});
+        asciiArt = addSpinner(content, R.string.terminal_appearance_ascii,
+            TerminalCustomizationManager.getAsciiNames());
+
         TextView nameLabel = new TextView(this);
         nameLabel.setText(R.string.terminal_appearance_display_name);
         nameLabel.setPadding(0, dp(12), 0, dp(4));
@@ -70,6 +89,11 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         blink.setText(R.string.terminal_appearance_cursor_blink);
         blink.setChecked(false);
         content.addView(blink, params());
+
+        dashboard = new CheckBox(this);
+        dashboard.setText(R.string.terminal_appearance_dashboard);
+        dashboard.setChecked(true);
+        content.addView(dashboard, params());
 
         TextView fontLabel = new TextView(this);
         fontLabel.setText(R.string.terminal_appearance_font_size);
@@ -91,13 +115,19 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         fontSizeValue.setText(getString(R.string.terminal_appearance_font_size_value, 14));
 
         Button font = button(R.string.terminal_appearance_choose_font, content);
-        font.setOnClickListener(view -> chooseFont());
+        font.setOnClickListener(view -> chooseDocument(REQUEST_FONT, "*/*"));
+        Button colors = button(R.string.terminal_appearance_import_colors, content);
+        colors.setOnClickListener(view -> chooseDocument(REQUEST_COLORS, "*/*"));
+        Button wallpaper = button(R.string.terminal_appearance_wallpaper, content);
+        wallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER, "image/*"));
+        Button art = button(R.string.terminal_appearance_import_ascii, content);
+        art.setOnClickListener(view -> chooseDocument(REQUEST_ASCII, "text/plain"));
         Button apply = button(R.string.terminal_appearance_apply, content);
         apply.setOnClickListener(view -> applySettings());
         Button restore = button(R.string.terminal_appearance_restore, content);
         restore.setOnClickListener(view -> confirmRestore());
 
-        setContentView(content);
+        setContentView(scroll);
     }
 
     private Spinner addSpinner(LinearLayout parent, int labelId, String[] values) {
@@ -129,11 +159,21 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         String[] layouts = {"compact", "developer", "navigation"};
         String[] styles = {"default", "arrows-only", "arrows-all", "all", "none"};
         String[] banners = {"box", "minimal", "cyber"};
+        String[] prompts = {"classic", "minimal", "compact", "powerline"};
+        String[] icons = {"❯", "➜", "λ", "›", "❮", "▶", "$"};
+        String[] frames = {"rounded", "minimal", "heavy", "dots"};
+        String[] artIds = TerminalCustomizationManager.getAsciiIds();
         try {
             TerminalAppearanceManager.apply(themeIds[theme.getSelectedItemPosition()],
                 cursors[cursor.getSelectedItemPosition()], blink.isChecked(),
                 layouts[layout.getSelectedItemPosition()], styles[keyStyle.getSelectedItemPosition()],
                 displayName.getText().toString(), banners[banner.getSelectedItemPosition()]);
+            TerminalCustomizationManager.applyOptions(displayName.getText().toString(),
+                prompts[promptStyle.getSelectedItemPosition()],
+                icons[promptIcon.getSelectedItemPosition()],
+                frames[promptFrame.getSelectedItemPosition()],
+                artIds[asciiArt.getSelectedItemPosition()], dashboard.isChecked());
+
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
             if (preferences != null) {
                 float sp = fontSize.getProgress() + 10;
@@ -147,13 +187,13 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         }
     }
 
-    private void chooseFont() {
+    private void chooseDocument(int requestCode, String mimeType) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
+        intent.setType(mimeType);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            startActivityForResult(intent, REQUEST_FONT);
+            startActivityForResult(intent, requestCode);
         } catch (RuntimeException error) {
             Toast.makeText(this, R.string.terminal_appearance_picker_error, Toast.LENGTH_LONG).show();
         }
@@ -162,11 +202,22 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_FONT || resultCode != RESULT_OK || data == null) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try {
-            TerminalAppearanceManager.importFont(this, uri);
-            Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
+            if (requestCode == REQUEST_FONT) {
+                TerminalAppearanceManager.importFont(this, uri);
+                Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
+            } else if (requestCode == REQUEST_COLORS) {
+                TerminalCustomizationManager.importColorScheme(this, uri);
+                Toast.makeText(this, R.string.terminal_appearance_colors_saved, Toast.LENGTH_LONG).show();
+            } else if (requestCode == REQUEST_WALLPAPER) {
+                TerminalCustomizationManager.importWallpaper(this, uri);
+                Toast.makeText(this, R.string.terminal_appearance_wallpaper_saved, Toast.LENGTH_LONG).show();
+            } else if (requestCode == REQUEST_ASCII) {
+                TerminalCustomizationManager.importAsciiArt(this, uri);
+                Toast.makeText(this, R.string.terminal_appearance_ascii_saved, Toast.LENGTH_LONG).show();
+            }
         } catch (Exception error) {
             showError(error);
         }
@@ -179,10 +230,12 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.terminal_appearance_restore, (dialog, which) -> {
                 try {
+                    TerminalCustomizationManager.restoreOriginals();
                     TerminalAppearanceManager.restoreOriginalAppearance();
                     TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
                     if (preferences != null)
                         preferences.setFontSize(TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
+                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
                     Toast.makeText(this, R.string.terminal_appearance_restored, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
                     showError(error);
@@ -201,6 +254,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
     }
+
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }

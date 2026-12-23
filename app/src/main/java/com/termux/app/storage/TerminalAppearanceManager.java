@@ -35,6 +35,13 @@ public final class TerminalAppearanceManager {
     public static String[] getThemeIds() { return IDS.clone(); }
     public static String[] getThemeNames() { return NAMES.clone(); }
 
+    /** Establish the original appearance backup before any independent color import. */
+    public static void ensureOriginalBackup() throws IOException {
+        File config = getConfigDirectory();
+        ensureDirectory(config);
+        backupOriginals(config);
+    }
+
     public static void apply(String theme, String cursor, boolean blink,
                              String keys, String keyStyle, String displayName,
                              String banner) throws IOException {
@@ -114,7 +121,7 @@ public final class TerminalAppearanceManager {
         File config = getConfigDirectory();
         File backup = new File(config, BACKUP);
         File manifest = new File(backup, "manifest.txt");
-        if (!manifest.isFile()) throw new IOException("No original appearance backup exists.");
+        if (!manifest.isFile()) return;
 
         Map<String, String> state = new LinkedHashMap<>();
         for (String line : readUtf8(manifest, 4096).split("\n")) {

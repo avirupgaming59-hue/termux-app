@@ -1,0 +1,56 @@
+package com.termux.app.storage;
+
+import org.junit.Assert;
+import org.junit.Test;
+
+public class TerminalCustomizationManagerTest {
+    @Test
+    public void acceptsAllRequiredTermuxColorKeys() throws Exception {
+        StringBuilder scheme = new StringBuilder("# Test theme\n");
+        String[] keys = {
+            "background", "foreground", "cursor",
+            "color0", "color1", "color2", "color3", "color4", "color5", "color6", "color7",
+            "color8", "color9", "color10", "color11", "color12", "color13", "color14", "color15"
+        };
+        for (int i = 0; i < keys.length; i++)
+            scheme.append(keys[i]).append(": #").append(String.format(java.util.Locale.US, "%06x", i + 1)).append('\n');
+        String normalized = TerminalCustomizationManager.parseColorScheme(scheme.toString());
+        for (String key : keys) Assert.assertTrue(normalized.contains(key + " = #"));
+    }
+
+    @Test
+    public void rejectsIncompleteOrInvalidColorSchemes() throws Exception {
+        try {
+            TerminalCustomizationManager.parseColorScheme("background = #000000\nforeground = #ffffff\n");
+            Assert.fail("A partial color scheme must not be installed.");
+        } catch (java.io.IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("missing"));
+        }
+
+        StringBuilder invalid = new StringBuilder();
+        for (String key : new String[] {
+            "background", "foreground", "cursor",
+            "color0", "color1", "color2", "color3", "color4", "color5", "color6", "color7",
+            "color8", "color9", "color10", "color11", "color12", "color13", "color14", "color15"
+        }) invalid.append(key).append(" = not-a-color\n");
+        try {
+            TerminalCustomizationManager.parseColorScheme(invalid.toString());
+            Assert.fail("Invalid color values must be rejected.");
+        } catch (java.io.IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("Invalid color"));
+        }
+    }
+
+    @Test
+    public void hasSelectableAsciiPresetsAndOnlySafePromptSymbols() throws Exception {
+        Assert.assertEquals(10, TerminalCustomizationManager.getAsciiNames().length);
+        Assert.assertEquals(10, TerminalCustomizationManager.getAsciiIds().length);
+        Assert.assertEquals("λ", TerminalCustomizationManager.validatePromptIcon("λ"));
+        try {
+            TerminalCustomizationManager.validatePromptIcon("x; rm -rf");
+            Assert.fail("Arbitrary prompt input must not be accepted.");
+        } catch (java.io.IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("supported"));
+        }
+    }
+}

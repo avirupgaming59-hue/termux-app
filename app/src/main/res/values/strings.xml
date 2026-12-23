@@ -304,7 +304,7 @@
     <string name="terminal_appearance_preference_title">Terminal Appearance</string>
     <string name="terminal_appearance_preference_summary">Themes, font, cursor, extra keys, welcome banner and display name</string>
     <string name="terminal_appearance_title">Terminal Appearance</string>
-    <string name="terminal_appearance_notice">Choose a built-in terminal theme, import a font, change the cursor and extra-key rows, and personalize the welcome banner. Unrelated Termux settings are preserved. Restart the terminal or open a new session after applying.</string>
+    <string name="terminal_appearance_notice">Choose a built-in palette or import a compatible Termux colors.properties file, including community packs with 100+ schemes. Import a font or background image, change the cursor and extra keys, select prompt presets, Powerlevel10k frame/icon, ASCII art and a device dashboard. The UI edits only its managed settings and keeps unrelated shell configuration.</string>
     <string name="terminal_appearance_theme">Color theme</string>
     <string name="terminal_appearance_cursor">Cursor shape</string>
     <string name="terminal_appearance_extra_keys">Extra-key layout</string>
@@ -318,7 +318,7 @@
     <string name="terminal_appearance_choose_font">Import TTF / OTF / TTC font</string>
     <string name="terminal_appearance_apply">Apply appearance</string>
     <string name="terminal_appearance_restore">Restore original appearance</string>
-    <string name="terminal_appearance_restore_warning">Restore the colors, terminal properties and font saved before this appearance manager was first used. Later changes to those files may be replaced. Your other shell configuration remains untouched.</string>
+    <string name="terminal_appearance_restore_warning">Restore the saved colors, terminal properties, font, wallpaper, prompt files, display name, ASCII art and dashboard. Changes made after the original backup may be replaced.</string>
     <string name="terminal_appearance_saved">Appearance saved. Restart Termux or open a new session to reload settings.</string>
     <string name="terminal_appearance_font_saved">Font imported. Restart Termux to load it.</string>
     <string name="terminal_appearance_restored">Original appearance files restored.</string>
@@ -351,5 +351,18 @@
     <string name="drive_workspace_error">Drive workspace error</string>
     <string name="file_manager_configure_workspace">Workspace folder</string>
     <string name="file_manager_drive">Drive backup</string>
+
+
+    <string name="terminal_appearance_prompt">Shell prompt preset</string>
+    <string name="terminal_appearance_prompt_icon">Prompt symbol</string>
+    <string name="terminal_appearance_prompt_frame">Powerlevel10k frame</string>
+    <string name="terminal_appearance_ascii">Startup ASCII art</string>
+    <string name="terminal_appearance_dashboard">Show startup device and storage dashboard</string>
+    <string name="terminal_appearance_import_colors">Import color scheme file (Termux .properties)</string>
+    <string name="terminal_appearance_wallpaper">Choose terminal background image</string>
+    <string name="terminal_appearance_import_ascii">Import your own ASCII art</string>
+    <string name="terminal_appearance_colors_saved">Color scheme imported. Restart the terminal to reload colors.</string>
+    <string name="terminal_appearance_wallpaper_saved">Background image installed and style reload requested.</string>
+    <string name="terminal_appearance_ascii_saved">ASCII art saved for the startup dashboard.</string>
 
 </resources>
