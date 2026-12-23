@@ -142,6 +142,24 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(actionRow, matchWrap());
 
+        LinearLayout workspaceRow = new LinearLayout(this);
+        workspaceRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button workspaceButton = new Button(this);
+        workspaceButton.setText(R.string.file_manager_configure_workspace);
+        workspaceButton.setOnClickListener(view ->
+            startActivity(new Intent(this, SdCardStorageActivity.class)));
+        workspaceRow.addView(workspaceButton, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button driveButton = new Button(this);
+        driveButton.setText(R.string.file_manager_drive);
+        driveButton.setOnClickListener(view ->
+            startActivity(new Intent(this, DriveWorkspaceActivity.class)));
+        workspaceRow.addView(driveButton, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(workspaceRow, matchWrap());
+
         pathView = new TextView(this);
         pathView.setTextSize(12);
         pathView.setPadding(0, dp(8), 0, dp(8));
@@ -232,6 +250,17 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
                     // Keep the current screen empty if the root becomes unavailable.
                 }
             }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (rootSpinner == null || initializingSpinner) return;
+        boolean configured = SdCardStorageManager.verifyConfiguredWorkspace(this);
+        if (configured != showingSdCard) {
+            rootSpinner.setSelection(configured ? 1 : 0);
+            switchStorageRoot(configured);
         }
     }
 

@@ -236,41 +236,41 @@
     <string name="donate_preference_title">Donate</string>
 
     <!-- SD Card Storage Engine -->
-    <string name="sd_storage_preference_title">SD Card Storage</string>
-    <string name="sd_storage_preference_summary">Configure an external SD-card workspace for projects and user data</string>
-    <string name="sd_storage_title">SD Card Storage</string>
-    <string name="sd_storage_heading">External SD-card workspace</string>
-    <string name="sd_storage_explanation">Choose a folder on your removable SD card. The app will verify read/write access, create workspace folders, and configure new terminal sessions to open there. Your existing files are not moved or deleted. Termux runtime, executable packages, and $PREFIX remain in internal app storage because portable SD cards do not provide the required Linux execution and filesystem behavior.</string>
-    <string name="sd_storage_select">Select SD-card folder</string>
+    <string name="sd_storage_preference_title">Workspace Storage</string>
+    <string name="sd_storage_preference_summary">Choose any local phone-storage or removable SD-card folder for projects and user data</string>
+    <string name="sd_storage_title">Workspace Storage</string>
+    <string name="sd_storage_heading">Local workspace folder</string>
+    <string name="sd_storage_explanation">Choose any folder in shared phone storage or on a removable SD card. The app verifies access, creates workspace folders and opens new terminal sessions there. Existing data is not moved. Termux HOME, PREFIX, bootstrap binaries and installed packages stay in private internal storage because removable storage does not provide the Linux runtime filesystem Termux requires.</string>
+    <string name="sd_storage_select">Choose workspace folder</string>
     <string name="sd_storage_verify">Verify workspace access</string>
     <string name="sd_storage_disable">Disable SD workspace</string>
     <string name="sd_storage_picker_unavailable">Android could not open the folder picker.</string>
-    <string name="sd_storage_permission_required">Storage permission is required to use the SD-card workspace.</string>
-    <string name="sd_storage_confirm_title">Activate SD-card workspace?</string>
-    <string name="sd_storage_confirm_message">The selected removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will be appended to supported shell startup files. Existing HOME and PREFIX data will not be moved or deleted. Linux root filesystems and executable packages must remain in internal storage to keep Termux working.</string>
+    <string name="sd_storage_permission_required">Storage permission is required to use the selected workspace.</string>
+    <string name="sd_storage_confirm_title">Activate workspace folder?</string>
+    <string name="sd_storage_confirm_message">The selected local phone-storage or removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will open new shells there. Existing HOME and PREFIX data will not be moved. Termux runtime files and packages remain in internal app storage.</string>
     <string name="sd_storage_activate">Activate</string>
-    <string name="sd_storage_activated">SD-card workspace activated. Restart your terminal session.</string>
-    <string name="sd_storage_status_not_configured">No SD-card workspace is configured.</string>
-    <string name="sd_storage_status_active">SD-card workspace is active:\n%1$s</string>
-    <string name="sd_storage_status_unavailable">Configured SD-card workspace is unavailable (card may be removed):\n%1$s</string>
-    <string name="sd_storage_status_error">SD-card storage error:\n%1$s</string>
-    <string name="sd_storage_verify_ok">SD-card workspace read/write test passed.</string>
-    <string name="sd_storage_verify_failed">SD-card workspace could not be verified.</string>
-    <string name="sd_storage_disable_title">Disable SD-card workspace?</string>
-    <string name="sd_storage_disable_message">This removes the startup hook and saved folder permission only. Files already stored on the SD card will be kept. Termux will start in its normal internal home directory.</string>
-    <string name="sd_storage_disabled">SD-card workspace disabled. Existing SD-card files were kept.</string>
+    <string name="sd_storage_activated">Workspace folder activated. Restart your terminal session.</string>
+    <string name="sd_storage_status_not_configured">No workspace folder is configured.</string>
+    <string name="sd_storage_status_active">Workspace folder is active:\n%1$s</string>
+    <string name="sd_storage_status_unavailable">The configured workspace folder is unavailable (storage may be unmounted):\n%1$s</string>
+    <string name="sd_storage_status_error">Workspace storage error:\n%1$s</string>
+    <string name="sd_storage_verify_ok">Workspace read/write test passed.</string>
+    <string name="sd_storage_verify_failed">Workspace folder could not be verified.</string>
+    <string name="sd_storage_disable_title">Disable workspace folder?</string>
+    <string name="sd_storage_disable_message">This removes the startup hook and saved folder permission only. Existing files are kept. Termux will start in its normal internal home directory.</string>
+    <string name="sd_storage_disabled">Workspace folder disabled. Existing files were kept.</string>
 
 
     <!-- Termux Private File Manager -->
     <string name="file_manager_preference_title">File Manager</string>
-    <string name="file_manager_preference_summary">Manage Termux private files and transfer files to the SD-card workspace</string>
+    <string name="file_manager_preference_summary">Manage Termux private files and your selected local workspace folder</string>
     <string name="file_manager_title">Termux File Manager</string>
     <string name="file_manager_notice">Internal view: private data belonging only to this Termux app. This does not provide Android root access or access to private folders belonging to other apps. Editing or deleting package, database, or configuration files can break Termux.</string>
     <string name="file_manager_internal">Internal app data</string>
-    <string name="file_manager_sd_card">SD-card workspace</string>
+    <string name="file_manager_sd_card">Workspace folder</string>
     <string name="file_manager_path">%1$s\nPath: %2$s</string>
     <string name="file_manager_root_error">The Termux app-data directory could not be opened.</string>
-    <string name="file_manager_sd_not_ready">Configure and verify the SD-card workspace in Settings first.</string>
+    <string name="file_manager_sd_not_ready">Choose and verify a local workspace folder in Settings first.</string>
     <string name="file_manager_refresh">Refresh</string>
     <string name="file_manager_new">New</string>
     <string name="file_manager_import">Import file</string>
@@ -298,5 +298,58 @@
     <string name="file_manager_moving">Moving…</string>
     <string name="file_manager_deleting">Deleting…</string>
     <string name="file_manager_operation_done">Operation completed.</string>
+
+
+    <!-- GUI Terminal Appearance -->
+    <string name="terminal_appearance_preference_title">Terminal Appearance</string>
+    <string name="terminal_appearance_preference_summary">Themes, font, cursor, extra keys, welcome banner and display name</string>
+    <string name="terminal_appearance_title">Terminal Appearance</string>
+    <string name="terminal_appearance_notice">Choose a built-in terminal theme, import a font, change the cursor and extra-key rows, and personalize the welcome banner. Unrelated Termux settings are preserved. Restart the terminal or open a new session after applying.</string>
+    <string name="terminal_appearance_theme">Color theme</string>
+    <string name="terminal_appearance_cursor">Cursor shape</string>
+    <string name="terminal_appearance_extra_keys">Extra-key layout</string>
+    <string name="terminal_appearance_key_style">Extra-key symbol style</string>
+    <string name="terminal_appearance_banner">Welcome banner</string>
+    <string name="terminal_appearance_display_name">Your display name</string>
+    <string name="terminal_appearance_display_name_hint">Name shown when a shell starts</string>
+    <string name="terminal_appearance_cursor_blink">Blink cursor</string>
+    <string name="terminal_appearance_font_size">Terminal font size</string>
+    <string name="terminal_appearance_font_size_value">%1$d sp</string>
+    <string name="terminal_appearance_choose_font">Import TTF / OTF / TTC font</string>
+    <string name="terminal_appearance_apply">Apply appearance</string>
+    <string name="terminal_appearance_restore">Restore original appearance</string>
+    <string name="terminal_appearance_restore_warning">Restore the colors, terminal properties and font saved before this appearance manager was first used. Later changes to those files may be replaced. Your other shell configuration remains untouched.</string>
+    <string name="terminal_appearance_saved">Appearance saved. Restart Termux or open a new session to reload settings.</string>
+    <string name="terminal_appearance_font_saved">Font imported. Restart Termux to load it.</string>
+    <string name="terminal_appearance_restored">Original appearance files restored.</string>
+    <string name="terminal_appearance_picker_error">Android could not open the font picker.</string>
+    <string name="terminal_appearance_error">Appearance error</string>
+
+    <!-- Google Drive Workspace Snapshots -->
+    <string name="drive_workspace_preference_title">Google Drive Workspace</string>
+    <string name="drive_workspace_preference_summary">Connect a Drive folder to back up and restore workspace snapshots</string>
+    <string name="drive_workspace_title">Google Drive Workspace</string>
+    <string name="drive_workspace_notice">Choose a Google Drive folder using Android's folder picker. The app uses the access you grant; it never asks for your Google password. Backups are timestamped snapshots. Restore adds files without overwriting existing local files. Google Drive is cloud backup, not a mounted Linux filesystem, so the terminal runs in the local phone/SD workspace.</string>
+    <string name="drive_workspace_connect">Connect or change Drive folder</string>
+    <string name="drive_workspace_backup">Back up local workspace to Drive</string>
+    <string name="drive_workspace_restore">Restore a Drive snapshot</string>
+    <string name="drive_workspace_local_settings">Choose local workspace folder</string>
+    <string name="drive_workspace_disconnect">Disconnect Drive folder</string>
+    <string name="drive_workspace_disconnect_warning">Remove this app's saved folder permission only. Existing Drive files and backups will not be deleted.</string>
+    <string name="drive_workspace_picker_error">Android could not open the cloud folder picker.</string>
+    <string name="drive_workspace_connected">Cloud folder connected.</string>
+    <string name="drive_workspace_not_connected">No Drive folder connected.</string>
+    <string name="drive_workspace_connected_to">Connected folder: %1$s</string>
+    <string name="drive_workspace_saved_unavailable">Saved cloud folder unavailable. Reconnect it.</string>
+    <string name="drive_workspace_no_local_workspace">Choose and verify a local phone/SD workspace first.</string>
+    <string name="drive_workspace_working">Working with cloud storage…</string>
+    <string name="drive_workspace_backup_done">Backup created: %1$s</string>
+    <string name="drive_workspace_no_backups">No workspace snapshots found in the selected Drive folder.</string>
+    <string name="drive_workspace_choose_backup">Choose a backup snapshot</string>
+    <string name="drive_workspace_restore_warning">Restore %1$s into the local workspace? Existing files are kept; duplicate names receive a new name.</string>
+    <string name="drive_workspace_restore_done">Restore completed. Files restored: %1$d</string>
+    <string name="drive_workspace_error">Drive workspace error</string>
+    <string name="file_manager_configure_workspace">Workspace folder</string>
+    <string name="file_manager_drive">Drive backup</string>
 
 </resources>

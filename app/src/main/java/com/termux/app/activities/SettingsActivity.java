@@ -78,6 +78,22 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
+            Preference appearancePreference = findPreference("terminal_appearance");
+            if (appearancePreference != null) {
+                appearancePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), TerminalAppearanceActivity.class));
+                    return true;
+                });
+            }
+
+            Preference drivePreference = findPreference("drive_workspace");
+            if (drivePreference != null) {
+                drivePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), DriveWorkspaceActivity.class));
+                    return true;
+                });
+            }
+
             new Thread() {
                 @Override
                 public void run() {

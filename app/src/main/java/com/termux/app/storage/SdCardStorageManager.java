@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
@@ -17,7 +18,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Safe, opt-in SD-card workspace support. HOME and PREFIX are never moved. */
+/** Safe local shared-storage workspace support. HOME and PREFIX are never moved. */
 public final class SdCardStorageManager {
     private static final String PREFS_NAME = "termux_sd_storage";
     private static final String PREF_WORKSPACE = "workspace_path";
@@ -44,7 +45,7 @@ public final class SdCardStorageManager {
     /** Select, map, test and activate a removable SD-card directory. */
     public static File activate(Context context, Uri treeUri, int grantFlags) throws IOException {
         if (treeUri == null) throw new IOException("No SD-card folder was selected.");
-        File workspace = resolveRemovableTreeToFile(context, treeUri);
+        File workspace = resolveWorkspaceTreeToFile(context, treeUri);
         String canonicalWorkspace = workspace.getCanonicalPath();
         String existingWorkspace = getWorkspacePath(context);
         if (existingWorkspace != null) {
@@ -138,9 +139,9 @@ public final class SdCardStorageManager {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
-    private static File resolveRemovableTreeToFile(Context context, Uri treeUri) throws IOException {
+    private static File resolveWorkspaceTreeToFile(Context context, Uri treeUri) throws IOException {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
-            throw new IOException("Direct SD-card workspace mapping requires Android 11 or newer.");
+            throw new IOException("Direct shared-storage mapping requires Android 11 or newer.");
 
         final String documentId;
         try {
@@ -151,7 +152,7 @@ public final class SdCardStorageManager {
 
         int separator = documentId.indexOf(':');
         if (separator <= 0)
-            throw new IOException("The selected folder is not on a recognized removable volume.");
+            throw new IOException("Choose a local phone-storage or removable SD-card folder. Cloud providers cannot be mounted as shell paths.");
 
         String volumeId = documentId.substring(0, separator);
         String relativePath = normalizeRelativePath(documentId.substring(separator + 1));
@@ -159,26 +160,31 @@ public final class SdCardStorageManager {
             (StorageManager) context.getSystemService(Context.STORAGE_SERVICE);
         if (storageManager == null) throw new IOException("Android storage manager is unavailable.");
 
-        for (StorageVolume volume : storageManager.getStorageVolumes()) {
-            String uuid = volume.getUuid();
-            if (!volume.isRemovable() || uuid == null || !uuid.equalsIgnoreCase(volumeId))
-                continue;
-
-            File volumeRoot = volume.getDirectory();
-            if (volumeRoot == null || !volumeRoot.isDirectory())
-                throw new IOException("The selected SD card is not mounted.");
-
-            File canonicalRoot = volumeRoot.getCanonicalFile();
-            File selected = relativePath.length() == 0 ? canonicalRoot :
-                new File(canonicalRoot, relativePath).getCanonicalFile();
-            String rootPath = canonicalRoot.getPath();
-            String selectedPath = selected.getPath();
-            if (!selectedPath.equals(rootPath) &&
-                !selectedPath.startsWith(rootPath + File.separator))
-                throw new IOException("The selected folder resolves outside the SD-card volume.");
-            return selected;
+        File volumeRoot = null;
+        if ("primary".equalsIgnoreCase(volumeId)) {
+            volumeRoot = Environment.getExternalStorageDirectory();
+        } else {
+            for (StorageVolume volume : storageManager.getStorageVolumes()) {
+                String uuid = volume.getUuid();
+                if (volume.isRemovable() && uuid != null && uuid.equalsIgnoreCase(volumeId)) {
+                    volumeRoot = volume.getDirectory();
+                    break;
+                }
+            }
         }
-        throw new IOException("Could not match the selected folder to a removable SD-card volume.");
+
+        if (volumeRoot == null || !volumeRoot.isDirectory())
+            throw new IOException("The selected phone or SD-card storage volume is not mounted.");
+
+        File canonicalRoot = volumeRoot.getCanonicalFile();
+        File selected = relativePath.length() == 0 ? canonicalRoot :
+            new File(canonicalRoot, relativePath).getCanonicalFile();
+        String rootPath = canonicalRoot.getPath();
+        String selectedPath = selected.getPath();
+        if (!selectedPath.equals(rootPath) &&
+            !selectedPath.startsWith(rootPath + File.separator))
+            throw new IOException("The selected folder resolves outside its storage volume.");
+        return selected;
     }
 
     static String normalizeRelativePath(String path) throws IOException {
