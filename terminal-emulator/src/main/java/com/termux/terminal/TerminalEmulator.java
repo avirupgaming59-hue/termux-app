@@ -290,10 +290,10 @@ public final class TerminalEmulator {
     private static final int KITTY_TRANSFER_MAX_LENGTH = 1024 * 1024;
     /** Conservative image limits for low-memory Android devices. */
     private static final int KITTY_PNG_MAX_BYTES = 768 * 1024;
-    private static final int KITTY_PNG_MAX_DIMENSION = 768;
-    private static final long KITTY_PNG_MAX_PIXELS = 768L * 768L;
+    private static final int KITTY_PNG_MAX_DIMENSION = 640;
+    private static final long KITTY_PNG_MAX_PIXELS = 640L * 640L;
     private static final int KITTY_IMAGE_CACHE_MAX_IMAGES = 4;
-    private static final int KITTY_IMAGE_CACHE_MAX_BYTES = 2 * 1024 * 1024;
+    private static final int KITTY_IMAGE_CACHE_MAX_BYTES = 1024 * 1024;
 
     /** LRU cache holds compressed PNG data only; displayed bitmaps live in terminal buffers. */
     private final LinkedHashMap<Long, byte[]> mKittyImageData = new LinkedHashMap<>(8, 0.75f, true);
@@ -2622,7 +2622,10 @@ public final class TerminalEmulator {
                 continueSequence(ESC_APC__ESC);
                 break;
             default:
-                if (mDiscardApcUntilSt) return;
+                if (mDiscardApcUntilSt) {
+                    continueSequence(ESC_APC);
+                    return;
+                }
                 if (mTerminalControlArgs.length() == 0 && b == 'G') {
                     mKittyApcStarted = true;
                     setTerminalControlArgsMaxLength(KITTY_APC_MAX_LENGTH);
@@ -2926,7 +2929,7 @@ public final class TerminalEmulator {
         switch (feature) {
             case "t":
             case "T":
-                keys = new String[] {"f", "t", "m"};
+                keys = new String[] {"f", "t", "m", "c", "r", "C"};
                 break;
             case "p":
                 keys = new String[] {"c", "r", "C"};

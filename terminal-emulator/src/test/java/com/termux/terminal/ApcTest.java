@@ -5,7 +5,7 @@ public class ApcTest extends TerminalTestCase {
     private static final String ESC = String.valueOf((char) 27);
     private static final String ST = ESC + String.valueOf((char) 92);
     private static final String ONE_PIXEL_PNG =
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4z8DwHwAFAAH/VscvDQAAAABJRU5ErkJggg==";
 
     public void testKittyDirectPngHeaderPolicy() {
         assertTrue(TerminalEmulator.isDirectKittyPngHeader("a=T,f=100", "T"));
