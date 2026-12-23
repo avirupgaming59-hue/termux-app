@@ -231,15 +231,16 @@ public final class SdCardStorageManager {
         addExport(script, "BACKUPS", new File(workspace, "Backups").getPath());
         addExport(script, "ISO", new File(workspace, "ISO").getPath());
         addExport(script, "ROOTFS_ARCHIVES", new File(workspace, "RootFS-Archives").getPath());
-        script.append("cproj() { cd \\"$PROJECTS\\"; }\\n");
-        script.append("clinux() { cd \\"$LINUX_FILES\\"; }\\n");
-        script.append("csource() { cd \\"$OPENSOURCE\\"; }\\n");
-        script.append("cgithub() { cd \\"$GITHUB\\"; }\\n");
-        script.append("cdownloads() { cd \\"$DOWNLOADS\\"; }\\n");
-        script.append("cbuilds() { cd \\"$BUILDS\\"; }\\n");
-        script.append("ciso() { cd \\"$ISO\\"; }\\n");
-        script.append("crootfs() { cd \\"$ROOTFS_ARCHIVES\\"; }\\n");
-        script.append("cd \\"$WORKSPACE\\" 2>/dev/null || true\\n");
+        appendCdFunction(script, "cproj", "PROJECTS");
+        appendCdFunction(script, "clinux", "LINUX_FILES");
+        appendCdFunction(script, "csource", "OPENSOURCE");
+        appendCdFunction(script, "cgithub", "GITHUB");
+        appendCdFunction(script, "cdownloads", "DOWNLOADS");
+        appendCdFunction(script, "cbuilds", "BUILDS");
+        appendCdFunction(script, "ciso", "ISO");
+        appendCdFunction(script, "crootfs", "ROOTFS_ARCHIVES");
+        script.append("cd ").append((char) 34).append("$WORKSPACE").append((char) 34)
+            .append(" 2>/dev/null || true").append('\n');
 
         File initScript = new File(workspace, INIT_SCRIPT_NAME);
         try (FileOutputStream output = new FileOutputStream(initScript, false)) {
@@ -249,7 +250,12 @@ public final class SdCardStorageManager {
     }
 
     private static void addExport(StringBuilder script, String name, String value) {
-        script.append("export ").append(name).append("=").append(shellQuote(value)).append("\n");
+        script.append("export ").append(name).append("=").append(shellQuote(value)).append('\n');
+    }
+
+    private static void appendCdFunction(StringBuilder script, String functionName, String variable) {
+        script.append(functionName).append("() { cd ").append((char) 34)
+            .append("$").append(variable).append((char) 34).append("; }").append('\n');
     }
 
     private static void installShellStartupIntegration(File workspace) throws IOException {
@@ -268,7 +274,7 @@ public final class SdCardStorageManager {
             File file = new File(home, startupFiles[i]);
             String current = file.isFile() ? readText(file) : "";
             String cleaned = removeMarkedBlocks(current);
-            if (!cleaned.equals(current) && cleaned.contains(BEGIN_MARKER))
+            if (current.contains(BEGIN_MARKER) && cleaned.equals(current))
                 throw new IOException("An incomplete SD workspace marker exists in " + startupFiles[i] + ".");
             StringBuilder updated = new StringBuilder(cleaned);
             if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n')
@@ -313,25 +319,23 @@ public final class SdCardStorageManager {
 
     private static String removeMarkedBlocks(String value) {
         String[] lines = value.split("\n", -1);
-        int beginCount = 0;
-        int endCount = 0;
-        for (String line : lines) {
-            if (BEGIN_MARKER.equals(line)) beginCount++;
-            if (END_MARKER.equals(line)) endCount++;
-        }
-        // Never truncate a user's startup file if a marker was manually damaged.
-        if (beginCount != endCount) return value;
-
         StringBuilder result = new StringBuilder();
         boolean removing = false;
         for (String line : lines) {
-            if (BEGIN_MARKER.equals(line)) { removing = true; continue; }
-            if (removing) {
-                if (END_MARKER.equals(line)) removing = false;
+            if (BEGIN_MARKER.equals(line)) {
+                if (removing) return value;
+                removing = true;
                 continue;
             }
-            result.append(line).append("\n");
+            if (END_MARKER.equals(line)) {
+                if (!removing) return value;
+                removing = false;
+                continue;
+            }
+            if (!removing) result.append(line).append("\n");
         }
+        // Leave the user's original file untouched if the markers are unbalanced.
+        if (removing) return value;
         return result.toString();
     }
 
