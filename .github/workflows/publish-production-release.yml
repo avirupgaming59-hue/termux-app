@@ -35,6 +35,24 @@ jobs:
       RELEASE_TAG: v0.118.3-production.2
 
     steps:
+      - name: Check release-write credential without exposing values
+        env:
+          APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$APP_ID" && -z "$APP_PRIVATE_KEY" ]]; then
+            echo "::error::ALL_PERMISSION_APP_PRIVATE_KEY is missing."
+            exit 1
+          fi
+          if [[ -z "$APP_ID" && -z "$RELEASE_TOKEN" ]]; then
+            echo "::error::Add RELEASE_TOKEN with Contents: write, or configure ALL_PERMISSION_APP_ID and ALL_PERMISSION_APP_PRIVATE_KEY."
+            exit 1
+          fi
+          echo "A release-write credential is configured."
+
       - name: Download exact signed APK and its completed audit reports
         env:
           GH_TOKEN: ${{ github.token }}
@@ -153,9 +171,18 @@ jobs:
           Private signing keystore: not included in release assets
           EOF
 
+      - name: Create short-lived GitHub App release token
+        id: app-token
+        if: ${{ vars.ALL_PERMISSION_APP_ID != '' }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.ALL_PERMISSION_APP_ID }}
+          private-key: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Publish GitHub Release with APK and full audit evidence
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
