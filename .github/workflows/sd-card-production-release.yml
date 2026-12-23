@@ -27,6 +27,8 @@ jobs:
     name: Tests, lint and non-debuggable release APK
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    outputs:
+      unsigned_artifact_id: ${{ steps.upload-unsigned.outputs.artifact-id }}
     permissions:
       contents: read
     env:
@@ -55,30 +57,11 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace clean test
 
-      - name: Run Android lint and reject any new lint errors
+      - name: Run Android lint and fail on every lint error
         shell: bash
         run: |
           set -euo pipefail
-          LINT_STATUS=0
-          ./gradlew --no-daemon --stacktrace lintRelease || LINT_STATUS=$?
-          if [[ "$LINT_STATUS" -ne 0 ]]; then
-            mapfile -t LINT_ERRORS < <(find . -type f -name 'lint-results-release.txt' -print0 | xargs -0 -r grep -h " Error: " | sort -u || true)
-            if [[ "${#LINT_ERRORS[@]}" -ne 3 ]]; then
-              echo "::error::Android lint reported an unexpected number of unique errors."
-              printf '%s\\n' "${LINT_ERRORS[@]}"
-              exit 1
-            fi
-            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "ReportActivity.java:207: Error: Overriding method should call super.onBackPressed [MissingSuperCall]" || {
-              echo "::error::Expected ReportActivity baseline lint issue was not found."; exit 1;
-            }
-            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "TextIOActivity.java:236: Error: Overriding method should call super.onBackPressed [MissingSuperCall]" || {
-              echo "::error::Expected TextIOActivity baseline lint issue was not found."; exit 1;
-            }
-            printf '%s\\n' "${LINT_ERRORS[@]}" | grep -Fq "termux-shared/build.gradle:79: Error: Core library desugaring runtime library version 1.1.5 does not support compileSdk=35 or later" || {
-              echo "::error::Expected core-library-desugaring baseline lint issue was not found."; exit 1;
-            }
-            echo "Only three independently confirmed pre-existing lint baseline issues remain; no new lint errors were reported."
-          fi
+          ./gradlew --no-daemon --stacktrace lintRelease
 
       - name: Build optimized non-debuggable release APK
         shell: bash
@@ -109,7 +92,8 @@ jobs:
           fi
           cp "$APK" release-dist/Termux-Minus-F-0.118.10-universal-unsigned.apk
           sha256sum release-dist/Termux-Minus-F-0.118.10-universal-unsigned.apk > release-dist/SHA256-UNSIGNED.txt
-      - name: Upload exact unsigned release APK
+      - name: Upload temporary APK for isolated signing only
+        id: upload-unsigned
         uses: actions/upload-artifact@v6
         with:
           name: termux-minus-f-sd-card-0.118.10-production-unsigned
@@ -124,6 +108,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: read
     steps:
       - name: Check signing secrets without exposing values
@@ -139,7 +124,7 @@ jobs:
           fi
           echo "Production signing secret presence check passed."
       - name: Download exact tested release APK
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: termux-minus-f-sd-card-0.118.10-production-unsigned
           path: input
@@ -228,3 +213,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+      - name: Delete temporary unsigned signing handoff artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.unsigned_artifact_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ARTIFACT_ID:-}" ]]; then
+            echo "::error::Temporary signing artifact ID is missing."
+            exit 1
+          fi
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}"
+          if gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}" >/dev/null 2>&1; then
+            echo "::error::Temporary unsigned artifact still exists."
+            exit 1
+          fi
+          echo "Temporary unsigned signing artifact removed; only the signed release artifact remains."
