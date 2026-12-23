@@ -30,7 +30,7 @@ public class KittyGraphicsRobolectricTest {
     }
 
     @Test
-    public void chunkedPngCanBeTransmittedAndPlacedAgain() {
+    public void chunkedPngCanBeTransmittedThenDeleted() {
         String first = ONE_PIXEL_PNG.substring(0, 32);
         String second = ONE_PIXEL_PNG.substring(32, 64);
         String third = ONE_PIXEL_PNG.substring(64);
@@ -56,18 +56,15 @@ public class KittyGraphicsRobolectricTest {
     }
 
     @Test
-    public void deleteByImageIdRemovesVisiblePlacement() {
+    public void deleteImageDataByIdPreventsFuturePlacement() {
         enter(ESC + "_Ga=t,i=43,f=100;" + ONE_PIXEL_PNG + ST);
         assertEquals(ESC + "_Gi=43;OK" + ST, output.take());
-        enter(ESC + "_Ga=p,i=43" + ST);
-        assertEquals(ESC + "_Gi=43;OK" + ST, output.take());
-        assertEquals('+', terminal.getScreen().mLines[
-            terminal.getScreen().externalToInternalRow(0)].mText[0]);
 
-        enter(ESC + "_Ga=d,d=i,i=43" + ST);
+        enter(ESC + "_Ga=d,d=I,i=43" + ST);
         assertEquals(ESC + "_Gi=43;OK" + ST, output.take());
-        assertEquals(' ', terminal.getScreen().mLines[
-            terminal.getScreen().externalToInternalRow(0)].mText[0]);
+
+        enter(ESC + "_Ga=p,i=43" + ST);
+        assertEquals(ESC + "_Gi=43;ENOENT: image id was not found" + ST, output.take());
     }
 
     private void enter(String sequence) {
