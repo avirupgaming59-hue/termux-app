@@ -228,8 +228,18 @@ jobs:
             exit 1
           fi
           gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}"
-          if gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}" >/dev/null 2>&1; then
-            echo "::error::Temporary unsigned artifact still exists."
-            exit 1
-          fi
-          echo "Temporary unsigned signing artifact removed; only the signed release artifact remains."
+
+          # Artifact deletion is eventually consistent. Poll the listing instead of
+          # failing on an immediate stale GET response after a successful DELETE.
+          for attempt in {1..10}; do
+            REMAINING_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.id == ${ARTIFACT_ID}) | .id" || true)"
+            if [[ -z "$REMAINING_ID" ]]; then
+              echo "Temporary unsigned signing artifact removed; only the signed release artifact remains."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "::error::Temporary unsigned artifact still appears in the artifact listing after deletion."
+          exit 1
