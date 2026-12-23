@@ -265,7 +265,7 @@
     <string name="file_manager_preference_title">File Manager</string>
     <string name="file_manager_preference_summary">Manage Termux private files and transfer files to the SD-card workspace</string>
     <string name="file_manager_title">Termux File Manager</string>
-    <string name="file_manager_notice">Internal view: only this Termux app's private data. It does not grant Android root or access to other apps' private folders. Editing or deleting package, database, or configuration files can break Termux.</string>
+    <string name="file_manager_notice">Internal view: private data belonging only to this Termux app. This does not provide Android root access or access to private folders belonging to other apps. Editing or deleting package, database, or configuration files can break Termux.</string>
     <string name="file_manager_internal">Internal app data</string>
     <string name="file_manager_sd_card">SD-card workspace</string>
     <string name="file_manager_path">%1$s\nPath: %2$s</string>
