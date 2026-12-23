@@ -5,7 +5,11 @@ import android.util.Base64;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Stack;
 
@@ -280,13 +284,25 @@ public final class TerminalEmulator {
      */
     public static final int TERMINAL_CONTROL_ARGS__DEFAULT_MAX_LENGTH = 16384;
 
-    /** Maximum encoded Kitty APC command length accepted for one direct PNG transfer. */
-    private static final int KITTY_APC_MAX_LENGTH = 1024 * 1024;
-    /** Maximum decoded PNG payload accepted by this memory-bounded Kitty subset. */
+    /** One Kitty APC is limited to a protocol-sized base64 chunk plus its control header. */
+    private static final int KITTY_APC_MAX_LENGTH = 4608;
+    private static final int KITTY_CHUNK_MAX_LENGTH = 4096;
+    private static final int KITTY_TRANSFER_MAX_LENGTH = 1024 * 1024;
+    /** Conservative image limits for low-memory Android devices. */
     private static final int KITTY_PNG_MAX_BYTES = 768 * 1024;
-    /** Maximum decoded PNG width or height on memory-constrained devices. */
-    private static final int KITTY_PNG_MAX_DIMENSION = 1024;
-    private static final long KITTY_PNG_MAX_PIXELS = 1024L * 1024L;
+    private static final int KITTY_PNG_MAX_DIMENSION = 768;
+    private static final long KITTY_PNG_MAX_PIXELS = 768L * 768L;
+    private static final int KITTY_IMAGE_CACHE_MAX_IMAGES = 4;
+    private static final int KITTY_IMAGE_CACHE_MAX_BYTES = 2 * 1024 * 1024;
+
+    /** LRU cache holds compressed PNG data only; displayed bitmaps live in terminal buffers. */
+    private final LinkedHashMap<Long, byte[]> mKittyImageData = new LinkedHashMap<>(8, 0.75f, true);
+    private int mKittyImageDataBytes;
+    private String mKittyPendingHeader;
+    private StringBuilder mKittyPendingPayload;
+    private boolean mKittyApcStarted;
+    private boolean mDiscardApcUntilSt;
+    private long mKittyNextEphemeralId = -1L;
 
     /**
      * The max length for {@link #mTerminalControlArgs} used by {@link #collectTerminalControlArgs(int)}.
@@ -2602,31 +2618,58 @@ public final class TerminalEmulator {
      */
     private void receiveApc(final int b) {
         switch (b) {
-            case 27: // Escape.
+            case 27:
                 continueSequence(ESC_APC__ESC);
                 break;
             default:
-                // Kitty PNG is base64 encoded and larger than the default 16 KiB APC cap.
-                // Increase the cap only for Kitty APC, while retaining a strict 1 MiB bound.
-                if (mTerminalControlArgs.length() == 0 && b == 'G')
+                if (mDiscardApcUntilSt) return;
+                if (mTerminalControlArgs.length() == 0 && b == 'G') {
+                    mKittyApcStarted = true;
                     setTerminalControlArgsMaxLength(KITTY_APC_MAX_LENGTH);
+                }
+                if (mKittyApcStarted) {
+                    if (b < 0x20 || b > 0x7e ||
+                        mTerminalControlArgs.length() >= KITTY_APC_MAX_LENGTH) {
+                        clearTerminalControlArgs();
+                        mKittyApcStarted = false;
+                        mDiscardApcUntilSt = true;
+                        clearKittyPendingTransfer();
+                        continueSequence(ESC_APC);
+                        return;
+                    }
+                    mTerminalControlArgs.append((char) b);
+                    continueSequence(ESC_APC);
+                    return;
+                }
                 if (!collectTerminalControlArgs(b)) return;
         }
     }
 
-    /**
-     * Receive {@link #ESC_APC__ESC}. Check its docs for more info.
-     */
     private void receiveApcEsc(final int b) {
         switch (b) {
-            case '\\':
-                doApc();
+            case 92:
+                if (mDiscardApcUntilSt) {
+                    mDiscardApcUntilSt = false;
+                } else {
+                    doApc();
+                }
+                mKittyApcStarted = false;
                 clearApcTypeVariables();
                 clearTerminalControlArgs();
                 break;
             default:
-                // The ESC character was not followed by a \, so insert the ESC and
-                // the current character in arg buffer.
+                if (mDiscardApcUntilSt) {
+                    continueSequence(ESC_APC);
+                    return;
+                }
+                if (mKittyApcStarted) {
+                    clearTerminalControlArgs();
+                    mKittyApcStarted = false;
+                    mDiscardApcUntilSt = true;
+                    clearKittyPendingTransfer();
+                    continueSequence(ESC_APC);
+                    return;
+                }
                 if (!collectTerminalControlArgs(27)) return;
                 if (!collectTerminalControlArgs(b)) return;
                 continueSequence(ESC_APC);
@@ -2640,136 +2683,337 @@ public final class TerminalEmulator {
     public void clearApcTypeVariables() {}
 
     /**
-     * Process a bounded subset of the Kitty Graphics Protocol:
-     * - a=q: report whether direct PNG commands are supported.
-     * - a=T: transmit and display a direct, single-chunk PNG at the current cursor.
-     *
-     * Chunked transfer, RGB/RGBA, shared-memory/file transports, image reuse, explicit
-     * placement/deletion and animation are intentionally not supported by this subset.
+     * Memory-bounded Kitty Graphics core for Android: direct PNG query/transmit/display,
+     * chunked transfer, image reuse/placement and ID-based deletion.
+     * Local file/shared-memory transports, raw/indexed formats, compression and animation
+     * are intentionally rejected instead of silently pretending to support them.
      */
     private void doApc() {
         String command = mTerminalControlArgs.toString();
         if (command.length() < 3 || command.charAt(0) != 'G') return;
-
         int separator = command.indexOf(';');
         if (separator < 2) return;
-
         String header = command.substring(1, separator);
         String payload = command.substring(separator + 1);
-        String action = getKittyControlParameter(header, "a");
-        String imageId = getKittyControlParameter(header, "i");
-        int quiet = parseKittyQuiet(getKittyControlParameter(header, "q"));
+        Map<String, String> parameters = parseKittyHeader(header);
+        if (parameters == null) return;
+
+        if (mKittyPendingPayload != null) {
+            if (parameters.size() > 2 || !parameters.containsKey("m") || !isValidKittyChunk(payload)) {
+                clearKittyPendingTransfer();
+                return;
+            }
+            String more = parameters.get("m");
+            if (!"0".equals(more) && !"1".equals(more)) {
+                clearKittyPendingTransfer();
+                return;
+            }
+            if (mKittyPendingPayload.length() + payload.length() > KITTY_TRANSFER_MAX_LENGTH) {
+                clearKittyPendingTransfer();
+                return;
+            }
+            mKittyPendingPayload.append(payload);
+            if ("1".equals(more)) return;
+            Map<String, String> initial = parseKittyHeader(mKittyPendingHeader);
+            String fullPayload = mKittyPendingPayload.toString();
+            clearKittyPendingTransfer();
+            if (initial == null) return;
+            if (parameters.containsKey("q")) initial.put("q", parameters.get("q"));
+            processKittyGraphicsCommand(initial, fullPayload);
+            return;
+        }
+
+        String more = parameters.get("m");
+        if ("1".equals(more)) {
+            String action = parameters.get("a");
+            Long id = parseKittyImageId(parameters.get("i"));
+            String medium = parameters.get("t");
+            if ((!"t".equals(action) && !"T".equals(action)) || id == null ||
+                !"100".equals(parameters.get("f")) || (medium != null && !"d".equals(medium)) ||
+                !isValidKittyChunk(payload)) {
+                replyKittyImageRequest(parameters.get("i"), "EINVAL: invalid chunked PNG header",
+                    parseKittyQuiet(parameters.get("q")));
+                return;
+            }
+            mKittyPendingHeader = header;
+            mKittyPendingPayload = new StringBuilder(payload.length() + 4096);
+            mKittyPendingPayload.append(payload);
+            return;
+        }
+        if (more != null && !"0".equals(more)) {
+            replyKittyImageRequest(parameters.get("i"), "EINVAL: invalid chunk flag",
+                parseKittyQuiet(parameters.get("q")));
+            return;
+        }
+        processKittyGraphicsCommand(parameters, payload);
+    }
+
+    private static Map<String, String> parseKittyHeader(String header) {
+        Map<String, String> result = new HashMap<>();
+        if (header == null || header.length() > 512) return null;
+        if (header.isEmpty()) return result;
+        for (String item : header.split(",")) {
+            int equals = item.indexOf('=');
+            if (equals != 1 || equals == item.length() - 1) return null;
+            String key = item.substring(0, 1);
+            if (result.containsKey(key)) return null;
+            result.put(key, item.substring(equals + 1));
+        }
+        return result;
+    }
+
+    private static Long parseKittyImageId(String value) {
+        if (value == null) return null;
+        try {
+            long id = Long.parseLong(value);
+            return id > 0 && id <= 4294967295L ? id : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static int parseKittyQuiet(String value) {
+        if (value == null || "0".equals(value)) return 0;
+        if ("1".equals(value)) return 1;
+        if ("2".equals(value)) return 2;
+        return -1;
+    }
+
+    private static boolean isValidKittyChunk(String payload) {
+        if (payload == null || payload.isEmpty() || payload.length() > KITTY_CHUNK_MAX_LENGTH)
+            return false;
+        for (int i = 0; i < payload.length(); i++) {
+            char c = payload.charAt(i);
+            if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=' ||
+                c == 10 || c == 13)) return false;
+        }
+        return true;
+    }
+
+    private void clearKittyPendingTransfer() {
+        mKittyPendingHeader = null;
+        mKittyPendingPayload = null;
+    }
+
+    private void processKittyGraphicsCommand(Map<String, String> parameters, String payload) {
+        String action = parameters.get("a");
+        if (action == null) action = "t";
+        String idValue = parameters.get("i");
+        Long imageId = parseKittyImageId(idValue);
+        int quiet = parseKittyQuiet(parameters.get("q"));
+        if (quiet < 0) {
+            replyKittyImageRequest(idValue, "EINVAL: invalid quiet value", 0);
+            return;
+        }
+        if (parameters.containsKey("i") && imageId == null) {
+            replyKittyImageRequest(idValue, "EINVAL: invalid image id", quiet);
+            return;
+        }
+        if (parameters.containsKey("I")) {
+            replyKittyImageRequest(idValue, "ENOTSUP: image numbers are not supported", quiet);
+            return;
+        }
 
         if ("q".equals(action)) {
-            if (imageId == null || !isValidKittyImageId(imageId)) return;
-            if (!isDirectKittyPngHeader(header, "q")) {
-                replyKittyImageRequest(imageId,
-                    "ENOTSUP: only direct PNG (f=100) queries are supported", quiet);
+            if (imageId == null) return;
+            String feature = parameters.get("e");
+            if (feature != null) {
+                String response = getKittyFeatureReply(feature);
+                replyKittyImageRequest(idValue, response == null
+                    ? "ENOTSUP: graphics feature is not supported" : response, quiet);
+                return;
+            }
+            if (!isDirectKittyPngHeader(parameters, "q")) {
+                replyKittyImageRequest(idValue, "ENOTSUP: query supports only direct PNG (f=100)", quiet);
                 return;
             }
             byte[] queryImage = decodeKittyPng(payload);
-            replyKittyImageRequest(imageId,
+            replyKittyImageRequest(idValue,
                 queryImage == null ? "EINVAL: invalid or oversized PNG" : "OK", quiet);
             return;
         }
 
-        if (!"T".equals(action)) {
-            if (imageId != null && isValidKittyImageId(imageId))
-                replyKittyImageRequest(imageId, "ENOTSUP: unsupported Kitty graphics action", quiet);
-            return;
-        }
-
-        if (imageId == null || !isValidKittyImageId(imageId)) return;
-        if (!isDirectKittyPngHeader(header, "T")) {
-            replyKittyImageRequest(imageId,
-                "ENOTSUP: only direct single-chunk PNG (f=100) is supported", quiet);
-            return;
-        }
-
-        byte[] image = decodeKittyPng(payload);
-        if (image == null) {
-            replyKittyImageRequest(imageId, "EINVAL: invalid or oversized PNG", quiet);
-            return;
-        }
-
-        try {
-            int[] cursorDelta = mScreen.addTerminalBitmapForImage(image,
-                mCursorCol, mCursorRow, mCellWidthPixels, mCellHeightPixels,
-                0, 0, true);
-            if (cursorDelta == null || (cursorDelta[0] == 0 && cursorDelta[1] == 0)) {
-                replyKittyImageRequest(imageId, "EFBIG: image could not be placed", quiet);
+        if ("d".equals(action)) {
+            String mode = parameters.get("d");
+            if (mode == null) mode = "a";
+            if ("i".equals(mode) || "I".equals(mode)) {
+                if (imageId == null) {
+                    replyKittyImageRequest(idValue, "EINVAL: image id is required", quiet);
+                    return;
+                }
+                mMainBuffer.deleteKittyImage(imageId);
+                mAltBuffer.deleteKittyImage(imageId);
+                if ("I".equals(mode)) removeKittyImageData(imageId);
+                replyKittyImageRequest(idValue, "OK", quiet);
                 return;
             }
-
-            int col = cursorDelta[1] + mCursorCol;
-            if (col < mColumns - 1) {
-                cursorDelta[0] -= 1;
-            } else {
-                col = 0;
+            if ("a".equals(mode) || "A".equals(mode)) {
+                mScreen.deleteAllKittyImagePlacements(true);
+                if ("A".equals(mode)) clearKittyImageData();
+                replyKittyImageRequest(idValue, "OK", quiet);
+                return;
             }
-            for (; cursorDelta[0] > 0; cursorDelta[0]--) doLinefeed();
-            mCursorCol = col;
-            replyKittyImageRequest(imageId, "OK", quiet);
-        } catch (RuntimeException | OutOfMemoryError error) {
-            if (error instanceof OutOfMemoryError) System.gc();
-            replyKittyImageRequest(imageId, "EFBIG: image allocation failed", quiet);
+            replyKittyImageRequest(idValue, "ENOTSUP: delete mode is not supported", quiet);
+            return;
         }
+
+        if (!"t".equals(action) && !"T".equals(action) && !"p".equals(action)) {
+            replyKittyImageRequest(idValue, "ENOTSUP: graphics action is not supported", quiet);
+            return;
+        }
+
+        if ("p".equals(action)) {
+            if (imageId == null) {
+                replyKittyImageRequest(idValue, "EINVAL: image id is required", quiet);
+                return;
+            }
+            byte[] stored = getKittyImageData(imageId);
+            if (stored == null) {
+                replyKittyImageRequest(idValue, "ENOENT: image id was not found", quiet);
+                return;
+            }
+            replyKittyImageRequest(idValue, displayKittyPng(stored, imageId, parameters), quiet);
+            return;
+        }
+
+        if (imageId == null && "t".equals(action)) {
+            replyKittyImageRequest(idValue, "EINVAL: image id is required for transmit-only", quiet);
+            return;
+        }
+        if (!isDirectKittyPngHeader(parameters, action)) {
+            replyKittyImageRequest(idValue,
+                "ENOTSUP: only direct PNG (f=100,t=d) is supported", quiet);
+            return;
+        }
+        byte[] image = decodeKittyPng(payload);
+        if (image == null) {
+            replyKittyImageRequest(idValue, "EINVAL: invalid or oversized PNG", quiet);
+            return;
+        }
+        if (imageId != null) storeKittyImageData(imageId, image);
+        if ("t".equals(action)) {
+            replyKittyImageRequest(idValue, "OK", quiet);
+            return;
+        }
+        long placementId = imageId != null ? imageId : mKittyNextEphemeralId--;
+        String result = displayKittyPng(image, placementId, parameters);
+        if (!"OK".equals(result) && imageId != null) removeKittyImageData(imageId);
+        replyKittyImageRequest(idValue, result, quiet);
     }
 
-    /** Package-visible so parser capability gating can be unit tested without a bitmap fixture. */
+    private static boolean isDirectKittyPngHeader(Map<String, String> parameters, String expectedAction) {
+        if (parameters == null) return false;
+        String action = parameters.get("a");
+        if (action == null) action = "t";
+        String medium = parameters.get("t");
+        return expectedAction.equals(action) && "100".equals(parameters.get("f")) &&
+            (medium == null || "d".equals(medium));
+    }
+
     static boolean isDirectKittyPngHeader(String header, String expectedAction) {
-        if (header == null || expectedAction == null) return false;
-        String action = getKittyControlParameter(header, "a");
-        String format = getKittyControlParameter(header, "f");
-        String medium = getKittyControlParameter(header, "t");
-        String more = getKittyControlParameter(header, "m");
-        return expectedAction.equals(action) && "100".equals(format) &&
-            (medium == null || "d".equals(medium)) &&
-            (more == null || "0".equals(more));
+        return isDirectKittyPngHeader(parseKittyHeader(header), expectedAction);
     }
 
-    private static String getKittyControlParameter(String header, String key) {
-        for (String item : header.split(",")) {
-            int equals = item.indexOf('=');
-            if (equals > 0 && key.equals(item.substring(0, equals).trim()))
-                return item.substring(equals + 1).trim();
+    private String getKittyFeatureReply(String feature) {
+        switch (feature) {
+            case "t": return "e=t,f=100,t=d,m=1;OK";
+            case "T": return "e=T,f=100,t=d,m=1,c=1,r=1,C=1;OK";
+            case "p": return "e=p,c=1,r=1,C=1;OK";
+            case "d": return "e=d,d=a,d=A,d=i,d=I;OK";
+            default: return null;
         }
-        return null;
     }
 
-    private static int parseKittyQuiet(String value) {
-        if ("1".equals(value)) return 1;
-        if ("2".equals(value)) return 2;
-        return 0;
+    private void replyKittyImageRequest(String id, String message, int quiet) {
+        if (id == null || parseKittyImageId(id) == null || quiet < 0) return;
+        boolean success = "OK".equals(message) || message.endsWith(";OK");
+        if ((quiet == 1 && success) || (quiet == 2 && !success)) return;
+        mSession.write(String.valueOf((char) 27) + "_Gi=" + id + ";" + message +
+            String.valueOf((char) 27) + String.valueOf((char) 92));
     }
 
-    private static boolean isValidKittyImageId(String value) {
+    private byte[] getKittyImageData(long imageId) {
+        return mKittyImageData.get(imageId);
+    }
+
+    private void storeKittyImageData(long imageId, byte[] image) {
+        removeKittyImageData(imageId);
+        while (mKittyImageData.size() >= KITTY_IMAGE_CACHE_MAX_IMAGES ||
+            mKittyImageDataBytes + image.length > KITTY_IMAGE_CACHE_MAX_BYTES) {
+            Iterator<Map.Entry<Long, byte[]>> iterator = mKittyImageData.entrySet().iterator();
+            if (!iterator.hasNext()) break;
+            Map.Entry<Long, byte[]> eldest = iterator.next();
+            mKittyImageDataBytes -= eldest.getValue().length;
+            iterator.remove();
+        }
+        if (image.length > KITTY_IMAGE_CACHE_MAX_BYTES) return;
+        mKittyImageData.put(imageId, image);
+        mKittyImageDataBytes += image.length;
+    }
+
+    private void removeKittyImageData(long imageId) {
+        byte[] removed = mKittyImageData.remove(imageId);
+        if (removed != null) mKittyImageDataBytes -= removed.length;
+    }
+
+    private void clearKittyImageData() {
+        mKittyImageData.clear();
+        mKittyImageDataBytes = 0;
+    }
+
+    private String displayKittyPng(byte[] image, long imageId, Map<String, String> parameters) {
+        if (parameters.containsKey("x") || parameters.containsKey("y") ||
+            parameters.containsKey("w") || parameters.containsKey("h") ||
+            parameters.containsKey("X") || parameters.containsKey("Y") ||
+            parameters.containsKey("z") || parameters.containsKey("P") ||
+            parameters.containsKey("Q") || parameters.containsKey("H") ||
+            parameters.containsKey("V") || parameters.containsKey("U")) {
+            return "ENOTSUP: crop and advanced placements are not supported";
+        }
+        String cursorPolicy = parameters.get("C");
+        if (cursorPolicy != null && !"0".equals(cursorPolicy) && !"1".equals(cursorPolicy))
+            return "EINVAL: invalid cursor policy";
+        int columns = parseKittyLayoutValue(parameters.get("c"), mColumns);
+        int rows = parseKittyLayoutValue(parameters.get("r"), mRows * 4);
+        if (columns < 0 || rows < 0) return "EINVAL: invalid image layout";
+        int targetWidth = columns > 0 ? columns * mCellWidthPixels : 0;
+        int targetHeight = rows > 0 ? rows * mCellHeightPixels : 0;
+        int[] placement = mScreen.addKittyTerminalBitmapForImage(image, mCursorCol, mCursorRow,
+            mCellWidthPixels, mCellHeightPixels, targetWidth, targetHeight, true, imageId);
+        if (placement == null || placement.length < 3 || placement[0] < 0)
+            return "ENOSPC: image placement limit reached";
+        if (!"1".equals(cursorPolicy)) {
+            int rowDelta = placement[1];
+            int col = placement[2] + mCursorCol;
+            if (col < mColumns - 1) rowDelta -= 1;
+            else col = 0;
+            for (; rowDelta > 0; rowDelta--) doLinefeed();
+            mCursorCol = Math.max(0, Math.min(mColumns - 1, col));
+        }
+        return "OK";
+    }
+
+    private static int parseKittyLayoutValue(String value, int maximum) {
+        if (value == null) return 0;
         try {
-            long id = Long.parseLong(value);
-            return id > 0 && id <= 4294967295L;
+            int parsed = Integer.parseInt(value);
+            return parsed > 0 && parsed <= maximum ? parsed : -1;
         } catch (NumberFormatException ignored) {
-            return false;
+            return -1;
         }
     }
 
-    private void replyKittyImageRequest(String imageId, String message, int quiet) {
-        // q=1 suppresses successful replies; q=2 suppresses all replies.
-        if (quiet == 2 || (quiet == 1 && "OK".equals(message))) return;
-        mSession.write("\033_Gi=" + imageId + ";" + message + "\033\\");
-    }
-
-    /**
-     * Validate and decode bounds before any large bitmap allocation. Actual image decoding occurs
-     * in TerminalBitmap only after all payload and dimension checks pass.
-     */
+    /** Bounds-check PNG structure and dimensions before the renderer allocates bitmap pixels. */
     private static byte[] decodeKittyPng(String encodedPayload) {
         if (encodedPayload == null || encodedPayload.isEmpty() ||
-            encodedPayload.length() > KITTY_APC_MAX_LENGTH) return null;
-
+            encodedPayload.length() > KITTY_TRANSFER_MAX_LENGTH) return null;
         try {
-            byte[] image = Base64.decode(encodedPayload, Base64.DEFAULT);
-            if (image.length == 0 || image.length > KITTY_PNG_MAX_BYTES) return null;
-
+            byte[] image = android.util.Base64.decode(encodedPayload, android.util.Base64.DEFAULT);
+            if (image.length < 8 || image.length > KITTY_PNG_MAX_BYTES ||
+                image[0] != (byte) 0x89 || image[1] != 0x50 || image[2] != 0x4e ||
+                image[3] != 0x47 || image[4] != 0x0d || image[5] != 0x0a ||
+                image[6] != 0x1a || image[7] != 0x0a) return null;
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(image, 0, image.length, bounds);
@@ -2777,18 +3021,12 @@ public final class TerminalEmulator {
                 bounds.outWidth < 1 || bounds.outHeight < 1 ||
                 bounds.outWidth > KITTY_PNG_MAX_DIMENSION ||
                 bounds.outHeight > KITTY_PNG_MAX_DIMENSION ||
-                (long) bounds.outWidth * bounds.outHeight > KITTY_PNG_MAX_PIXELS) {
-                return null;
-            }
+                (long) bounds.outWidth * bounds.outHeight > KITTY_PNG_MAX_PIXELS) return null;
             return image;
-        } catch (RuntimeException | OutOfMemoryError error) {
-            if (error instanceof OutOfMemoryError) System.gc();
+        } catch (RuntimeException | OutOfMemoryError ignored) {
             return null;
         }
     }
-
-
-
 
     /**
      * Receive {@link #ESC_OSC}. Check its docs for more info.
@@ -3643,6 +3881,12 @@ public final class TerminalEmulator {
 
     /** Reset terminal state so user can interact with it regardless of present state. */
     public void reset() {
+        clearKittyPendingTransfer();
+        mDiscardApcUntilSt = false;
+        mKittyApcStarted = false;
+        clearKittyImageData();
+        mMainBuffer.deleteAllKittyImagePlacements(false);
+        mAltBuffer.deleteAllKittyImagePlacements(false);
         setCursorStyle();
         mArgIndex = 0;
         mContinueSequence = false;

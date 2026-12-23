@@ -16,9 +16,9 @@ import java.io.File;
  * The decoder runs on one daemon thread and only one decoded frame is retained by TerminalView.
  */
 public final class TerminalWallpaperController {
-    private static final int FRAME_INTERVAL_MS = 120;
+    private static final int FRAME_INTERVAL_MS = 250;
     private static final long FRAME_INTERVAL_US = FRAME_INTERVAL_MS * 1000L;
-    private static final int MAX_IMAGE_DIMENSION = 1600;
+    private static final int MAX_IMAGE_DIMENSION = 960;
     private static final int WALLPAPER_ALPHA = 150;
 
     private final TerminalView terminalView;
@@ -97,7 +97,7 @@ public final class TerminalWallpaperController {
                 Bitmap frame;
                 if (Build.VERSION.SDK_INT >= 27) {
                     frame = retriever.getScaledFrameAtTime(positionUs,
-                        MediaMetadataRetriever.OPTION_CLOSEST, 960, 540);
+                        MediaMetadataRetriever.OPTION_CLOSEST, 640, 360);
                 } else {
                     Bitmap raw = retriever.getFrameAtTime(positionUs,
                         MediaMetadataRetriever.OPTION_CLOSEST);
@@ -129,7 +129,7 @@ public final class TerminalWallpaperController {
 
     private static Bitmap scaleFrame(Bitmap raw) {
         if (raw == null) return null;
-        float scale = Math.min(1f, Math.min(960f / raw.getWidth(), 540f / raw.getHeight()));
+        float scale = Math.min(1f, Math.min(640f / raw.getWidth(), 360f / raw.getHeight()));
         if (scale >= 1f) return raw;
         int width = Math.max(1, Math.round(raw.getWidth() * scale));
         int height = Math.max(1, Math.round(raw.getHeight() * scale));
