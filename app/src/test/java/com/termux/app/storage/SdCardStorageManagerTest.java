@@ -37,7 +37,7 @@ public class SdCardStorageManagerTest {
     @Test
     public void normalizeRelativePathRejectsBackslash() {
         try {
-            SdCardStorageManager.normalizeRelativePath("Termux\\\\home");
+            SdCardStorageManager.normalizeRelativePath("Termux" + (char) 92 + "home");
             Assert.fail("Backslash path must be rejected.");
         } catch (IOException expected) {
             Assert.assertTrue(expected.getMessage().contains("Invalid"));
@@ -46,7 +46,7 @@ public class SdCardStorageManagerTest {
 
     @Test
     public void shellQuoteEscapesSingleQuotes() {
-        Assert.assertEquals("'/storage/card/user'\\''s home'",
-            SdCardStorageManager.shellQuote("/storage/card/user's home"));
+        String expected = "'/storage/card/user'" + (char) 92 + "''s home'";
+        Assert.assertEquals(expected, SdCardStorageManager.shellQuote("/storage/card/user's home"));
     }
 }
