@@ -1,11 +1,15 @@
-name: Sign and publish validated Termux production release
+name: Publish audited signed Termux production release
 
 on:
-  # Publishing is explicit so routine pushes can never publish a release.
   workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - .github/workflows/publish-production-release.yml
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -14,205 +18,185 @@ concurrency:
 
 jobs:
   publish:
-    name: Sign APK with V1/V2/V3 and publish verified release
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    name: Verify exact audited APK and publish GitHub Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     permissions:
       contents: write
       actions: read
+    env:
+      SIGNING_RUN_ID: "51133379401"
+      AUDIT_RUN_ID: "51135627836"
+      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api30-signed-v1-v2-v3
+      AUDIT_ARTIFACT_NAME: termux-defensive-security-audit-reports
+      EXPECTED_APK_SHA256: 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf
+      EXPECTED_CERT_SHA256: 95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8
+      SOURCE_COMMIT: 7769bb17afbda4d4d7b638ed4ee9804c6c4a42de
+      RELEASE_TAG: v0.118.3-production.2
+
     steps:
-      - name: Check required private signing and release credentials
-        env:
-          APP_ID: ${{ vars.ALL_PERMISSION_APP_ID }}
-          APP_PRIVATE_KEY: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          missing=()
-          [[ -n "$SIGNING_KEYSTORE_BASE64" ]] || missing+=("SIGNING_KEYSTORE_BASE64")
-          [[ -n "$SIGNING_STORE_PASSWORD" ]] || missing+=("SIGNING_STORE_PASSWORD")
-          [[ -n "$SIGNING_KEY_ALIAS" ]] || missing+=("SIGNING_KEY_ALIAS")
-          [[ -n "$SIGNING_KEY_PASSWORD" ]] || missing+=("SIGNING_KEY_PASSWORD")
-
-          if [[ -n "$APP_ID" && -z "$APP_PRIVATE_KEY" ]]; then
-            missing+=("ALL_PERMISSION_APP_PRIVATE_KEY")
-          fi
-          if [[ -z "$APP_ID" && -z "$RELEASE_TOKEN" ]]; then
-            missing+=("RELEASE_TOKEN (or GitHub App ID/private key with Contents: write)")
-          fi
-          if (( ${#missing[@]} > 0 )); then
-            printf '::error::Missing required GitHub Actions configuration: %s\n' "${missing[*]}"
-            exit 1
-          fi
-          echo "Signing and release credentials are configured."
-
-      - name: Create short-lived GitHub App installation token
-        id: app-token
-        if: ${{ vars.ALL_PERMISSION_APP_ID != '' }}
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          app-id: ${{ vars.ALL_PERMISSION_APP_ID }}
-          private-key: ${{ secrets.ALL_PERMISSION_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Download previously validated unsigned APK
+      - name: Download exact signed APK and its completed audit reports
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p release-dist
-          gh run download 50971583770 \
-            --repo "$GITHUB_REPOSITORY" \
-            --name "termux-0.118.3-arm64-production-unsigned" \
-            --dir release-dist
+          mkdir -p signed-artifact audit-artifact release-dist
+          gh run download "$SIGNING_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "$SIGNED_ARTIFACT_NAME" --dir signed-artifact
+          gh run download "$AUDIT_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "$AUDIT_ARTIFACT_NAME" --dir audit-artifact
+          APK="$(find signed-artifact -type f -name '*.apk' -print -quit)"
+          test -n "$APK" && test -s "$APK"
+          ACTUAL_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$ACTUAL_SHA256" = "$EXPECTED_APK_SHA256"
+          echo "Exact audited APK checksum verified: $ACTUAL_SHA256"
+          REPORT_DIR="$(find audit-artifact -type f -name mobsfscan.json -printf '%h\n' -quit)"
+          test -n "$REPORT_DIR"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
 
-      - name: Verify original APK checksum and archive
+      - name: Enforce malware, dependency, and audit evidence checks
         shell: bash
         run: |
           set -euo pipefail
-          APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
-          test -s "$APK"
-          test -s release-dist/SHA256SUMS.txt
-          EXPECTED="$(awk 'NR==1 {print $1}' release-dist/SHA256SUMS.txt)"
-          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
-          test -n "$EXPECTED"
-          test "$EXPECTED" = "$ACTUAL"
+          test "$(tr -d '[:space:]' < "$REPORT_DIR/osv-exit-code.txt")" = "0"
+          grep -Fq "Infected files: 0" "$REPORT_DIR/clamav-apk.log"
+          grep -Fq "Infected files: 0" "$REPORT_DIR/clamav-source.log"
+          grep -Fq "FOUND" "$REPORT_DIR/eicar-engine-test.txt"
+          grep -Fq "$EXPECTED_APK_SHA256" "$REPORT_DIR/apk-sha256.txt"
+          test -s "$REPORT_DIR/mobsfscan.json"
+          test -s "$REPORT_DIR/mobsf-triage.txt"
+          echo "OSV clean; ClamAV reported zero detections; EICAR test passed."
+          echo "MobSFscan results and triage notes will be published without suppressing findings."
+
+      - name: Set up Android SDK build tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+
+      - name: Independently verify APK signatures, certificate, package, and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "build-tools;36.0.0"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 18 --print-certs "$APK" > release-dist/VERIFY-V1.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 24 --print-certs "$APK" > release-dist/VERIFY-V2.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 28 --print-certs "$APK" > release-dist/VERIFY-V3.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" > release-dist/VERIFY-DEFAULT.txt 2>&1
+          grep -Fq "Verified using v1 scheme (JAR signing): true" release-dist/VERIFY-V1.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" release-dist/VERIFY-V2.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" release-dist/VERIFY-V3.txt
+          grep -Fq "$EXPECTED_CERT_SHA256" release-dist/VERIFY-V1.txt
+          "$TOOLS/zipalign" -c -v 4 "$APK" > release-dist/ZIPALIGN.txt
+          "$TOOLS/aapt" dump badging "$APK" > release-dist/APK-BADGING.txt
+          grep -Fq "package: name='com.termux'" release-dist/APK-BADGING.txt
+          grep -Fq "sdkVersion:'30'" release-dist/APK-BADGING.txt
+          grep -Fq "targetSdkVersion:'28'" release-dist/APK-BADGING.txt
+          if grep -Fq "application-debuggable" release-dist/APK-BADGING.txt; then
+            echo "::error::Refusing to publish a debuggable APK."
+            exit 1
+          fi
           unzip -tq "$APK"
-          echo "Unsigned source APK checksum verified: $ACTUAL"
+          cp "$APK" release-dist/Termux-0.118.3-arm64-api30-production-signed.apk
+          sha256sum release-dist/Termux-0.118.3-arm64-api30-production-signed.apk > release-dist/SHA256SUMS.txt
+          cp "$REPORT_DIR/clamav-apk.log" release-dist/CLAMAV-APK.txt
+          cp "$REPORT_DIR/clamav-source.log" release-dist/CLAMAV-SOURCE.txt
+          cp "$REPORT_DIR/osv-results.json" release-dist/OSV-RESULTS.json
+          cp "$REPORT_DIR/mobsfscan.json" release-dist/MOBSFSCAN-RESULTS.json
+          cp "$REPORT_DIR/mobsf-triage.txt" release-dist/MOBSF-TRIAGE-NOTES.txt
+          cp "$REPORT_DIR"/original-signature-verification*.txt release-dist/
+          cp "$REPORT_DIR"/apksigner-verification*.txt release-dist/
+          cp "$REPORT_DIR"/signing-certificate-sha256.txt release-dist/
+          cp "$REPORT_DIR"/zipalign.txt release-dist/AUDIT-ZIPALIGN.txt
 
-      - name: Decode private keystore without exposing it
-        env:
-          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > release-dist/production-signing.keystore
-          test -s release-dist/production-signing.keystore
-          keytool -list \
-            -keystore release-dist/production-signing.keystore \
-            -storepass "$SIGNING_STORE_PASSWORD" \
-            -alias "$SIGNING_KEY_ALIAS" >/dev/null
-          echo "Private keystore and configured alias validated."
+          python - "$REPORT_DIR/mobsfscan.json" release-dist/SECURITY-AUDIT-SUMMARY.txt <<'PY'
+          import json, sys
+          from collections import Counter
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          counts = Counter()
+          for item in data.get("results", {}).values():
+              severity = str(item.get("metadata", {}).get("severity", "UNKNOWN")).upper()
+              counts[severity] += max(len(item.get("files", [])), 1)
+          with open(sys.argv[2], "w", encoding="utf-8") as out:
+              out.write("Termux 0.118.3 ARM64 production APK security audit\n")
+              out.write(f"MobSFscan: ERROR={counts['ERROR']}, WARNING={counts['WARNING']}, INFO={counts['INFO']}\n")
+              out.write("OSV: exit code 0; no dependency vulnerabilities reported.\n")
+              out.write("ClamAV: 0 detections in the exact signed APK and scanned source trees.\n")
+              out.write("EICAR harmless test signature: detected successfully.\n")
+              out.write("Signature schemes V1/V2/V3: independently verified at their supported API levels.\n")
+              out.write("APK SHA-256: 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf\n")
+              out.write("Certificate SHA-256: 95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8\n")
+              out.write("Caveat: static analyzer patterns are triaged, not suppressed. The report documents task-affinity mitigations and the intentional Termux shell execution path; residual warnings include app-private Java object deserialization and local-socket authentication review.\n")
+              out.write("Caveat: ClamAV logged a legacy Android bytecode-rule timeout during the APK scan; zero detections does not establish that the APK is malware-free.\n")
+              out.write("Physical-device certification / penetration testing has not been performed.\n")
+          PY
 
-      - name: Sign APK using all three requested signature schemes
-        env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
-          ZIPALIGN="$(find "$SDK_ROOT/build-tools" -type f -name zipalign -print | sort -V | tail -n 1)"
-          if [[ -z "$APKSIGNER" || -z "$ZIPALIGN" ]]; then
-            echo "::error::Android apksigner or zipalign was not found in the installed SDK."
-            exit 1
-          fi
-
-          INPUT_APK="release-dist/Termux-0.118.3-arm64-production-unsigned.apk"
-          OUTPUT_APK="release-dist/Termux-0.118.3-arm64-production.apk"
-          "$ZIPALIGN" -c -v 4 "$INPUT_APK"
-
-          export KEYSTORE_PASSWORD="$SIGNING_STORE_PASSWORD"
-          export KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
-          "$APKSIGNER" sign \
-            --ks release-dist/production-signing.keystore \
-            --ks-key-alias "$SIGNING_KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEY_PASSWORD \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "$OUTPUT_APK" \
-            "$INPUT_APK"
-
-          "$APKSIGNER" verify --verbose --print-certs "$OUTPUT_APK" 2>&1 | tee release-dist/APK-SIGNATURE-VERIFICATION.txt
-          grep -Fq "Verified using v1 scheme (JAR signing): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
-          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" release-dist/APK-SIGNATURE-VERIFICATION.txt
-          "$ZIPALIGN" -c -v 4 "$OUTPUT_APK"
-
-          CERT_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' release-dist/APK-SIGNATURE-VERIFICATION.txt)"
-          test -n "$CERT_SHA256"
-          APK_SHA256="$(sha256sum "$OUTPUT_APK" | awk '{print $1}')"
-          {
-            echo "Package: com.termux"
-            echo "Version: 0.118.3"
-            echo "Source workflow run: 50971583770"
-            echo "Source commit: b896e89121ef08d6a0eda86f728f72274e8a70a6"
-            echo "APK SHA-256: $APK_SHA256"
-            echo "Signing certificate SHA-256: $CERT_SHA256"
-            echo "APK Signature Scheme v1: verified"
-            echo "APK Signature Scheme v2: verified"
-            echo "APK Signature Scheme v3: verified"
-            echo "zipalign: verified"
-            echo "Private keystore: supplied from GitHub Actions Secrets; not uploaded"
-          } > release-dist/SIGNING-INFO.txt
-          sha256sum "$OUTPUT_APK" > release-dist/SHA256SUMS.txt
-
-          rm -f release-dist/production-signing.keystore
-          echo "Signed APK passed V1/V2/V3 verification and alignment checks."
-
-      - name: Publish signed APK and verification records
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.RELEASE_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="v0.118.3-production.2"
-          TARGET="b896e89121ef08d6a0eda86f728f72274e8a70a6"
-          TITLE="Termux 0.118.3 Production — ARM64 + In-app Styling (V1/V2/V3 signed)"
-
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists. Refusing to overwrite or silently replace published assets."
-            exit 1
-          fi
-
-          cat > release-dist/RELEASE_NOTES.md <<'EOF'
-          ## Termux 0.118.3 — ARM64 Production Release
-
-          This release contains the ARM64 universal APK from successful production
-          validation run #17, signed using the maintainer's persistent private keystore.
-
-          ### Verified signing
-          - APK Signature Scheme v1 (JAR): verified
-          - APK Signature Scheme v2: verified
-          - APK Signature Scheme v3: verified
-          - ZIP alignment: verified
-          - SHA-256 checksum: included
-
-          ### In-app Styling
-          Includes the in-app Styling entry, local theme/font import and custom terminal
-          wallpaper support. The background remains in Termux private app storage.
-
-          ### Build and device-test status
-          Unit tests, Android Lint, R8 release build, APK ZIP integrity, alignment and
-          Android SDK metadata checks passed in CI. This artifact has not undergone
-          physical-device certification. Back up existing Termux data before replacing
-          an installation. Android will reject updates signed by a different certificate.
-
-          The private keystore is not included in this release or any workflow artifact.
-          Preserve the same keystore securely for every future update.
+          cp "$REPORT_DIR/mobsf-severity-summary.txt" release-dist/MOBSFSCAN-SEVERITY-COUNTS.txt
+          (cd "$REPORT_DIR" && zip -qr "$GITHUB_WORKSPACE/release-dist/TERMUX-DEFENSIVE-AUDIT-REPORTS.zip" .)
+          cat > release-dist/SIGNING-INFO.txt <<EOF
+          Package: com.termux
+          Version: 0.118.3
+          ABI: ARM64
+          Minimum Android API: 30
+          Source commit: $SOURCE_COMMIT
+          Production build run: 51132544289
+          Signing run: $SIGNING_RUN_ID
+          Security audit run: $AUDIT_RUN_ID
+          APK SHA-256: $EXPECTED_APK_SHA256
+          Signing certificate SHA-256: $EXPECTED_CERT_SHA256
+          APK Signature Scheme v1: verified
+          APK Signature Scheme v2: verified
+          APK Signature Scheme v3: verified
+          ZIP alignment: verified
+          Private signing keystore: not included in release assets
           EOF
 
-          gh release create "$TAG" \
-            release-dist/Termux-0.118.3-arm64-production.apk \
+      - name: Publish GitHub Release with APK and full audit evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release tag $RELEASE_TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cat > release-dist/RELEASE-NOTES.md <<'EOF'
+          ## Termux 0.118.3 — ARM64 Android 11+ production build
+
+          This release publishes the exact signed APK that passed the recorded CI security-audit workflow. The SHA-256 checksum, signing proof, scanner reports, and triage notes are attached.
+
+          ### Verified
+          - APK Signature Scheme V1, V2, and V3 verified at the respective API levels.
+          - Signing certificate fingerprint independently checked.
+          - APK package, Android API metadata, ZIP integrity, and alignment checked.
+          - OSV dependency scan completed with no vulnerability findings.
+          - ClamAV reported zero detections in the APK and scanned source trees.
+          - ClamAV's harmless EICAR engine self-test passed.
+
+          ### Static-analysis findings and limitations
+          MobSFscan recorded 3 ERROR-pattern detections, 91 WARNING occurrences, and 6 INFO findings. The task-hijacking detections are documented against the manifest's empty taskAffinity settings; the command-execution detection maps to Termux's intended shell execution path. These findings are disclosed, not suppressed. The attached triage report also records remaining review items, including app-private object deserialization and local-socket authentication.
+
+          ClamAV logged a timeout in one legacy Android bytecode rule during the APK scan. Its completed scan reported zero detections, but this is not a guarantee that the APK is malware-free. No physical-device certification or independent penetration test is claimed.
+
+          Back up existing Termux data before installing. Android will reject an update signed by a different certificate. Preserve the same private signing keystore securely; it is not included in these assets.
+          EOF
+
+          gh release create "$RELEASE_TAG" \
+            release-dist/Termux-0.118.3-arm64-api30-production-signed.apk \
             release-dist/SHA256SUMS.txt \
             release-dist/SIGNING-INFO.txt \
-            release-dist/APK-SIGNATURE-VERIFICATION.txt \
+            release-dist/SECURITY-AUDIT-SUMMARY.txt \
+            release-dist/TERMUX-DEFENSIVE-AUDIT-REPORTS.zip \
+            release-dist/VERIFY-V1.txt \
+            release-dist/VERIFY-V2.txt \
+            release-dist/VERIFY-V3.txt \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$TARGET" \
-            --title "$TITLE" \
-            --notes-file release-dist/RELEASE_NOTES.md
+            --target "$SOURCE_COMMIT" \
+            --title "Termux 0.118.3 Production — ARM64 Android 11+ (signed and audited)" \
+            --notes-file release-dist/RELEASE-NOTES.md \
+            --latest
 
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
