@@ -1,5 +1,6 @@
 package com.termux.app.activities;
 
+import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -7,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.webkit.MimeTypeMap;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -23,14 +25,17 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
 
 import com.termux.R;
 import com.termux.app.storage.SdCardStorageManager;
 import com.termux.app.storage.TermuxFileManagerStorage;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +48,7 @@ import java.util.concurrent.Executors;
  */
 public class TermuxFileManagerActivity extends AppCompatActivity {
     private static final int REQUEST_IMPORT_FILE = 6201;
+    private static final int REQUEST_EXPORT_FILE = 6202;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -52,6 +58,8 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
     private File currentDirectory;
     private boolean showingSdCard;
     private boolean initializingSpinner = true;
+    private File pendingExportSource;
+    private File pendingExportRoot;
 
     private Spinner rootSpinner;
     private TextView pathView;
@@ -325,6 +333,29 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_EXPORT_FILE) {
+            File source = pendingExportSource;
+            File root = pendingExportRoot;
+            pendingExportSource = null;
+            pendingExportRoot = null;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null ||
+                source == null || root == null) return;
+
+            Uri destination = data.getData();
+            runIoOperation(() -> {
+                try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
+                    if (output == null) throw new IOException("Android could not open the export destination.");
+                    if (source.isDirectory()) {
+                        TermuxFileManagerStorage.writeDirectoryZip(root, source, output);
+                    } else {
+                        copyFileToOutput(source, output);
+                    }
+                }
+            }, R.string.file_manager_exporting);
+            return;
+        }
+
         if (requestCode != REQUEST_IMPORT_FILE || resultCode != RESULT_OK ||
             data == null || data.getData() == null) return;
 
@@ -380,6 +411,8 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
         String[] actions = item.isDirectory()
             ? new String[] {
                 getString(R.string.file_manager_open),
+                getString(R.string.file_manager_share),
+                getString(R.string.file_manager_export_zip),
                 getString(R.string.file_manager_copy),
                 getString(R.string.file_manager_move),
                 getString(R.string.file_manager_rename),
@@ -387,6 +420,8 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
             }
             : new String[] {
                 getString(R.string.file_manager_edit),
+                getString(R.string.file_manager_share),
+                getString(R.string.file_manager_export),
                 getString(R.string.file_manager_copy),
                 getString(R.string.file_manager_move),
                 getString(R.string.file_manager_rename),
@@ -404,17 +439,125 @@ public class TermuxFileManagerActivity extends AppCompatActivity {
                         editTextFile(item);
                     }
                 } else if (which == 1) {
-                    chooseTransferDestination(item, false);
+                    shareItem(item);
                 } else if (which == 2) {
-                    confirmMove(item);
+                    exportItem(item);
                 } else if (which == 3) {
-                    renameItem(item);
+                    chooseTransferDestination(item, false);
                 } else if (which == 4) {
+                    confirmMove(item);
+                } else if (which == 5) {
+                    renameItem(item);
+                } else if (which == 6) {
                     confirmDelete(item);
                 }
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
+    }
+
+    private void exportItem(File item) {
+        try {
+            TermuxFileManagerStorage.requireSafe(currentRoot, item);
+            pendingExportSource = item;
+            pendingExportRoot = currentRoot;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(item.isDirectory() ? "application/zip" : getMimeType(item));
+            intent.putExtra(Intent.EXTRA_TITLE, item.isDirectory() ? item.getName() + ".zip" : item.getName());
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_EXPORT_FILE);
+        } catch (Exception error) {
+            pendingExportSource = null;
+            pendingExportRoot = null;
+            showError(error);
+        }
+    }
+
+    private void shareItem(File item) {
+        final File sourceRoot = currentRoot;
+        try {
+            TermuxFileManagerStorage.requireSafe(sourceRoot, item);
+        } catch (IOException error) {
+            showError(error);
+            return;
+        }
+
+        setControlsEnabled(false);
+        ioExecutor.execute(() -> {
+            File sharedFile = item;
+            try {
+                boolean isDirectory = item.isDirectory();
+                String filesRoot = getFilesDir().getCanonicalPath();
+                String itemPath = item.getCanonicalPath();
+                boolean alreadyShareable = !isDirectory &&
+                    itemPath.startsWith(filesRoot + File.separator);
+                if (!alreadyShareable) {
+                    File shareDirectory = new File(getCacheDir(), "file-manager-shared");
+                    if (!shareDirectory.isDirectory() && !shareDirectory.mkdirs())
+                        throw new IOException("Could not create the temporary share folder.");
+                    String extension = isDirectory ? ".zip" : getExtension(item.getName());
+                    if (extension.isEmpty()) extension = ".bin";
+                    sharedFile = File.createTempFile("share-", extension, shareDirectory);
+                    try (FileOutputStream output = new FileOutputStream(sharedFile, false)) {
+                        if (isDirectory) {
+                            TermuxFileManagerStorage.writeDirectoryZip(sourceRoot, item, output);
+                        } else {
+                            copyFileToOutput(item, output);
+                        }
+                    }
+                }
+
+                Uri contentUri = FileProvider.getUriForFile(this,
+                    getPackageName() + ".filemanager.provider", sharedFile);
+                final Uri finalUri = contentUri;
+                final String mime = isDirectory ? "application/zip" : getMimeType(item);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    setControlsEnabled(true);
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType(mime);
+                        send.putExtra(Intent.EXTRA_STREAM, finalUri);
+                        send.setClipData(ClipData.newUri(getContentResolver(), item.getName(), finalUri));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(send, getString(R.string.file_manager_share_chooser)));
+                    } catch (RuntimeException error) {
+                        showError(error);
+                    }
+                });
+            } catch (Exception error) {
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    setControlsEnabled(true);
+                    showError(error);
+                });
+            }
+        });
+    }
+
+    private static void copyFileToOutput(File source, OutputStream output) throws IOException {
+        try (FileInputStream input = new FileInputStream(source)) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            output.flush();
+        }
+    }
+
+    private static String getExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot > 0 && dot < fileName.length() - 1 ? "." + fileName.substring(dot + 1) : "";
+    }
+
+    private static String getMimeType(File file) {
+        String extension = getExtension(file.getName());
+        if (!extension.isEmpty()) {
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                extension.substring(1).toLowerCase(java.util.Locale.US));
+            if (mime != null) return mime;
+        }
+        return "application/octet-stream";
     }
 
     private void editTextFile(File file) {

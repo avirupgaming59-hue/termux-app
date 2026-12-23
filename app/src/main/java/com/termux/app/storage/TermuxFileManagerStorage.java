@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -12,6 +13,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * File operations restricted to one explicitly supplied root directory.
@@ -218,6 +221,53 @@ public final class TermuxFileManagerStorage {
             }
         } else {
             throw new IOException("Only regular files and folders can be copied.");
+        }
+    }
+
+    /**
+     * Write a directory tree as a ZIP archive without closing the caller-owned output stream.
+     * Every path is validated against the selected root before being read.
+     */
+    public static void writeDirectoryZip(File root, File directory, OutputStream destination)
+        throws IOException {
+        File safeDirectory = requireSafe(root, directory);
+        if (!safeDirectory.isDirectory()) throw new IOException("The selected item is not a folder.");
+        if (destination == null) throw new IOException("The export destination is unavailable.");
+
+        ZipOutputStream zip = new ZipOutputStream(destination);
+        File[] children = safeDirectory.listFiles();
+        if (children == null) throw new IOException("Could not list the folder to archive.");
+        for (File child : children) {
+            File safeChild = requireSafe(root, child);
+            appendZipEntry(root, safeChild, safeChild.getName(), zip);
+        }
+        zip.finish();
+        zip.flush();
+    }
+
+    private static void appendZipEntry(File root, File source, String archivePath,
+                                       ZipOutputStream zip) throws IOException {
+        File safeSource = requireSafe(root, source);
+        if (safeSource.isDirectory()) {
+            String directoryName = archivePath.endsWith("/") ? archivePath : archivePath + "/";
+            zip.putNextEntry(new ZipEntry(directoryName));
+            zip.closeEntry();
+            File[] children = safeSource.listFiles();
+            if (children == null) throw new IOException("Could not read folder: " + safeSource.getName());
+            for (File child : children) {
+                File safeChild = requireSafe(root, child);
+                appendZipEntry(root, safeChild, directoryName + safeChild.getName(), zip);
+            }
+        } else if (safeSource.isFile()) {
+            zip.putNextEntry(new ZipEntry(archivePath));
+            try (FileInputStream input = new FileInputStream(safeSource)) {
+                byte[] buffer = new byte[COPY_BUFFER_BYTES];
+                int count;
+                while ((count = input.read(buffer)) != -1) zip.write(buffer, 0, count);
+            }
+            zip.closeEntry();
+        } else {
+            throw new IOException("Only regular files and folders can be archived.");
         }
     }
 

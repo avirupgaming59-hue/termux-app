@@ -5,8 +5,12 @@ import org.junit.Test;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipEntry;
 
 public class TermuxFileManagerStorageTest {
     @Test
@@ -55,6 +59,40 @@ public class TermuxFileManagerStorageTest {
                     expected.getMessage().contains("path traversal"));
             }
         } finally {
+            root.delete();
+        }
+    }
+
+    @Test
+    public void folderCanBeSafelyExportedAsZip() throws Exception {
+        File root = Files.createTempDirectory("termux-file-zip").toFile();
+        try {
+            File folder = new File(root, "Projects");
+            Assert.assertTrue(folder.mkdir());
+            File file = new File(folder, "hello.txt");
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write("Termux export".getBytes(StandardCharsets.UTF_8));
+            }
+
+            ByteArrayOutputStream archive = new ByteArrayOutputStream();
+            TermuxFileManagerStorage.writeDirectoryZip(root, folder, archive);
+            try (ZipInputStream zip = new ZipInputStream(
+                new ByteArrayInputStream(archive.toByteArray()))) {
+                ZipEntry entry = zip.getNextEntry();
+                Assert.assertNotNull(entry);
+                Assert.assertEquals("hello.txt", entry.getName());
+                byte[] buffer = new byte[128];
+                int count = zip.read(buffer);
+                Assert.assertEquals("Termux export", new String(buffer, 0, count, StandardCharsets.UTF_8));
+                Assert.assertNull(zip.getNextEntry());
+            }
+        } finally {
+            for (File child : root.listFiles()) {
+                if (child.isDirectory()) {
+                    for (File nested : child.listFiles()) nested.delete();
+                }
+                child.delete();
+            }
             root.delete();
         }
     }

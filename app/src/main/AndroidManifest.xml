@@ -65,6 +65,16 @@
             android:name=".app.activities.DriveWorkspaceActivity"
             android:exported="false" />
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.filemanager.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_manager_share_paths" />
+        </provider>
+
         <activity
             android:name=".app.TermuxActivity"
             android:exported="true"
