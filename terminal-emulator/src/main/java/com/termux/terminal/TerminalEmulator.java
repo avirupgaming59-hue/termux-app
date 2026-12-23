@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Stack;
+import java.util.zip.CRC32;
 
 /**
  * Renders text into a screen. Contains all the terminal-specific knowledge and state. Emulates a subset of the X Window
@@ -3053,29 +3054,109 @@ public final class TerminalEmulator {
         }
     }
 
-    /** Bounds-check PNG structure and dimensions before the renderer allocates bitmap pixels. */
+    /** Validate the PNG container and dimensions without allocating a decoded bitmap. */
+    static boolean isValidKittyPng(byte[] image) {
+        if (image == null || image.length < 57 || image.length > KITTY_PNG_MAX_BYTES ||
+            image[0] != (byte) 0x89 || image[1] != 0x50 || image[2] != 0x4e ||
+            image[3] != 0x47 || image[4] != 0x0d || image[5] != 0x0a ||
+            image[6] != 0x1a || image[7] != 0x0a) return false;
+
+        int offset = 8;
+        boolean seenHeader = false;
+        boolean seenData = false;
+        boolean seenEnd = false;
+        int width = 0;
+        int height = 0;
+        int previousPngChunkEnd = -1;
+        while (offset <= image.length - 12) {
+            long chunkLengthLong = readPngUInt32(image, offset);
+            if (chunkLengthLong > KITTY_PNG_MAX_BYTES ||
+                chunkLengthLong > image.length - offset - 12L) return false;
+            int chunkLength = (int) chunkLengthLong;
+            int typeOffset = offset + 4;
+            boolean isHeader = image[typeOffset] == 'I' && image[typeOffset + 1] == 'H' &&
+                image[typeOffset + 2] == 'D' && image[typeOffset + 3] == 'R';
+            boolean isData = image[typeOffset] == 'I' && image[typeOffset + 1] == 'D' &&
+                image[typeOffset + 2] == 'A' && image[typeOffset + 3] == 'T';
+            boolean isEnd = image[typeOffset] == 'I' && image[typeOffset + 1] == 'E' &&
+                image[typeOffset + 2] == 'N' && image[typeOffset + 3] == 'D';
+
+            if (!seenHeader) {
+                if (!isHeader || chunkLength != 13) return false;
+                width = (int) readPngUInt32(image, offset + 8);
+                height = (int) readPngUInt32(image, offset + 12);
+                int bitDepth = image[offset + 16] & 0xff;
+                int colorType = image[offset + 17] & 0xff;
+                int compression = image[offset + 18] & 0xff;
+                int filter = image[offset + 19] & 0xff;
+                int interlace = image[offset + 20] & 0xff;
+                if (width < 1 || height < 1 ||
+                    width > KITTY_PNG_MAX_DIMENSION || height > KITTY_PNG_MAX_DIMENSION ||
+                    (long) width * height > KITTY_PNG_MAX_PIXELS ||
+                    !isValidPngBitDepth(bitDepth, colorType) ||
+                    compression != 0 || filter != 0 || (interlace != 0 && interlace != 1)) return false;
+                seenHeader = true;
+            } else if (isHeader) {
+                return false;
+            }
+
+            if (isData) {
+                if (seenEnd || (seenData && offset != previousPngChunkEnd)) return false;
+                seenData = true;
+            } else if (seenData && !isEnd) {
+                // PNG IDAT chunks must be consecutive.
+                previousPngChunkEnd = -1;
+            }
+
+            CRC32 crc = new CRC32();
+            crc.update(image, typeOffset, chunkLength + 4);
+            long expectedCrc = readPngUInt32(image, offset + 8 + chunkLength);
+            if (crc.getValue() != expectedCrc) return false;
+
+            int nextOffset = offset + chunkLength + 12;
+            if (isEnd) {
+                if (chunkLength != 0 || !seenData || nextOffset != image.length) return false;
+                seenEnd = true;
+                break;
+            }
+            previousPngChunkEnd = nextOffset;
+            offset = nextOffset;
+        }
+        return seenHeader && seenData && seenEnd && width > 0 && height > 0;
+    }
+
+    private static boolean isValidPngBitDepth(int bitDepth, int colorType) {
+        switch (colorType) {
+            case 0: return bitDepth == 1 || bitDepth == 2 || bitDepth == 4 ||
+                bitDepth == 8 || bitDepth == 16;
+            case 2: return bitDepth == 8 || bitDepth == 16;
+            case 3: return bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8;
+            case 4:
+            case 6: return bitDepth == 8 || bitDepth == 16;
+            default: return false;
+        }
+    }
+
+    private static long readPngUInt32(byte[] image, int offset) {
+        return ((long) (image[offset] & 0xff) << 24) |
+            ((long) (image[offset + 1] & 0xff) << 16) |
+            ((long) (image[offset + 2] & 0xff) << 8) |
+            (long) (image[offset + 3] & 0xff);
+    }
+
+    /** Remove control whitespace and validate a bounded, CRC-checked PNG before caching it. */
     private static byte[] decodeKittyPng(String encodedPayload) {
         if (encodedPayload == null || encodedPayload.isEmpty() ||
             encodedPayload.length() > KITTY_TRANSFER_MAX_LENGTH) return null;
         try {
-            byte[] image = android.util.Base64.decode(encodedPayload, android.util.Base64.DEFAULT);
-            if (image.length < 8 || image.length > KITTY_PNG_MAX_BYTES ||
-                image[0] != (byte) 0x89 || image[1] != 0x50 || image[2] != 0x4e ||
-                image[3] != 0x47 || image[4] != 0x0d || image[5] != 0x0a ||
-                image[6] != 0x1a || image[7] != 0x0a) return null;
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeByteArray(image, 0, image.length, bounds);
-            if (!"image/png".equals(bounds.outMimeType) ||
-                bounds.outWidth < 1 || bounds.outHeight < 1 ||
-                bounds.outWidth > KITTY_PNG_MAX_DIMENSION ||
-                bounds.outHeight > KITTY_PNG_MAX_DIMENSION ||
-                (long) bounds.outWidth * bounds.outHeight > KITTY_PNG_MAX_PIXELS) return null;
-            return image;
+            String normalized = encodedPayload.replace("\r", "").replace("\n", "");
+            byte[] image = android.util.Base64.decode(normalized, android.util.Base64.DEFAULT);
+            return isValidKittyPng(image) ? image : null;
         } catch (RuntimeException | OutOfMemoryError ignored) {
             return null;
         }
     }
+
 
     /**
      * Receive {@link #ESC_OSC}. Check its docs for more info.

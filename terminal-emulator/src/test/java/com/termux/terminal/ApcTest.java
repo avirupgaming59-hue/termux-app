@@ -4,6 +4,16 @@ public class ApcTest extends TerminalTestCase {
 
     private static final String ESC = String.valueOf((char) 27);
     private static final String ST = ESC + String.valueOf((char) 92);
+    private static final String ONE_PIXEL_PNG =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4z8DwHwAFAAH/VscvDQAAAABJRU5ErkJggg==";
+
+    public void testKittyPngValidatorChecksSignatureDimensionsAndCrc() {
+        byte[] png = java.util.Base64.getDecoder().decode(ONE_PIXEL_PNG);
+        assertTrue(TerminalEmulator.isValidKittyPng(png));
+        png[png.length - 1] ^= 1;
+        assertFalse(TerminalEmulator.isValidKittyPng(png));
+        assertFalse(TerminalEmulator.isValidKittyPng(new byte[] {1, 2, 3}));
+    }
 
     public void testKittyDirectPngHeaderPolicy() {
         assertTrue(TerminalEmulator.isDirectKittyPngHeader("a=T,f=100", "T"));

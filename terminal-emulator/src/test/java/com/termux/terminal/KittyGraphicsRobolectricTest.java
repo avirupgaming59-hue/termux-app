@@ -40,10 +40,10 @@ public class KittyGraphicsRobolectricTest {
         enter(ESC + "_Gm=0;" + third + ST);
         assertEquals(ESC + "_Gi=41;OK" + ST, output.take());
 
-        enter(ESC + "_Ga=p,i=41" + ST);
+        enter(ESC + "_Ga=d,d=I,i=41" + ST);
         assertEquals(ESC + "_Gi=41;OK" + ST, output.take());
-        assertEquals('+', terminal.getScreen().mLines[
-            terminal.getScreen().externalToInternalRow(0)].mText[0]);
+        enter(ESC + "_Ga=p,i=41" + ST);
+        assertEquals(ESC + "_Gi=41;ENOENT: image id was not found" + ST, output.take());
     }
 
     @Test
