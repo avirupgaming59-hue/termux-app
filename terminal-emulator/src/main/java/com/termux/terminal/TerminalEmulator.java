@@ -2692,11 +2692,16 @@ public final class TerminalEmulator {
         String command = mTerminalControlArgs.toString();
         if (command.length() < 3 || command.charAt(0) != 'G') return;
         int separator = command.indexOf(';');
-        if (separator < 2) return;
-        String header = command.substring(1, separator);
-        String payload = command.substring(separator + 1);
+        String header = separator < 0 ? command.substring(1) : command.substring(1, separator);
+        String payload = separator < 0 ? "" : command.substring(separator + 1);
         Map<String, String> parameters = parseKittyHeader(header);
         if (parameters == null) return;
+
+        // Feature queries carry no payload and must not interrupt an image transfer in progress.
+        if ("q".equals(parameters.get("a")) && parameters.containsKey("e")) {
+            processKittyGraphicsCommand(parameters, payload);
+            return;
+        }
 
         if (mKittyPendingPayload != null) {
             if (parameters.size() > 2 || !parameters.containsKey("m") || !isValidKittyChunk(payload)) {
@@ -2819,7 +2824,7 @@ public final class TerminalEmulator {
             if (imageId == null) return;
             String feature = parameters.get("e");
             if (feature != null) {
-                String response = getKittyFeatureReply(feature);
+                String response = getKittyFeatureReply(feature, parameters);
                 replyKittyImageRequest(idValue, response == null
                     ? "ENOTSUP: graphics feature is not supported" : response, quiet);
                 return;
@@ -2915,14 +2920,55 @@ public final class TerminalEmulator {
         return isDirectKittyPngHeader(parseKittyHeader(header), expectedAction);
     }
 
-    private String getKittyFeatureReply(String feature) {
+    private String getKittyFeatureReply(String feature, Map<String, String> requested) {
+        StringBuilder reply = new StringBuilder("e=").append(feature);
+        String[] keys;
         switch (feature) {
-            case "t": return "e=t,f=100,t=d,m=1;OK";
-            case "T": return "e=T,f=100,t=d,m=1,c=1,r=1,C=1;OK";
-            case "p": return "e=p,c=1,r=1,C=1;OK";
-            case "d": return "e=d,d=a,d=A,d=i,d=I;OK";
-            default: return null;
+            case "t":
+            case "T":
+                keys = new String[] {"f", "t", "m"};
+                break;
+            case "p":
+                keys = new String[] {"c", "r", "C"};
+                break;
+            case "d":
+                keys = new String[] {"d"};
+                break;
+            default:
+                return null;
         }
+
+        for (String key : keys) {
+            String value = requested.get(key);
+            if (value == null) continue;
+            boolean supported = false;
+            switch (key) {
+                case "f":
+                    supported = "100".equals(value);
+                    break;
+                case "t":
+                    supported = "d".equals(value);
+                    break;
+                case "m":
+                    supported = "1".equals(value);
+                    break;
+                case "c":
+                    supported = parseKittyLayoutValue(value, mColumns) > 0;
+                    break;
+                case "r":
+                    supported = parseKittyLayoutValue(value, mRows * 4) > 0;
+                    break;
+                case "C":
+                    supported = "0".equals(value) || "1".equals(value);
+                    break;
+                case "d":
+                    supported = "a".equals(value) || "A".equals(value) ||
+                        "i".equals(value) || "I".equals(value);
+                    break;
+            }
+            if (supported) reply.append(',').append(key).append('=').append(value);
+        }
+        return reply.append(";OK").toString();
     }
 
     private void replyKittyImageRequest(String id, String message, int quiet) {

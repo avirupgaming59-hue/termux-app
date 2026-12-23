@@ -16,9 +16,9 @@ public class ApcTest extends TerminalTestCase {
 
     public void testKittyFeatureQueryReportsImplementedCore() {
         withTerminalSized(12, 3)
-            .enterString(ESC + "_Gi=31,a=q,e=T" + ST)
+            .enterString(ESC + "_Ga=q,i=31,e=T,f=100,c=5,r=3,C=1" + ST)
             .assertLinesAre("            ", "            ", "            ");
-        assertEquals(ESC + "_Gi=31;e=T,f=100,t=d,m=1,c=1,r=1,C=1;OK" + ST,
+        assertEquals(ESC + "_Gi=31;e=T,f=100,c=5,r=3,C=1;OK" + ST,
             mOutput.getOutputAndClear());
     }
 
