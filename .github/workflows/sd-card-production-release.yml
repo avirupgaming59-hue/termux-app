@@ -205,7 +205,7 @@ jobs:
           cat > dist/SIGNING-INFO.txt <<'EOF'
           Application: Termux Minus F
           Package: com.termux
-          Version: 0.118.8 (versionCode 122)
+          Version: 0.118.8 (versionCode 123)
           APK: universal
           Minimum Android API: 21
           Target Android API: 28
