@@ -46,7 +46,7 @@ public final class TerminalWallpaperController {
 
     public synchronized void reload() {
         stopDecoder();
-        terminalView.setWallpaperBitmap(null, WALLPAPER_ALPHA);
+        terminalView.setWallpaperBitmap(null);
 
         final int token = ++generation;
         final File config = new File(TermuxConstants.TERMUX_HOME_DIR, ".termux");
