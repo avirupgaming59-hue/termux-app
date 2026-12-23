@@ -351,6 +351,8 @@ public final class SdCardStorageManager {
     }
 
     private static String removeMarkedBlocks(String value) {
+        if (!value.contains(BEGIN_MARKER) && !value.contains(END_MARKER))
+            return value;
         String[] lines = value.split("\n", -1);
         StringBuilder result = new StringBuilder();
         boolean removing = false;
