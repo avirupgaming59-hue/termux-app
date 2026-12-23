@@ -85,6 +85,8 @@ public final class TerminalCustomizationManager {
             removeIfExists(new File(config, "motd.sh"));
         }
 
+        String zshrcPath = new File(home, ".zshrc").isFile()
+            ? readUtf8(new File(home, ".zshrc"), 1024 * 1024) : "";
         String[] prompt = buildPrompt(promptStyle, safeIcon);
         updateManagedBlock(new File(home, ".bashrc"), PROMPT_BEGIN, PROMPT_END,
             "# Managed terminal prompt.\n" + prompt[0] + "\n");
@@ -96,8 +98,7 @@ public final class TerminalCustomizationManager {
 
         String bashMotd = dashboard
             ? "[ -r \"$HOME/.termux/motd.sh\" ] && . \"$HOME/.termux/motd.sh\"\n" : "";
-        String zshrcPath = new File(home, ".zshrc").isFile()
-            ? readUtf8(new File(home, ".zshrc"), 1024 * 1024) : "";
+
         // My-termux-zsh already sources ~/motd.sh; do not display two dashboards in that setup.
         String zshMotd = dashboard && !zshrcPath.contains("source ~/motd.sh") &&
             !zshrcPath.contains("source \"$HOME/motd.sh\"") ? bashMotd : "";
