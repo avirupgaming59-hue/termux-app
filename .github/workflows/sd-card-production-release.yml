@@ -13,6 +13,9 @@ on:
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
+  pull_request:
+    branches:
+      - feature/sd-card-storage-engine
   workflow_dispatch:
 
 permissions:
