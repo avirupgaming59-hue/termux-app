@@ -156,8 +156,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return DataUtils.clamp(fontSize, MIN_FONTSIZE, MAX_FONTSIZE);
     }
 
+    /**
+     * Persist terminal font size synchronously. This preference is changed by pinch
+     * gestures and must survive an immediate process kill while a package operation
+     * is running in the terminal.
+     */
     public void setFontSize(int value) {
-        SharedPreferenceUtils.setIntStoredAsString(mSharedPreferences, TERMUX_APP.KEY_FONTSIZE, value, false);
+        int safeFontSize = DataUtils.clamp(value, MIN_FONTSIZE, MAX_FONTSIZE);
+        SharedPreferenceUtils.setIntStoredAsString(mSharedPreferences,
+            TERMUX_APP.KEY_FONTSIZE, safeFontSize, true);
     }
 
     public void changeFontSize(boolean increase) {

@@ -2224,9 +2224,16 @@ public final class TerminalEmulator {
                         blockClear(0, 0, mColumns, mCursorRow);
                         blockClear(0, mCursorRow, mCursorCol + 1);
                         break;
-                    case 2: // Erase all of the display - all lines are erased, changed to single-width, and the cursor does not
-                        // move..
+                    case 2: // Erase the complete display and the history for the primary screen.
+                        // Treat a full-screen clear as a durable visual reset: otherwise the
+                        // old transcript can become visible again when TerminalView is restored
+                        // after Settings, a file picker, or process recreation.
                         blockClear(0, 0, mColumns, mRows);
+                        if (mScreen == mMainBuffer) {
+                            mMainBuffer.clearTranscript();
+                        }
+                        mTopRow = 0;
+                        mScrollCounter = 0;
                         break;
                     case 3: // Delete all lines saved in the scrollback buffer (xterm etc)
                         mMainBuffer.clearTranscript();
