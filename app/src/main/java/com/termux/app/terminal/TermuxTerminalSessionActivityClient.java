@@ -529,13 +529,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void updateBackgroundColor() {
         if (!mActivity.isVisible()) return;
         TerminalSession session = mActivity.getCurrentSession();
-        if (session != null && session.getEmulator() != null) {
-            int[] colors = session.getEmulator().mColors.mCurrentColors;
-            mActivity.updateTerminalToolbarBackgroundColor(
-                colors[TextStyle.COLOR_INDEX_BACKGROUND],
-                mHasCustomTerminalBackgroundColor
-            );
-        }
+        // Apply the just-loaded scheme even before the first terminal session exists.
+        int[] colors = session != null && session.getEmulator() != null
+            ? session.getEmulator().mColors.mCurrentColors
+            : TerminalColors.COLOR_SCHEME.mDefaultColors;
+        mActivity.updateTerminalToolbarBackgroundColor(
+            colors[TextStyle.COLOR_INDEX_BACKGROUND],
+            mHasCustomTerminalBackgroundColor
+        );
     }
 
 }

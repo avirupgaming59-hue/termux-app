@@ -847,7 +847,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void updateTerminalToolbarBackgroundColor(int backgroundColor, boolean useCustomColor) {
         ViewPager terminalToolbar = getTerminalToolbarViewPager();
         if (terminalToolbar != null) {
-            terminalToolbar.setBackgroundColor(useCustomColor ? backgroundColor : Color.TRANSPARENT);
+            // Default toolbar is always solid black; only an explicit color-scheme
+            // background property may replace it. Wallpaper remains behind this opaque band.
+            terminalToolbar.setBackgroundColor(useCustomColor ? backgroundColor : Color.BLACK);
         }
 
         ExtraKeysView extraKeysView = getExtraKeysView();
