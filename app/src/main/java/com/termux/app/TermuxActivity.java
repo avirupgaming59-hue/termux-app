@@ -836,6 +836,41 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mExtraKeysView = extraKeysView;
     }
 
+    /**
+     * Apply terminal palette colors only to the extra-keys toolbar.
+     * The activity window and terminal view backgrounds are left untouched so
+     * the user's custom terminal wallpaper remains visible.
+     */
+    public void updateTerminalToolbarColors(int backgroundColor, int foregroundColor, int cursorColor) {
+        ViewPager terminalToolbar = getTerminalToolbarViewPager();
+        if (terminalToolbar != null)
+            terminalToolbar.setBackgroundColor(backgroundColor);
+
+        ExtraKeysView extraKeysView = getExtraKeysView();
+        if (extraKeysView == null)
+            return;
+
+        extraKeysView.setBackgroundColor(backgroundColor);
+        int activeBackgroundColor = extraKeysView.getButtonActiveBackgroundColor();
+        extraKeysView.setButtonColors(foregroundColor, cursorColor, backgroundColor, activeBackgroundColor);
+
+        if (mTermuxTerminalExtraKeys != null) {
+            extraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
+        }
+    }
+
+    /**
+     * Apply the loaded palette when the extra-keys toolbar is first created.
+     */
+    public void updateTerminalToolbarColorsFromColorScheme() {
+        final int[] colors = com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors;
+        updateTerminalToolbarColors(
+            colors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND],
+            colors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND],
+            colors[com.termux.terminal.TextStyle.COLOR_INDEX_CURSOR]
+        );
+    }
+
     public DrawerLayout getDrawer() {
         return (DrawerLayout) findViewById(R.id.drawer_layout);
     }
