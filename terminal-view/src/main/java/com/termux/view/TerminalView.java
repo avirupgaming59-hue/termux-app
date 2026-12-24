@@ -600,7 +600,9 @@ public final class TerminalView extends View {
 
     @Override
     public boolean isOpaque() {
-        return true;
+        // With a live emulator and no per-view wallpaper, the shared parent wallpaper
+        // remains visible through unused terminal cells and behind the rendered text.
+        return mEmulator == null || (mTerminalWallpaperBitmap != null && !mTerminalWallpaperBitmap.isRecycled());
     }
 
     /**

@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Color;
 import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
@@ -29,6 +30,7 @@ import android.widget.Toast;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
+import com.termux.app.storage.TerminalWallpaperView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
@@ -475,10 +477,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setMargins() {
+        // Terminal wallpapers must reach every edge of the app content.
+        // Ignore legacy terminal margin preferences so no side frame can appear.
         RelativeLayout relativeLayout = findViewById(R.id.activity_termux_root_relative_layout);
-        int marginHorizontal = mProperties.getTerminalMarginHorizontal();
-        int marginVertical = mProperties.getTerminalMarginVertical();
-        ViewUtils.setLayoutMarginsInDp(relativeLayout, marginHorizontal, marginVertical, marginHorizontal, marginVertical);
+        if (relativeLayout != null)
+            ViewUtils.setLayoutMarginsInDp(relativeLayout, 0, 0, 0, 0);
     }
 
 
@@ -837,38 +840,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Apply terminal palette colors only to the extra-keys toolbar.
-     * The activity window and terminal view backgrounds are left untouched so
-     * the user's custom terminal wallpaper remains visible.
+     * Apply a selected color-scheme background only to the extra-keys toolbar.
+     * Toolbar labels keep their normal theme text colors. A transparent toolbar
+     * lets the single continuous wallpaper layer show through underneath it.
      */
-    public void updateTerminalToolbarColors(int backgroundColor, int foregroundColor, int cursorColor) {
+    public void updateTerminalToolbarBackgroundColor(int backgroundColor, boolean useCustomColor) {
         ViewPager terminalToolbar = getTerminalToolbarViewPager();
-        if (terminalToolbar != null)
-            terminalToolbar.setBackgroundColor(backgroundColor);
+        if (terminalToolbar != null) {
+            terminalToolbar.setBackgroundColor(useCustomColor ? backgroundColor : Color.TRANSPARENT);
+        }
 
         ExtraKeysView extraKeysView = getExtraKeysView();
         if (extraKeysView == null)
             return;
 
-        extraKeysView.setBackgroundColor(backgroundColor);
-        int activeBackgroundColor = extraKeysView.getButtonActiveBackgroundColor();
-        extraKeysView.setButtonColors(foregroundColor, cursorColor, backgroundColor, activeBackgroundColor);
-
+        // The pager owns the solid toolbar band. Individual key tiles and their
+        // labels remain at their default appearance.
+        extraKeysView.setBackgroundColor(Color.TRANSPARENT);
+        extraKeysView.setButtonBackgroundColor(Color.TRANSPARENT);
         if (mTermuxTerminalExtraKeys != null) {
             extraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
         }
     }
 
-    /**
-     * Apply the loaded palette when the extra-keys toolbar is first created.
-     */
-    public void updateTerminalToolbarColorsFromColorScheme() {
-        final int[] colors = com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors;
-        updateTerminalToolbarColors(
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND],
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND],
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_CURSOR]
-        );
+    public TerminalWallpaperView getTerminalWallpaperView() {
+        return findViewById(R.id.terminal_wallpaper_view);
     }
 
     public DrawerLayout getDrawer() {

@@ -47,6 +47,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     private SoundPool mBellSoundPool;
     private TerminalWallpaperController mWallpaperController;
+    private boolean mHasCustomTerminalBackgroundColor;
 
     private int mBellSoundId;
 
@@ -63,7 +64,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Set terminal fonts, colors and the saved terminal wallpaper.
         checkForFontAndColors();
         if (mWallpaperController == null)
-            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalView());
+            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
     }
 
     /**
@@ -71,7 +72,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     public void onStart() {
         if (mWallpaperController == null)
-            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalView());
+            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
         mWallpaperController.onStart();
 
         // The service has connected, but data may have changed since we were last in the foreground.
@@ -507,6 +508,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             TerminalColors.COLOR_SCHEME.updateWith(props);
+            // Only an explicit background property replaces the wallpaper behind the toolbar.
+            mHasCustomTerminalBackgroundColor = props.containsKey("background");
             TerminalSession session = mActivity.getCurrentSession();
             if (session != null && session.getEmulator() != null) {
                 session.getEmulator().mColors.reset();
@@ -516,7 +519,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
             mActivity.getTerminalView().setTypeface(newTypeface);
             if (mWallpaperController == null)
-                mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalView());
+                mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
             mWallpaperController.reload();
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
@@ -528,11 +531,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TerminalSession session = mActivity.getCurrentSession();
         if (session != null && session.getEmulator() != null) {
             int[] colors = session.getEmulator().mColors.mCurrentColors;
-            // Theme background belongs to the extra-keys toolbar, never to the activity window.
-            mActivity.updateTerminalToolbarColors(
+            mActivity.updateTerminalToolbarBackgroundColor(
                 colors[TextStyle.COLOR_INDEX_BACKGROUND],
-                colors[TextStyle.COLOR_INDEX_FOREGROUND],
-                colors[TextStyle.COLOR_INDEX_CURSOR]
+                mHasCustomTerminalBackgroundColor
             );
         }
     }

@@ -9,7 +9,7 @@ import android.os.Build;
 import android.os.SystemClock;
 
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.view.TerminalView;
+import com.termux.app.storage.TerminalWallpaperView;
 
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -56,16 +56,16 @@ public final class TerminalWallpaperController {
         return context.getApplicationContext().getSharedPreferences(WALLPAPER_PREFERENCES, Context.MODE_PRIVATE);
     }
 
-    private final TerminalView terminalView;
+    private final TerminalWallpaperView wallpaperView;
     private volatile boolean started;
     private volatile int generation;
     private volatile Thread decoderThread;
     /** At most one decoded frame may wait in the UI queue at any time. */
     private final AtomicInteger pendingFrameToken = new AtomicInteger();
 
-    public TerminalWallpaperController(TerminalView terminalView) {
-        if (terminalView == null) throw new IllegalArgumentException("TerminalView is required.");
-        this.terminalView = terminalView;
+    public TerminalWallpaperController(TerminalWallpaperView wallpaperView) {
+        if (wallpaperView == null) throw new IllegalArgumentException("TerminalWallpaperView is required.");
+        this.wallpaperView = wallpaperView;
     }
 
     public synchronized void onStart() {
@@ -76,15 +76,15 @@ public final class TerminalWallpaperController {
     public synchronized void onStop() {
         started = false;
         stopDecoder();
-        terminalView.setWallpaperBitmap(null,
-            getDimPercent(terminalView.getContext()), shouldShowWholeImage(terminalView.getContext()));
+        wallpaperView.setWallpaperBitmap(null,
+            getDimPercent(wallpaperView.getContext()), shouldShowWholeImage(wallpaperView.getContext()));
     }
 
     public synchronized void reload() {
         stopDecoder();
-        final int dimPercent = getDimPercent(terminalView.getContext());
-        final boolean showWholeImage = shouldShowWholeImage(terminalView.getContext());
-        terminalView.setWallpaperBitmap(null, dimPercent, showWholeImage);
+        final int dimPercent = getDimPercent(wallpaperView.getContext());
+        final boolean showWholeImage = shouldShowWholeImage(wallpaperView.getContext());
+        wallpaperView.setWallpaperBitmap(null, dimPercent, showWholeImage);
 
         final int token = ++generation;
         final File config = new File(TermuxConstants.TERMUX_HOME_DIR, ".termux");
@@ -169,10 +169,10 @@ public final class TerminalWallpaperController {
             return;
         }
 
-        boolean posted = terminalView.post(() -> {
+        boolean posted = wallpaperView.post(() -> {
             try {
                 if (started && token == generation) {
-                    terminalView.setWallpaperBitmap(frame, dimPercent, showWholeImage);
+                    wallpaperView.setWallpaperBitmap(frame, dimPercent, showWholeImage);
                 } else if (!frame.isRecycled()) {
                     frame.recycle();
                 }

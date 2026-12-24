@@ -48,8 +48,11 @@ public class TerminalToolbarViewPager {
                 extraKeysView.setExtraKeysViewClient(mActivity.getTermuxTerminalExtraKeys());
                 extraKeysView.setButtonTextAllCaps(mActivity.getProperties().shouldExtraKeysTextBeAllCaps());
                 mActivity.setExtraKeysView(extraKeysView);
-                // Use theme colors on the toolbar only; preserve the terminal wallpaper/background.
-                mActivity.updateTerminalToolbarColorsFromColorScheme();
+                // Keep key labels at the default theme color and expose the shared wallpaper layer.
+                extraKeysView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                extraKeysView.setButtonBackgroundColor(android.graphics.Color.TRANSPARENT);
+                extraKeysView.reload(mActivity.getTermuxTerminalExtraKeys().getExtraKeysInfo(),
+                    mActivity.getTerminalToolbarDefaultHeight());
 
                 // apply extra keys fix if enabled in prefs
                 if (mActivity.getProperties().isUsingFullScreen() && mActivity.getProperties().isUsingFullScreenWorkAround()) {
