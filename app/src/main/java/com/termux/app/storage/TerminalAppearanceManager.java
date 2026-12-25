@@ -238,9 +238,11 @@ public final class TerminalAppearanceManager {
             throw new IOException("Name must be 40 characters or fewer.");
         for (int i = 0; i < name.length(); i++) {
             char ch = name.charAt(i);
-            // Keep Unicode names (including Bengali) but reject controls and prompt syntax.
-            if (Character.isISOControl(ch) || ch == '%' || ch == 92)
-                throw new IOException("Name cannot contain control characters, backslashes or prompt-format codes.");
+            // Keep Unicode names (including Bengali), but do not allow shell prompt injection.
+            if (Character.isISOControl(ch))
+                throw new IOException("Name cannot contain line breaks or other control characters.");
+            if (ch == '%' || ch == 92)
+                throw new IOException("Name cannot contain backslashes or prompt-format codes.");
         }
         return name;
     }
