@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.provider.Settings;
-import android.util.TypedValue;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -34,7 +33,6 @@ import com.termux.app.storage.TerminalAppearanceManager;
 import com.termux.app.storage.TerminalCustomizationManager;
 import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
 import com.termux.app.storage.TerminalWallpaperController;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /** GUI for common Termux styling controls; no large shell scripts need to be pasted. */
 public class TerminalAppearanceActivity extends AppCompatActivity {
@@ -48,8 +46,6 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private Spinner promptStyle, promptIcon, promptFrame, asciiArt;
     private EditText displayName;
     private CheckBox blink, dashboard;
-    private SeekBar fontSize;
-    private TextView fontSizeValue;
     private TextView backupStatus;
     private SeekBar wallpaperDim;
     private TextView wallpaperDimValue;
@@ -125,25 +121,6 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         dashboard.setChecked(true);
         content.addView(dashboard, params());
 
-        TextView fontLabel = new TextView(this);
-        fontLabel.setText(R.string.terminal_appearance_font_size);
-        fontLabel.setPadding(0, dp(12), 0, dp(4));
-        content.addView(fontLabel, params());
-        fontSizeValue = new TextView(this);
-        content.addView(fontSizeValue, params());
-        fontSize = new SeekBar(this);
-        fontSize.setMax(22);
-        fontSize.setProgress(4);
-        fontSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
-                fontSizeValue.setText(getString(R.string.terminal_appearance_font_size_value, value + 10));
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-        content.addView(fontSize, params());
-        fontSizeValue.setText(getString(R.string.terminal_appearance_font_size_value, 14));
-
         Button font = button(R.string.terminal_appearance_choose_font, content);
         font.setOnClickListener(view -> chooseDocument(REQUEST_FONT, "*/*"));
         Button systemFont = button(R.string.terminal_appearance_choose_system_font, content);
@@ -194,8 +171,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         updatePersistentBackupStatus();
         if (TerminalAppearanceProfileBackupManager.hasSharedStorageAccess(this)) {
             try {
-                TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
-                boolean restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, preferences);
+                boolean restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(this);
                 if (restored) {
                     loadSavedProfileIntoControls();
                     TermuxActivity.updateTermuxActivityStyling(this, false);
@@ -270,17 +246,10 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 frames[promptFrame.getSelectedItemPosition()],
                 artIds[asciiArt.getSelectedItemPosition()], dashboard.isChecked());
 
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
-            int fontSizePx = TermuxAppSharedPreferences.getDefaultFontSizes(this)[0];
-            if (preferences != null) {
-                float sp = fontSize.getProgress() + 10;
-                fontSizePx = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
-                    sp, getResources().getDisplayMetrics()));
-                preferences.setFontSize(fontSizePx);
-            }
-
+            // The terminal font size is intentionally not part of appearance settings.
+            // Only the user's terminal pinch zoom changes the persisted font-size preference.
             Properties profile = buildCurrentProfile(themeIds, cursors, layouts, styles,
-                banners, prompts, icons, frames, artIds, fontSizePx);
+                banners, prompts, icons, frames, artIds);
             boolean backedUp = TerminalAppearanceProfileBackupManager.saveProfile(this, profile);
             Toast.makeText(this, backedUp ? R.string.terminal_appearance_saved_persistent :
                 R.string.terminal_appearance_saved_local_only, Toast.LENGTH_LONG).show();
@@ -293,7 +262,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
 
     private Properties buildCurrentProfile(String[] themeIds, String[] cursors,
             String[] layouts, String[] styles, String[] banners, String[] prompts,
-            String[] icons, String[] frames, String[] artIds, int fontSizePx) {
+            String[] icons, String[] frames, String[] artIds) {
         Properties profile = new Properties();
         profile.setProperty("profileVersion", "1");
         profile.setProperty("displayName", displayName.getText().toString().trim());
@@ -308,7 +277,6 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         profile.setProperty("promptFrame", frames[promptFrame.getSelectedItemPosition()]);
         profile.setProperty("artId", artIds[asciiArt.getSelectedItemPosition()]);
         profile.setProperty("dashboard", Boolean.toString(dashboard.isChecked()));
-        profile.setProperty("fontSizePx", Integer.toString(fontSizePx));
         profile.setProperty("wallpaperDim", Integer.toString(wallpaperDim.getProgress()));
         profile.setProperty("wallpaperShowWhole",
             Boolean.toString(wallpaperMode.getSelectedItemPosition() == 0));
@@ -339,10 +307,6 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         wallpaperDim.setProgress(parseProfileInt(profile, "wallpaperDim", TerminalWallpaperController.DEFAULT_DIM_PERCENT));
         wallpaperMode.setSelection(Boolean.parseBoolean(profile.getProperty("wallpaperShowWhole", "true")) ? 0 : 1);
 
-        int fontSizePx = parseProfileInt(profile, "fontSizePx", TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
-        float scaled = fontSizePx / getResources().getDisplayMetrics().scaledDensity;
-        fontSize.setProgress(Math.max(0, Math.min(22, Math.round(scaled) - 10)));
-        fontSizeValue.setText(getString(R.string.terminal_appearance_font_size_value, fontSize.getProgress() + 10));
         wallpaperDimValue.setText("Wallpaper dimming: " + wallpaperDim.getProgress() + "%");
     }
 
@@ -478,9 +442,6 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                     TerminalAppearanceManager.restoreOriginalAppearance();
                     TerminalWallpaperController.resetSettings(this);
                     boolean externalBackupRemoved = TerminalAppearanceProfileBackupManager.deleteProfile(this);
-                    TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
-                    if (preferences != null)
-                        preferences.setFontSize(TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
                     wallpaperDim.setProgress(TerminalWallpaperController.DEFAULT_DIM_PERCENT);
                     wallpaperMode.setSelection(TerminalWallpaperController.DEFAULT_SHOW_WHOLE_IMAGE ? 0 : 1);
                     TermuxActivity.updateTermuxActivityStyling(this, false);
