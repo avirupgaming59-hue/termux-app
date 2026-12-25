@@ -233,7 +233,7 @@
         </service>
 
         <service
-            android:name=".app.storage.DailyDriveIntegrityJobService"
+            android:name=".app.storage.WeeklyDriveBackupJobService"
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

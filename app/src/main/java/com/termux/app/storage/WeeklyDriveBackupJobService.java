@@ -9,24 +9,25 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Runs the daily Drive integrity comparison away from Android's main thread. */
-public final class DailyDriveIntegrityJobService extends JobService {
-    private static final String TAG = "DriveIntegrityJob";
+/** Uploads and verifies one full workspace snapshot during the weekly scheduled job. */
+public final class WeeklyDriveBackupJobService extends JobService {
+    private static final String TAG = "WeeklyDriveBackupJob";
     private ExecutorService executor;
     private Future<?> runningTask;
 
     @Override
     public synchronized boolean onStartJob(JobParameters parameters) {
-        if (!DailyDriveIntegrityScheduler.isEnabled(this)) {
-            DailyDriveIntegrityScheduler.scheduleIfReady(this);
+        if (!WeeklyDriveBackupScheduler.isEnabled(this)) {
+            WeeklyDriveBackupScheduler.scheduleIfReady(this);
             return false;
         }
 
         String workspacePath = SdCardStorageManager.getWorkspacePath(this);
         if (workspacePath == null || !SdCardStorageManager.verifyConfiguredWorkspace(this) ||
             DriveWorkspaceManager.getTreeUri(this) == null) {
-            DailyDriveIntegrityScheduler.recordFailure(this,
+            WeeklyDriveBackupScheduler.recordFailure(this,
                 "Connect Google Drive and configure the local workspace.");
+            WeeklyDriveBackupScheduler.scheduleIfReady(this);
             return false;
         }
 
@@ -34,17 +35,15 @@ public final class DailyDriveIntegrityJobService extends JobService {
         runningTask = executor.submit(() -> {
             boolean retry = false;
             try {
-                DriveWorkspaceManager.IntegrityResult result =
-                    DriveWorkspaceManager.backupMismatches(this, new File(workspacePath));
-                DailyDriveIntegrityScheduler.recordSuccess(this, result);
-                Log.i(TAG, "Daily Drive integrity scan completed. Checked " +
-                    result.checkedFiles + " files; backed up " + result.backedUpFiles + ".");
+                String snapshotName = DriveWorkspaceManager.backup(this, new File(workspacePath));
+                WeeklyDriveBackupScheduler.recordSuccess(this, snapshotName);
+                Log.i(TAG, "Weekly full Drive backup completed: " + snapshotName);
             } catch (Exception error) {
-                DailyDriveIntegrityScheduler.recordFailure(this, error.getMessage());
-                Log.e(TAG, "Daily Drive integrity scan failed.", error);
+                WeeklyDriveBackupScheduler.recordFailure(this, error.getMessage());
+                Log.e(TAG, "Weekly full Drive backup failed.", error);
                 retry = true;
             } finally {
-                synchronized (DailyDriveIntegrityJobService.this) {
+                synchronized (WeeklyDriveBackupJobService.this) {
                     if (executor != null) {
                         executor.shutdown();
                         executor = null;

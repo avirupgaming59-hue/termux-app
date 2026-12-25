@@ -18,7 +18,7 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.termux.R;
 import com.termux.app.storage.DriveWorkspaceManager;
-import com.termux.app.storage.DailyDriveIntegrityScheduler;
+import com.termux.app.storage.WeeklyDriveBackupScheduler;
 import com.termux.app.storage.SdCardStorageManager;
 
 import java.io.File;
@@ -31,7 +31,7 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
     private static final int REQUEST_DRIVE_FOLDER = 7501;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView status;
-    private CheckBox dailyIntegrity;
+    private CheckBox weeklyBackup;
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
@@ -51,14 +51,14 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
         status.setPadding(0, dp(14), 0, dp(14));
         content.addView(status, params());
 
-        dailyIntegrity = new CheckBox(this);
-        dailyIntegrity.setText(R.string.drive_workspace_daily_integrity);
-        dailyIntegrity.setChecked(DailyDriveIntegrityScheduler.isEnabled(this));
-        dailyIntegrity.setOnCheckedChangeListener((button, enabled) -> {
-            DailyDriveIntegrityScheduler.setEnabled(this, enabled);
+        weeklyBackup = new CheckBox(this);
+        weeklyBackup.setText(R.string.drive_workspace_weekly_backup);
+        weeklyBackup.setChecked(WeeklyDriveBackupScheduler.isEnabled(this));
+        weeklyBackup.setOnCheckedChangeListener((button, enabled) -> {
+            WeeklyDriveBackupScheduler.setEnabled(this, enabled);
             refreshStatus();
         });
-        content.addView(dailyIntegrity, params());
+        content.addView(weeklyBackup, params());
 
         addButton(content, R.string.drive_workspace_connect, this::chooseFolder);
         addButton(content, R.string.drive_workspace_backup, this::backup);
@@ -67,7 +67,7 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
             startActivity(new Intent(this, SdCardStorageActivity.class)));
         addButton(content, R.string.drive_workspace_disconnect, this::confirmDisconnect);
         setContentView(scroll);
-        DailyDriveIntegrityScheduler.scheduleIfReady(this);
+        WeeklyDriveBackupScheduler.scheduleIfReady(this);
         refreshStatus();
     }
 
@@ -172,13 +172,13 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
                 connection = getString(R.string.drive_workspace_saved_unavailable);
             }
         }
-        String automatic = DailyDriveIntegrityScheduler.isScheduled(this)
-            ? getString(R.string.drive_workspace_daily_scheduled)
-            : (DailyDriveIntegrityScheduler.isEnabled(this)
-                ? getString(R.string.drive_workspace_daily_waiting)
-                : getString(R.string.drive_workspace_daily_disabled));
+        String automatic = WeeklyDriveBackupScheduler.isScheduled(this)
+            ? getString(R.string.drive_workspace_weekly_scheduled)
+            : (WeeklyDriveBackupScheduler.isEnabled(this)
+                ? getString(R.string.drive_workspace_weekly_waiting)
+                : getString(R.string.drive_workspace_weekly_disabled));
         status.setText(connection + "\n" + automatic + "\n" +
-            DailyDriveIntegrityScheduler.getLastRunSummary(this));
+            WeeklyDriveBackupScheduler.getLastRunSummary(this));
     }
 
     private void showError(Exception error) {

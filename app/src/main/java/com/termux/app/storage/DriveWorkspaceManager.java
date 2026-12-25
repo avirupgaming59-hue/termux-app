@@ -16,9 +16,6 @@ import java.io.OutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -61,7 +58,7 @@ public final class DriveWorkspaceManager {
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String previous = preferences.getString(TREE, null);
         preferences.edit().putString(TREE, uri.toString()).apply();
-        DailyDriveIntegrityScheduler.scheduleIfReady(context);
+        WeeklyDriveBackupScheduler.scheduleIfReady(context);
         if (previous != null && !previous.equals(uri.toString())) {
             try {
                 context.getContentResolver().releasePersistableUriPermission(Uri.parse(previous),
@@ -88,138 +85,29 @@ public final class DriveWorkspaceManager {
             } catch (SecurityException ignored) {}
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
-        DailyDriveIntegrityScheduler.scheduleIfReady(context);
+        WeeklyDriveBackupScheduler.scheduleIfReady(context);
     }
 
+    /**
+     * Create a complete timestamped Drive snapshot and verify every uploaded file by
+     * reading it back and comparing its SHA-256 digest with the local source.
+     */
     public static String backup(Context context, File workspace) throws IOException {
         File root = requireLocalRoot(workspace);
         DocumentFile drive = connectedRoot(context);
         DocumentFile backups = ensureBackupFolder(drive);
 
-        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-        String name = "Workspace-" + stamp;
-        for (int suffix = 1; backups.findFile(name) != null; suffix++)
-            name = "Workspace-" + stamp + "-" + suffix;
+        String name = createSnapshotName(backups);
         DocumentFile snapshot = backups.createDirectory(name);
         if (snapshot == null) throw new IOException("Drive could not create a snapshot folder.");
+        int[] copied = {0};
         try {
-            copyLocalTree(context, root, root, snapshot);
+            copyLocalTreeVerified(context, root, root, snapshot, copied);
             return name;
         } catch (IOException error) {
-            snapshot.delete();
+            deleteDocumentTree(snapshot);
             throw error;
         }
-    }
-
-    /** Outcome of one daily Drive/local integrity comparison. */
-    public static final class IntegrityResult {
-        public final int checkedFiles;
-        public final int backedUpFiles;
-        public final String snapshotName;
-        public final boolean initialBaseline;
-
-        IntegrityResult(int checkedFiles, int backedUpFiles, String snapshotName,
-                        boolean initialBaseline) {
-            this.checkedFiles = checkedFiles;
-            this.backedUpFiles = backedUpFiles;
-            this.snapshotName = snapshotName == null ? "" : snapshotName;
-            this.initialBaseline = initialBaseline;
-        }
-    }
-
-    private static final class MismatchFile {
-        final String relativePath;
-        final File source;
-        final String expectedSha256;
-
-        MismatchFile(String relativePath, File source, String expectedSha256) {
-            this.relativePath = relativePath;
-            this.source = source;
-            this.expectedSha256 = expectedSha256;
-        }
-    }
-
-    /**
-     * Compare every regular file in the configured local workspace with the newest Drive
-     * snapshot version of the same relative path. The first run creates a complete baseline;
-     * later runs upload only new or changed local files into a timestamped incremental snapshot.
-     * Existing Drive snapshots are never overwritten or deleted.
-     */
-    public static IntegrityResult backupMismatches(Context context, File workspace)
-        throws IOException {
-        File root = requireLocalRoot(workspace);
-        DocumentFile drive = connectedRoot(context);
-        DocumentFile backups = ensureBackupFolder(drive);
-        List<DocumentFile> snapshots = listWorkspaceSnapshots(backups);
-
-        if (snapshots.isEmpty()) {
-            String name = createSnapshotName(backups);
-            DocumentFile baseline = backups.createDirectory(name);
-            if (baseline == null) throw new IOException("Drive could not create the initial integrity backup.");
-            int[] copied = {0};
-            try {
-                copyLocalTreeVerified(context, root, root, baseline, copied);
-                return new IntegrityResult(copied[0], copied[0], name, true);
-            } catch (IOException error) {
-                deleteDocumentTree(baseline);
-                throw error;
-            }
-        }
-
-        // The list is newest-first. The first file encountered for each path is its
-        // latest Drive version, including files saved by previous incremental runs.
-        Map<String, DocumentFile> latestDriveFiles = new HashMap<>();
-        for (DocumentFile snapshot : snapshots)
-            collectLatestDriveFiles(snapshot, "", latestDriveFiles);
-
-        Map<String, File> localFiles = new LinkedHashMap<>();
-        collectLocalFiles(root, root, "", localFiles);
-        List<MismatchFile> mismatches = new ArrayList<>();
-        for (Map.Entry<String, File> item : localFiles.entrySet()) {
-            ensureNotInterrupted();
-            String localHash = sha256(item.getValue());
-            DocumentFile driveFile = latestDriveFiles.get(item.getKey());
-            boolean mismatch = driveFile == null;
-            if (driveFile != null) {
-                String driveHash = sha256(context, driveFile);
-                mismatch = hasMismatch(localHash, driveHash);
-            }
-            if (mismatch)
-                mismatches.add(new MismatchFile(item.getKey(), item.getValue(), localHash));
-        }
-
-        if (mismatches.isEmpty())
-            return new IntegrityResult(localFiles.size(), 0, "", false);
-
-        String name = createSnapshotName(backups, true);
-        DocumentFile delta = backups.createDirectory(name);
-        if (delta == null) throw new IOException("Drive could not create an incremental backup.");
-        try {
-            for (MismatchFile mismatch : mismatches) {
-                ensureNotInterrupted();
-                DocumentFile parent = createRelativeParent(delta, mismatch.relativePath);
-                String fileName = lastPathComponent(mismatch.relativePath);
-                DocumentFile target = parent.createFile(mimeType(fileName), fileName);
-                if (target == null)
-                    throw new IOException("Drive could not create changed file: " + mismatch.relativePath);
-                try {
-                    copyAndVerify(context, mismatch.source, target, mismatch.expectedSha256);
-                } catch (IOException error) {
-                    target.delete();
-                    throw error;
-                }
-            }
-            return new IntegrityResult(localFiles.size(), mismatches.size(), name, false);
-        } catch (IOException error) {
-            deleteDocumentTree(delta);
-            throw error;
-        }
-    }
-
-    /** Pure comparison helper exposed to unit tests. */
-    static boolean hasMismatch(String localSha256, String driveSha256) {
-        return localSha256 == null || driveSha256 == null ||
-            !localSha256.equalsIgnoreCase(driveSha256);
     }
 
     private static DocumentFile ensureBackupFolder(DocumentFile drive) throws IOException {
@@ -231,96 +119,12 @@ public final class DriveWorkspaceManager {
         return backups;
     }
 
-    private static List<DocumentFile> listWorkspaceSnapshots(DocumentFile backups)
-        throws IOException {
-        List<DocumentFile> result = new ArrayList<>();
-        DocumentFile[] children = backups.listFiles();
-        if (children == null) throw new IOException("Could not list the Drive backup folder.");
-        for (DocumentFile child : children) {
-            String name = safeName(child);
-            if (child.isDirectory() && name.startsWith("Workspace-"))
-                result.add(child);
-        }
-        result.sort((a, b) -> safeName(b).compareToIgnoreCase(safeName(a)));
-        return result;
-    }
-
     private static String createSnapshotName(DocumentFile backups) throws IOException {
-        return createSnapshotName(backups, false);
-    }
-
-    private static String createSnapshotName(DocumentFile backups, boolean incremental)
-        throws IOException {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
-        String candidate = "Workspace-" + stamp + (incremental ? "-Auto" : "");
+        String candidate = "Workspace-" + stamp;
         for (int suffix = 1; backups.findFile(candidate) != null; suffix++)
-            candidate = "Workspace-" + stamp + (incremental ? "-Auto-" : "-") + suffix;
+            candidate = "Workspace-" + stamp + "-" + suffix;
         return candidate;
-    }
-
-    private static void collectLocalFiles(File root, File directory, String prefix,
-                                          Map<String, File> result) throws IOException {
-        ensureNotInterrupted();
-        File safeDirectory = TermuxFileManagerStorage.requireSafe(root, directory);
-        File[] children = safeDirectory.listFiles();
-        if (children == null) throw new IOException("Could not read local folder: " + safeDirectory.getName());
-        for (File child : children) {
-            ensureNotInterrupted();
-            File safe = TermuxFileManagerStorage.requireSafe(root, child);
-            TermuxFileManagerStorage.validateName(safe.getName());
-            String relative = prefix.isEmpty() ? safe.getName() : prefix + "/" + safe.getName();
-            if (safe.isDirectory()) {
-                collectLocalFiles(root, safe, relative, result);
-            } else if (safe.isFile()) {
-                result.put(relative, safe);
-            } else {
-                throw new IOException("Unsupported local item: " + safe.getName());
-            }
-        }
-    }
-
-    private static void collectLatestDriveFiles(DocumentFile directory, String prefix,
-                                                Map<String, DocumentFile> result)
-        throws IOException {
-        ensureNotInterrupted();
-        DocumentFile[] children = directory.listFiles();
-        if (children == null) throw new IOException("Could not read a folder in the Drive backup.");
-        for (DocumentFile child : children) {
-            ensureNotInterrupted();
-            String name = child.getName();
-            TermuxFileManagerStorage.validateName(name);
-            String relative = prefix.isEmpty() ? name : prefix + "/" + name;
-            if (child.isDirectory()) {
-                collectLatestDriveFiles(child, relative, result);
-            } else if (child.isFile()) {
-                if (!result.containsKey(relative)) result.put(relative, child);
-            } else {
-                throw new IOException("Unsupported item in Drive snapshot: " + name);
-            }
-        }
-    }
-
-    private static DocumentFile createRelativeParent(DocumentFile snapshot, String relativePath)
-        throws IOException {
-        String[] parts = relativePath.split("/");
-        DocumentFile current = snapshot;
-        for (int i = 0; i < parts.length - 1; i++) {
-            TermuxFileManagerStorage.validateName(parts[i]);
-            DocumentFile next = current.findFile(parts[i]);
-            if (next != null && !next.isDirectory())
-                throw new IOException("A Drive backup path is blocked by a file.");
-            if (next == null) next = current.createDirectory(parts[i]);
-            if (next == null) throw new IOException("Drive could not create a backup subfolder.");
-            current = next;
-        }
-        return current;
-    }
-
-    private static String lastPathComponent(String relativePath) throws IOException {
-        int separator = relativePath.lastIndexOf('/');
-        String name = separator < 0 ? relativePath : relativePath.substring(separator + 1);
-        TermuxFileManagerStorage.validateName(name);
-        return name;
     }
 
     private static void copyLocalTreeVerified(Context context, File root, File directory,
@@ -421,7 +225,7 @@ public final class DriveWorkspaceManager {
 
     private static void ensureNotInterrupted() throws IOException {
         if (Thread.currentThread().isInterrupted())
-            throw new IOException("The automatic Drive integrity scan was interrupted.");
+            throw new IOException("The automatic weekly Drive backup was interrupted.");
     }
 
     private static void deleteDocumentTree(DocumentFile file) {
@@ -458,33 +262,6 @@ public final class DriveWorkspaceManager {
         File root = workspace.getCanonicalFile();
         if (!root.equals(workspace.getAbsoluteFile())) throw new IOException("Workspace root cannot be a symbolic link.");
         return root;
-    }
-
-    private static void copyLocalTree(Context context, File root, File directory,
-                                      DocumentFile destination) throws IOException {
-        File safeDirectory = TermuxFileManagerStorage.requireSafe(root, directory);
-        File[] children = safeDirectory.listFiles();
-        if (children == null) throw new IOException("Could not read the local workspace.");
-        for (File child : children) {
-            File safe = TermuxFileManagerStorage.requireSafe(root, child);
-            TermuxFileManagerStorage.validateName(safe.getName());
-            if (safe.isDirectory()) {
-                DocumentFile target = destination.createDirectory(safe.getName());
-                if (target == null) throw new IOException("Drive could not create folder: " + safe.getName());
-                copyLocalTree(context, root, safe, target);
-            } else if (safe.isFile()) {
-                DocumentFile target = destination.createFile(mimeType(safe.getName()), safe.getName());
-                if (target == null) throw new IOException("Drive could not create file: " + safe.getName());
-                try (FileInputStream input = new FileInputStream(safe);
-                     OutputStream output = context.getContentResolver().openOutputStream(target.getUri(), "wt")) {
-                    if (output == null) throw new IOException("Drive could not open file: " + safe.getName());
-                    copy(input, output);
-                } catch (IOException error) {
-                    target.delete();
-                    throw error;
-                }
-            } else throw new IOException("Unsupported local item: " + safe.getName());
-        }
     }
 
     private static void restoreTree(Context context, DocumentFile source, File root,
