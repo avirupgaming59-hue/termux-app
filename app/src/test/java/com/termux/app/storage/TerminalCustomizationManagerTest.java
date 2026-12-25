@@ -51,6 +51,35 @@ public class TerminalCustomizationManagerTest {
     }
 
     @Test
+    public void customDisplayNameAppearsInEverySupportedShellPromptPreset() {
+        for (String style : new String[] {"classic", "minimal", "compact", "powerline"}) {
+            String[] prompt = TerminalCustomizationManager.buildPrompt(style, "❯");
+            Assert.assertTrue(prompt[0].contains("${TERMUX_DISPLAY_NAME}"));
+            Assert.assertTrue(prompt[1].contains("${TERMUX_DISPLAY_NAME}"));
+            Assert.assertTrue(prompt[0].contains(".termux_user"));
+            Assert.assertTrue(prompt[1].contains(".termux_user"));
+        }
+    }
+
+    @Test
+    public void displayNameAllowsUnicodeButRejectsPromptControlSequences() throws Exception {
+        Assert.assertEquals("অভিরূপ", TerminalAppearanceManager.validateDisplayName("অভিরূপ"));
+        Assert.assertEquals("", TerminalAppearanceManager.validateDisplayName(""));
+        try {
+            TerminalAppearanceManager.validateDisplayName("%n");
+            Assert.fail("Prompt format codes must not be accepted in a display name.");
+        } catch (java.io.IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("prompt-format"));
+        }
+        try {
+            TerminalAppearanceManager.validateDisplayName("bad\\nname");
+            Assert.fail("Line breaks must not be accepted in a display name.");
+        } catch (java.io.IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("control"));
+        }
+    }
+
+    @Test
     public void hasSelectableAsciiPresetsAndOnlySafePromptSymbols() throws Exception {
         Assert.assertEquals(10, TerminalCustomizationManager.getAsciiNames().length);
         Assert.assertEquals(10, TerminalCustomizationManager.getAsciiIds().length);

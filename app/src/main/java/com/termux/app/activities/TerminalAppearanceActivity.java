@@ -1,8 +1,12 @@
 package com.termux.app.activities;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -18,6 +22,7 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.util.List;
+import java.util.Properties;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -26,6 +31,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.termux.R;
 import com.termux.app.storage.TerminalAppearanceManager;
 import com.termux.app.storage.TerminalCustomizationManager;
+import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
 import com.termux.app.storage.TerminalWallpaperController;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -43,6 +49,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private CheckBox blink, dashboard;
     private SeekBar fontSize;
     private TextView fontSizeValue;
+    private TextView backupStatus;
     private SeekBar wallpaperDim;
     private TextView wallpaperDimValue;
     private Spinner wallpaperMode;
@@ -92,7 +99,20 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         displayName = new EditText(this);
         displayName.setSingleLine(true);
         displayName.setHint(R.string.terminal_appearance_display_name_hint);
+        displayName.setText(TerminalCustomizationManager.getCurrentDisplayName());
         content.addView(displayName, params());
+
+        Button clearDisplayName = button(R.string.terminal_appearance_clear_display_name, content);
+        clearDisplayName.setOnClickListener(view -> {
+            displayName.setText("");
+            applySettings();
+        });
+
+        backupStatus = new TextView(this);
+        backupStatus.setPadding(0, dp(8), 0, dp(4));
+        content.addView(backupStatus, params());
+        Button persistentBackup = button(R.string.terminal_appearance_persistent_backup, content);
+        persistentBackup.setOnClickListener(view -> enablePersistentBackup());
 
         blink = new CheckBox(this);
         blink.setText(R.string.terminal_appearance_cursor_blink);
@@ -162,6 +182,30 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         restore.setOnClickListener(view -> confirmRestore());
 
         setContentView(scroll);
+        loadSavedProfileIntoControls();
+        updatePersistentBackupStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (backupStatus == null) return;
+        updatePersistentBackupStatus();
+        if (TerminalAppearanceProfileBackupManager.hasSharedStorageAccess(this)) {
+            try {
+                TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
+                boolean restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, preferences);
+                if (restored) {
+                    loadSavedProfileIntoControls();
+                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                } else {
+                    TerminalAppearanceProfileBackupManager.refreshAssets(this);
+                }
+            } catch (Exception error) {
+                showError(error);
+            }
+            updatePersistentBackupStatus();
+        }
     }
 
     private Spinner addSpinner(LinearLayout parent, String labelText, String[] values) {
@@ -212,27 +256,146 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         String[] frames = {"rounded", "minimal", "heavy", "dots"};
         String[] artIds = TerminalCustomizationManager.getAsciiIds();
         try {
+            String name = displayName.getText().toString().trim();
             TerminalAppearanceManager.apply(themeIds[theme.getSelectedItemPosition()],
                 cursors[cursor.getSelectedItemPosition()], blink.isChecked(),
                 layouts[layout.getSelectedItemPosition()], styles[keyStyle.getSelectedItemPosition()],
-                displayName.getText().toString(), banners[banner.getSelectedItemPosition()]);
+                name, banners[banner.getSelectedItemPosition()]);
             TerminalWallpaperController.saveSettings(this, wallpaperDim.getProgress(),
                 wallpaperMode.getSelectedItemPosition() == 0);
-            TerminalCustomizationManager.applyOptions(displayName.getText().toString(),
+            TerminalCustomizationManager.applyOptions(name,
                 prompts[promptStyle.getSelectedItemPosition()],
                 icons[promptIcon.getSelectedItemPosition()],
                 frames[promptFrame.getSelectedItemPosition()],
                 artIds[asciiArt.getSelectedItemPosition()], dashboard.isChecked());
 
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
+            int fontSizePx = TermuxAppSharedPreferences.getDefaultFontSizes(this)[0];
             if (preferences != null) {
                 float sp = fontSize.getProgress() + 10;
-                int px = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                fontSizePx = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
                     sp, getResources().getDisplayMetrics()));
-                preferences.setFontSize(px);
+                preferences.setFontSize(fontSizePx);
             }
-            Toast.makeText(this, R.string.terminal_appearance_saved, Toast.LENGTH_LONG).show();
+
+            Properties profile = buildCurrentProfile(themeIds, cursors, layouts, styles,
+                banners, prompts, icons, frames, artIds, fontSizePx);
+            boolean backedUp = TerminalAppearanceProfileBackupManager.saveProfile(this, profile);
+            Toast.makeText(this, backedUp ? R.string.terminal_appearance_saved_persistent :
+                R.string.terminal_appearance_saved_local_only, Toast.LENGTH_LONG).show();
+            updatePersistentBackupStatus();
             sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+        } catch (Exception error) {
+            showError(error);
+        }
+    }
+
+    private Properties buildCurrentProfile(String[] themeIds, String[] cursors,
+            String[] layouts, String[] styles, String[] banners, String[] prompts,
+            String[] icons, String[] frames, String[] artIds, int fontSizePx) {
+        Properties profile = new Properties();
+        profile.setProperty("profileVersion", "1");
+        profile.setProperty("displayName", displayName.getText().toString().trim());
+        profile.setProperty("themeId", themeIds[theme.getSelectedItemPosition()]);
+        profile.setProperty("cursor", cursors[cursor.getSelectedItemPosition()]);
+        profile.setProperty("blink", Boolean.toString(blink.isChecked()));
+        profile.setProperty("keys", layouts[layout.getSelectedItemPosition()]);
+        profile.setProperty("keyStyle", styles[keyStyle.getSelectedItemPosition()]);
+        profile.setProperty("banner", banners[banner.getSelectedItemPosition()]);
+        profile.setProperty("promptStyle", prompts[promptStyle.getSelectedItemPosition()]);
+        profile.setProperty("promptIcon", icons[promptIcon.getSelectedItemPosition()]);
+        profile.setProperty("promptFrame", frames[promptFrame.getSelectedItemPosition()]);
+        profile.setProperty("artId", artIds[asciiArt.getSelectedItemPosition()]);
+        profile.setProperty("dashboard", Boolean.toString(dashboard.isChecked()));
+        profile.setProperty("fontSizePx", Integer.toString(fontSizePx));
+        profile.setProperty("wallpaperDim", Integer.toString(wallpaperDim.getProgress()));
+        profile.setProperty("wallpaperShowWhole",
+            Boolean.toString(wallpaperMode.getSelectedItemPosition() == 0));
+        return profile;
+    }
+
+    private void loadSavedProfileIntoControls() {
+        Properties profile = TerminalAppearanceProfileBackupManager.loadProfile(this);
+        displayName.setText(profile == null ? TerminalCustomizationManager.getCurrentDisplayName() :
+            profile.getProperty("displayName", TerminalCustomizationManager.getCurrentDisplayName()));
+
+        if (profile == null) return;
+        selectSpinner(theme, profile.getProperty("themeId"), TerminalAppearanceManager.getThemeIds());
+        selectSpinner(cursor, profile.getProperty("cursor"), new String[] {"block", "bar", "underline"});
+        selectSpinner(layout, profile.getProperty("keys"), new String[] {"single", "compact", "navigation"});
+        selectSpinner(keyStyle, profile.getProperty("keyStyle"),
+            new String[] {"default", "arrows-only", "arrows-all", "all", "none"});
+        selectSpinner(banner, profile.getProperty("banner"), new String[] {"box", "minimal", "cyber"});
+        selectSpinner(promptStyle, profile.getProperty("promptStyle"),
+            new String[] {"classic", "minimal", "compact", "powerline"});
+        selectSpinner(promptIcon, profile.getProperty("promptIcon"),
+            new String[] {"❯", "➜", "λ", "›", "❮", "▶", "$"});
+        selectSpinner(promptFrame, profile.getProperty("promptFrame"),
+            new String[] {"rounded", "minimal", "heavy", "dots"});
+        selectSpinner(asciiArt, profile.getProperty("artId"), TerminalCustomizationManager.getAsciiIds());
+        blink.setChecked(Boolean.parseBoolean(profile.getProperty("blink", "false")));
+        dashboard.setChecked(Boolean.parseBoolean(profile.getProperty("dashboard", "true")));
+        wallpaperDim.setProgress(parseProfileInt(profile, "wallpaperDim", TerminalWallpaperController.DEFAULT_DIM_PERCENT));
+        wallpaperMode.setSelection(Boolean.parseBoolean(profile.getProperty("wallpaperShowWhole", "true")) ? 0 : 1);
+
+        int fontSizePx = parseProfileInt(profile, "fontSizePx", TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
+        float scaled = fontSizePx / getResources().getDisplayMetrics().scaledDensity;
+        fontSize.setProgress(Math.max(0, Math.min(22, Math.round(scaled) - 10)));
+        fontSizeValue.setText(getString(R.string.terminal_appearance_font_size_value, fontSize.getProgress() + 10));
+        wallpaperDimValue.setText("Wallpaper dimming: " + wallpaperDim.getProgress() + "%");
+    }
+
+    private void selectSpinner(Spinner spinner, String selected, String[] choices) {
+        if (selected == null) return;
+        for (int i = 0; i < choices.length; i++) {
+            if (choices[i].equals(selected)) {
+                spinner.setSelection(i);
+                return;
+            }
+        }
+    }
+
+    private int parseProfileInt(Properties profile, String key, int fallback) {
+        try {
+            return Integer.parseInt(profile.getProperty(key));
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private void updatePersistentBackupStatus() {
+        if (backupStatus == null) return;
+        backupStatus.setText(TerminalAppearanceProfileBackupManager.hasSharedStorageAccess(this)
+            ? R.string.terminal_appearance_backup_enabled
+            : R.string.terminal_appearance_backup_disabled);
+    }
+
+    private void enablePersistentBackup() {
+        try {
+            if (TerminalAppearanceProfileBackupManager.hasSharedStorageAccess(this)) {
+                loadSavedProfileIntoControls();
+                Properties profile = TerminalAppearanceProfileBackupManager.loadProfile(this);
+                if (profile == null) {
+                    applySettings();
+                } else {
+                    boolean saved = TerminalAppearanceProfileBackupManager.saveProfile(this, profile);
+                    Toast.makeText(this, saved ? R.string.terminal_appearance_backup_enabled :
+                        R.string.terminal_appearance_saved_local_only, Toast.LENGTH_LONG).show();
+                }
+                updatePersistentBackupStatus();
+                return;
+            }
+
+            // The app already declares MANAGE_EXTERNAL_STORAGE; Android requires the user
+            // to opt in through Settings before shared-storage backups can be written.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE}, 7601);
+            }
         } catch (Exception error) {
             showError(error);
         }
@@ -251,6 +414,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
             .setItems(labels, (dialog, which) -> {
                 try {
                     TerminalAppearanceManager.importSystemFont(fonts.get(which));
+                    TerminalAppearanceProfileBackupManager.refreshAssets(this);
                     sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
                     Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
@@ -296,6 +460,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 TerminalCustomizationManager.importAsciiArt(this, uri);
                 Toast.makeText(this, R.string.terminal_appearance_ascii_saved, Toast.LENGTH_LONG).show();
             }
+            TerminalAppearanceProfileBackupManager.refreshAssets(this);
         } catch (Exception error) {
             showError(error);
         }
@@ -311,13 +476,15 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                     TerminalCustomizationManager.restoreOriginals();
                     TerminalAppearanceManager.restoreOriginalAppearance();
                     TerminalWallpaperController.resetSettings(this);
+                    boolean externalBackupRemoved = TerminalAppearanceProfileBackupManager.deleteProfile(this);
                     TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, false);
                     if (preferences != null)
                         preferences.setFontSize(TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
                     wallpaperDim.setProgress(TerminalWallpaperController.DEFAULT_DIM_PERCENT);
                     wallpaperMode.setSelection(TerminalWallpaperController.DEFAULT_SHOW_WHOLE_IMAGE ? 0 : 1);
                     sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
-                    Toast.makeText(this, R.string.terminal_appearance_restored, Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, externalBackupRemoved ? R.string.terminal_appearance_restored :
+                        R.string.terminal_appearance_restored_backup_remains, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
                     showError(error);
                 }

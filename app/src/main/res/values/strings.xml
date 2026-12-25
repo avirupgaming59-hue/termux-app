@@ -316,7 +316,14 @@
     <string name="terminal_appearance_key_style">Extra-key symbol style</string>
     <string name="terminal_appearance_banner">Welcome banner</string>
     <string name="terminal_appearance_display_name">Your display name</string>
-    <string name="terminal_appearance_display_name_hint">Name shown when a shell starts</string>
+    <string name="terminal_appearance_display_name_hint">Name shown in the shell prompt and startup dashboard</string>
+    <string name="terminal_appearance_clear_display_name">Clear display name</string>
+    <string name="terminal_appearance_persistent_backup">Enable / restore reinstall-safe appearance backup</string>
+    <string name="terminal_appearance_backup_enabled">Reinstall backup is enabled. Profile is saved in shared storage.</string>
+    <string name="terminal_appearance_backup_disabled">Backup is local only. Enable All files access to keep the name and appearance after uninstall.</string>
+    <string name="terminal_appearance_saved_persistent">Appearance and name saved, including the reinstall backup.</string>
+    <string name="terminal_appearance_saved_local_only">Appearance saved on this install. Enable All files access to preserve it across uninstall/reinstall.</string>
+    <string name="terminal_appearance_restored_backup_remains">Original appearance restored here, but shared reinstall backup could not be deleted. Enable All files access and use Restore again to remove it.</string>
     <string name="terminal_appearance_cursor_blink">Blink cursor</string>
     <string name="terminal_appearance_font_size">Terminal font size</string>
     <string name="terminal_appearance_font_size_value">%1$d sp</string>

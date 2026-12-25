@@ -31,6 +31,7 @@ import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.storage.TerminalWallpaperView;
+import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
@@ -237,6 +238,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // An AlertDialog should have shown to kill the app, so we don't continue running activity code
             mIsInvalidState = true;
             return;
+        }
+
+        // If HOME was recreated after an uninstall/reinstall, restore the user's
+        // shared appearance profile before the terminal session starts.
+        try {
+            if (TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, mPreferences))
+                Logger.logInfo(LOG_TAG, "Restored the shared Terminal Appearance profile.");
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not restore the shared Terminal Appearance profile", e);
         }
 
         setMargins();
