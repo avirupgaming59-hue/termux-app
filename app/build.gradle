@@ -44,8 +44,8 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 132
-        versionName "0.118.16"
+        versionCode 133
+        versionName "0.118.17"
         // Use a fresh, monotonically increasing versionCode for every published APK.
 
         if (appVersionName) versionName = appVersionName
