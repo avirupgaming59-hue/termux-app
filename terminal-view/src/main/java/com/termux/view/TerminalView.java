@@ -197,11 +197,21 @@ public final class TerminalView extends View {
             }
 
             @Override
+            public void onScaleGestureStarted() {
+                mScaleFactor = 1.0f;
+            }
+
+            @Override
             public boolean onScale(float focusX, float focusY, float scale) {
                 if (mEmulator == null || isSelectingText()) return true;
                 mScaleFactor *= scale;
                 mScaleFactor = mClient.onScale(mScaleFactor);
                 return true;
+            }
+
+            @Override
+            public void onScaleGestureEnded() {
+                mScaleFactor = 1.0f;
             }
 
             @Override

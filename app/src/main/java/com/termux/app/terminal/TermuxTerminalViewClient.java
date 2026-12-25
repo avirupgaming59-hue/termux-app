@@ -109,6 +109,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.onResume() is called
      */
     public void onResume() {
+        // Reapply the persisted font size whenever Termux returns to the foreground.
+        // This prevents a recreated/stale TerminalView renderer from reverting to
+        // the default font size after long background periods or process pressure.
+        mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
+
         // Show the soft keyboard if required
         setSoftKeyboardState(true, mActivity.isActivityRecreated());
 
