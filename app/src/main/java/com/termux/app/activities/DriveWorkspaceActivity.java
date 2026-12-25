@@ -177,7 +177,7 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
             : (DailyDriveIntegrityScheduler.isEnabled(this)
                 ? getString(R.string.drive_workspace_daily_waiting)
                 : getString(R.string.drive_workspace_daily_disabled));
-        status.setText(connection + "\\n" + automatic + "\\n" +
+        status.setText(connection + "\n" + automatic + "\n" +
             DailyDriveIntegrityScheduler.getLastRunSummary(this));
     }
 
