@@ -148,6 +148,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.reloadActivityStyling() is called
      */
     public void onReloadActivityStyling() {
+        // Refresh font size in place; do not recreate the terminal Activity.
+        mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
         setSoftKeyboardState(false, true);
 
         // Start terminal cursor blinking if enabled

@@ -51,6 +51,24 @@ public class TerminalCustomizationManagerTest {
     }
 
     @Test
+    public void managedPromptBlockUsesRealNewlines() {
+        String block = TerminalCustomizationManager.buildPromptBlockContent(
+            "# Managed prompt", "TERMUX_DISPLAY_NAME=PRIME");
+        Assert.assertEquals("# Managed prompt\nTERMUX_DISPLAY_NAME=PRIME\n", block);
+        Assert.assertFalse(block.contains("\\n"));
+    }
+
+    @Test
+    public void dashboardUsesCompactRowsForNarrowTerminalViews() {
+        String script = TerminalCustomizationManager.buildDashboardScript();
+        Assert.assertTrue(script.contains("[ TERMUX ]"));
+        Assert.assertTrue(script.contains("RAM"));
+        Assert.assertTrue(script.contains("BAT"));
+        Assert.assertFalse(script.contains("BATTERY"));
+        Assert.assertFalse(script.contains("STORAGE"));
+    }
+
+    @Test
     public void customDisplayNameAppearsInEverySupportedShellPromptPreset() {
         for (String style : new String[] {"classic", "minimal", "compact", "powerline"}) {
             String[] prompt = TerminalCustomizationManager.buildPrompt(style, "❯");

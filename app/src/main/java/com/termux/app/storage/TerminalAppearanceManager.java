@@ -3,6 +3,7 @@ package com.termux.app.storage;
 import android.content.Context;
 import android.net.Uri;
 
+import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -171,7 +172,7 @@ public final class TerminalAppearanceManager {
             throw new IOException("Choose a valid TTF, OTF or TTC font.");
         }
         replaceAtomically(temporary, new File(config, "font.ttf"));
-        context.sendBroadcast(new android.content.Intent("com.termux.app.reload_style").setPackage("com.termux"));
+        TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
     public static void restoreOriginalAppearance() throws IOException {

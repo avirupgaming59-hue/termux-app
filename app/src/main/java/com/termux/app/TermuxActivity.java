@@ -334,6 +334,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        // Refresh settings in place after returning from secondary screens.
+        if (!mIsOnResumeAfterOnCreate)
+            reloadActivityStyling(false);
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
 

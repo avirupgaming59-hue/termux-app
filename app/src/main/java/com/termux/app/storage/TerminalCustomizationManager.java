@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 
+import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.ByteArrayOutputStream;
@@ -102,20 +103,20 @@ public final class TerminalCustomizationManager {
             ? readUtf8(new File(home, ".zshrc"), 1024 * 1024) : "";
         String[] prompt = buildPrompt(promptStyle, safeIcon);
         updateManagedBlock(new File(home, ".bashrc"), PROMPT_BEGIN, PROMPT_END,
-            "# Managed terminal prompt and display name.\\n" + prompt[0] + "\\n");
+            buildPromptBlockContent("# Managed terminal prompt and display name.", prompt[0]));
         boolean zshUsesPowerlevel = new File(home, ".p10k.zsh").isFile() &&
             (zshrcPath.contains(".p10k.zsh") || zshrcPath.contains("powerlevel10k"));
-        String zshPromptBlock = zshUsesPowerlevel
-            ? "# Managed shell display name for Powerlevel10k.\\n" + buildZshNameSetup()
-            : "# Managed terminal prompt and display name.\\n" + prompt[1] + "\\n";
+        String zshPromptBlock = buildPromptBlockContent(
+            zshUsesPowerlevel ? "# Managed shell display name for Powerlevel10k." :
+                "# Managed terminal prompt and display name.",
+            zshUsesPowerlevel ? buildZshNameSetup() : prompt[1]);
         updateManagedBlock(new File(home, ".zshrc"), PROMPT_BEGIN, PROMPT_END, zshPromptBlock);
 
         String bashMotd = dashboard
             ? "[ -r \"$HOME/.termux/motd.sh\" ] && . \"$HOME/.termux/motd.sh\"\n" : "";
 
         // My-termux-zsh already sources ~/motd.sh; do not display two dashboards in that setup.
-        String zshMotd = dashboard && !zshrcPath.contains("source ~/motd.sh") &&
-            !zshrcPath.contains("source \"$HOME/motd.sh\"") ? bashMotd : "";
+        String zshMotd = dashboard && !zshrcPath.contains("motd.sh") ? bashMotd : "";
         updateManagedBlock(new File(home, ".bashrc"), MOTD_BEGIN, MOTD_END, bashMotd);
         updateManagedBlock(new File(home, ".zshrc"), MOTD_BEGIN, MOTD_END, zshMotd);
 
@@ -152,7 +153,7 @@ public final class TerminalCustomizationManager {
         ensureDirectory(config);
         backupOriginals(TermuxConstants.TERMUX_HOME_DIR, config);
         writeAtomically(new File(config, "colors.properties"), normalized);
-        context.sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+        TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
     public static void importWallpaper(Context context, Uri uri) throws IOException {
@@ -212,7 +213,7 @@ public final class TerminalCustomizationManager {
         }
         replaceAtomically(converted, new File(config, "background.jpeg"));
         removeIfExists(new File(config, "background-video.mp4"));
-        context.sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+        TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
     /**
@@ -274,7 +275,7 @@ public final class TerminalCustomizationManager {
 
         replaceAtomically(temporary, new File(config, "background-video.mp4"));
         removeIfExists(new File(config, "background.jpeg"));
-        context.sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+        TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
     static boolean isSupportedWallpaperVideoDuration(long durationMs) {
@@ -355,6 +356,10 @@ public final class TerminalCustomizationManager {
             "export TERMUX_DISPLAY_NAME\nsetopt PROMPT_SUBST\n";
     }
 
+    static String buildPromptBlockContent(String comment, String configuration) {
+        return comment + "\n" + configuration + "\n";
+    }
+
     static String[] buildPrompt(String style, String icon) {
         String bashSetup = buildBashNameSetup();
         String zshSetup = buildZshNameSetup();
@@ -392,23 +397,25 @@ public final class TerminalCustomizationManager {
         writeAtomically(new File(config, "current_art.txt"), ART[index]);
     }
 
-    private static String buildDashboardScript() {
+    static String buildDashboardScript() {
         return "#!/data/data/com.termux/files/usr/bin/sh\n" +
-            "user=$(cat \"$HOME/.termux_user\" 2>/dev/null || printf 'Termux')\n" +
-            "model=$(getprop ro.product.model 2>/dev/null || printf 'Android')\n" +
-            "android=$(getprop ro.build.version.release 2>/dev/null || printf '?')\n" +
-            "kernel=$(uname -r 2>/dev/null || printf '?')\n" +
-            "uptime=$(awk '{printf \"%dh %dm\", $1/3600, ($1%3600)/60}' /proc/uptime 2>/dev/null)\n" +
+            "user=$(cat \"$HOME/.termux_user\" 2>/dev/null)\n" +
+            "if [ -z \"$user\" ]; then user='Termux'; fi\n" +
+            "user=$(printf '%s' \"$user\" | cut -c1-12)\n" +
+            "model=$(getprop ro.product.model 2>/dev/null | cut -c1-8)\n" +
+            "android=$(getprop ro.build.version.release 2>/dev/null | cut -c1-2)\n" +
+            "kernel=$(uname -r 2>/dev/null | cut -c1-10)\n" +
+            "uptime=$(awk '{printf \"%dh%dm\", $1/3600, ($1%3600)/60}' /proc/uptime 2>/dev/null)\n" +
             "battery=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)\n" +
             "if [ -n \"$battery\" ]; then battery=$(printf '%s%%' \"$battery\"); else battery='N/A'; fi\n" +
-            "ram=$(awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {if(t>0) printf \"%.0f / %.0f MiB\", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)\n" +
-            "storage=$(df -h \"$HOME\" 2>/dev/null | awk 'NR==2 {print $3 \"/\" $2}')\n" +
-            "printf '\\n\\033[1;36m[ TERMUX WORKSPACE ]\\033[0m  %s\\n' \"$user\"\n" +
+            "ram=$(awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {if(t>0) printf \"%.0f/%.0fM\", (t-a)/1024, t/1024}' /proc/meminfo 2>/dev/null)\n" +
+            "storage=$(df -h \"$HOME\" 2>/dev/null | awk 'NR==2 {print $3 \"/\" $2}' | cut -c1-12)\n" +
+            "printf '\\n\\033[1;36m[ TERMUX ]\\033[0m %s\\n' \"$user\"\n" +
             "if [ -r \"$HOME/.termux/current_art.txt\" ]; then cat \"$HOME/.termux/current_art.txt\"; fi\n" +
-            "printf '\\033[1;34mDEVICE\\033[0m  %s  |  Android %s\\n' \"$model\" \"$android\"\n" +
-            "printf '\\033[1;34mKERNEL\\033[0m  %s  |  Uptime %s\\n' \"$kernel\" \"$uptime\"\n" +
-            "printf '\\033[1;34mBATTERY\\033[0m %s  |  RAM %s\\n' \"$battery\" \"$ram\"\n" +
-            "printf '\\033[1;34mSTORAGE\\033[0m %s\\n\\n' \"$storage\"\n";
+            "printf '\\033[1;34mOS\\033[0m %s A%s\\n' \"$model\" \"$android\"\n" +
+            "printf '\\033[1;34mK\\033[0m %s UP %s\\n' \"$kernel\" \"$uptime\"\n" +
+            "printf '\\033[1;34mBAT\\033[0m %s RAM %s\\n' \"$battery\" \"$ram\"\n" +
+            "printf '\\033[1;34mD\\033[0m %s\\n\\n' \"$storage\"\n";
     }
 
     private static void updatePowerlevelConfig(File file, String icon, String frame) throws IOException {

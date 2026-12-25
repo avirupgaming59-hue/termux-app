@@ -29,6 +29,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
 import com.termux.app.storage.TerminalAppearanceManager;
 import com.termux.app.storage.TerminalCustomizationManager;
 import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
@@ -197,7 +198,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 boolean restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, preferences);
                 if (restored) {
                     loadSavedProfileIntoControls();
-                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                    TermuxActivity.updateTermuxActivityStyling(this, false);
                 } else {
                     TerminalAppearanceProfileBackupManager.refreshAssets(this);
                 }
@@ -284,7 +285,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
             Toast.makeText(this, backedUp ? R.string.terminal_appearance_saved_persistent :
                 R.string.terminal_appearance_saved_local_only, Toast.LENGTH_LONG).show();
             updatePersistentBackupStatus();
-            sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+            TermuxActivity.updateTermuxActivityStyling(this, false);
         } catch (Exception error) {
             showError(error);
         }
@@ -415,7 +416,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 try {
                     TerminalAppearanceManager.importSystemFont(fonts.get(which));
                     TerminalAppearanceProfileBackupManager.refreshAssets(this);
-                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                    TermuxActivity.updateTermuxActivityStyling(this, false);
                     Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
                     showError(error);
@@ -445,7 +446,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         try {
             if (requestCode == REQUEST_FONT) {
                 TerminalAppearanceManager.importFont(this, uri);
-                sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                TermuxActivity.updateTermuxActivityStyling(this, false);
                 Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
             } else if (requestCode == REQUEST_COLORS) {
                 TerminalCustomizationManager.importColorScheme(this, uri);
@@ -482,7 +483,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                         preferences.setFontSize(TermuxAppSharedPreferences.getDefaultFontSizes(this)[0]);
                     wallpaperDim.setProgress(TerminalWallpaperController.DEFAULT_DIM_PERCENT);
                     wallpaperMode.setSelection(TerminalWallpaperController.DEFAULT_SHOW_WHOLE_IMAGE ? 0 : 1);
-                    sendBroadcast(new Intent("com.termux.app.reload_style").setPackage("com.termux"));
+                    TermuxActivity.updateTermuxActivityStyling(this, false);
                     Toast.makeText(this, externalBackupRemoved ? R.string.terminal_appearance_restored :
                         R.string.terminal_appearance_restored_backup_remains, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
