@@ -309,7 +309,7 @@
     <string name="terminal_appearance_preference_title">Terminal Appearance</string>
     <string name="terminal_appearance_preference_summary">Themes, font, cursor, extra keys, welcome banner and display name</string>
     <string name="terminal_appearance_title">Terminal Appearance</string>
-    <string name="terminal_appearance_notice">Choose a built-in palette or import a compatible Termux colors.properties file, including community packs with 100+ schemes. Import a font or background image, change the cursor and extra keys, select prompt presets, Powerlevel10k frame/icon, ASCII art and a device dashboard. The UI edits only its managed settings and keeps unrelated shell configuration.</string>
+    <string name="terminal_appearance_notice">Choose a built-in palette or import a compatible Termux colors.properties file, including community packs with 100+ schemes. Import a font or background image, change the cursor and extra keys, select prompt presets, Powerlevel10k frame/icon, ASCII art and a device dashboard. The UI edits only its managed settings and keeps unrelated shell configuration. Terminal text size is controlled by pinching the terminal and is preserved independently; applying or restoring appearance settings never changes it.</string>
     <string name="terminal_appearance_theme">Color theme</string>
     <string name="terminal_appearance_cursor">Cursor shape</string>
     <string name="terminal_appearance_extra_keys">Extra-key layout</string>
