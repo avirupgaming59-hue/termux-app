@@ -9,6 +9,8 @@ on:
       - .github/workflows/production-release.yml
       - .github/workflows/publish-production-release.yml
       - .github/workflows/sign-production.yml
+      - .github/workflows/export-vc131-signing-deps.yml
+      - .ci/**
       - signing/**
       - docs/**
       - SECURITY.md
