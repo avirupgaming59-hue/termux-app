@@ -25,6 +25,7 @@ android {
     dependencies {
         implementation "androidx.annotation:annotation:1.9.0"
         implementation "androidx.core:core:1.13.1"
+        implementation "androidx.documentfile:documentfile:1.0.1"
         implementation "androidx.drawerlayout:drawerlayout:1.2.0"
         implementation "androidx.preference:preference:1.2.1"
         implementation "androidx.viewpager:viewpager:1.0.0"
@@ -43,8 +44,8 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 118
-        versionName "0.118.0"
+        versionCode 130
+        versionName "0.118.15"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
@@ -119,6 +120,13 @@ android {
     testOptions {
         unitTests {
             includeAndroidResources = true
+            all {
+                // Robolectric fetches Android framework jars at test runtime.
+                // Use Google's Maven Central mirror to avoid intermittent Central download failures.
+                systemProperty "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2/"
+                systemProperty "robolectric.dependency.repo.id", "google-maven-central"
+            }
         }
     }
 
@@ -148,7 +156,7 @@ android {
 dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.10"
-    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:1.1.5"
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.5"
 }
 
 task versionName {

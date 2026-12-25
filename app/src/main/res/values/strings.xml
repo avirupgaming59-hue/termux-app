@@ -235,4 +235,154 @@
     <!-- Donate Preference -->
     <string name="donate_preference_title">Donate</string>
 
+    <!-- SD Card Storage Engine -->
+    <string name="sd_storage_preference_title">Workspace Storage</string>
+    <string name="sd_storage_preference_summary">Choose any local phone-storage or removable SD-card folder for projects and user data</string>
+    <string name="sd_storage_title">Workspace Storage</string>
+    <string name="sd_storage_heading">Local workspace folder</string>
+    <string name="sd_storage_explanation">Choose any folder in shared phone storage or on a removable SD card. The app verifies access, creates workspace folders and opens new terminal sessions there. Existing data is not moved. Termux HOME, PREFIX, bootstrap binaries and installed packages stay in private internal storage because removable storage does not provide the Linux runtime filesystem Termux requires.</string>
+    <string name="sd_storage_select">Choose workspace folder</string>
+    <string name="sd_storage_verify">Verify workspace access</string>
+    <string name="sd_storage_disable">Disable SD workspace</string>
+    <string name="sd_storage_picker_unavailable">Android could not open the folder picker.</string>
+    <string name="sd_storage_permission_required">Storage permission is required to use the selected workspace.</string>
+    <string name="sd_storage_confirm_title">Activate workspace folder?</string>
+    <string name="sd_storage_confirm_message">The selected local phone-storage or removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will open new shells there. Existing HOME and PREFIX data will not be moved. Termux runtime files and packages remain in internal app storage.</string>
+    <string name="sd_storage_activate">Activate</string>
+    <string name="sd_storage_activated">Workspace folder activated. Restart your terminal session.</string>
+    <string name="sd_storage_status_not_configured">No workspace folder is configured.</string>
+    <string name="sd_storage_status_active">Workspace folder is active:\n%1$s</string>
+    <string name="sd_storage_status_unavailable">The configured workspace folder is unavailable (storage may be unmounted):\n%1$s</string>
+    <string name="sd_storage_status_error">Workspace storage error:\n%1$s</string>
+    <string name="sd_storage_verify_ok">Workspace read/write test passed.</string>
+    <string name="sd_storage_verify_failed">Workspace folder could not be verified.</string>
+    <string name="sd_storage_disable_title">Disable workspace folder?</string>
+    <string name="sd_storage_disable_message">This removes the startup hook and saved folder permission only. Existing files are kept. Termux will start in its normal internal home directory.</string>
+    <string name="sd_storage_disabled">Workspace folder disabled. Existing files were kept.</string>
+
+
+    <!-- Termux Private File Manager -->
+    <string name="file_manager_preference_title">File Manager</string>
+    <string name="file_manager_preference_summary">Manage Termux private files and your selected local workspace folder</string>
+    <string name="file_manager_title">Termux File Manager</string>
+    <string name="file_manager_notice">Internal view: private data belonging only to this Termux app. This does not provide Android root access or access to private folders belonging to other apps. Editing or deleting package, database, or configuration files can break Termux.</string>
+    <string name="file_manager_internal">Internal app data</string>
+    <string name="file_manager_sd_card">Workspace folder</string>
+    <string name="file_manager_path">%1$s\nPath: %2$s</string>
+    <string name="file_manager_root_error">The Termux app-data directory could not be opened.</string>
+    <string name="file_manager_sd_not_ready">Choose and verify a local workspace folder in Settings first.</string>
+    <string name="file_manager_refresh">Refresh</string>
+    <string name="file_manager_new">New</string>
+    <string name="file_manager_import">Import file</string>
+    <string name="file_manager_new_file">New file</string>
+    <string name="file_manager_new_folder">New folder</string>
+    <string name="file_manager_file_name">File name</string>
+    <string name="file_manager_folder_name">Folder name</string>
+    <string name="file_manager_create">Create</string>
+    <string name="file_manager_import_unavailable">Android could not open the file picker.</string>
+    <string name="file_manager_importing">Importing file…</string>
+    <string name="file_manager_open">Open folder</string>
+    <string name="file_manager_edit">Edit text file</string>
+    <string name="file_manager_edit_title">Edit %1$s</string>
+    <string name="file_manager_save">Save</string>
+    <string name="file_manager_saved">File saved.</string>
+    <string name="file_manager_copy">Copy to other storage</string>
+    <string name="file_manager_move">Move to other storage</string>
+    <string name="file_manager_rename">Rename</string>
+    <string name="file_manager_delete">Delete</string>
+    <string name="file_manager_confirm_delete">Delete this item and all files inside it?\n%1$s</string>
+    <string name="file_manager_confirm_move">Move %1$s to the other storage? The source is removed only after copying completes.</string>
+    <string name="file_manager_choose_destination">Choose destination folder\n%1$s</string>
+    <string name="file_manager_choose_this_folder">Choose this folder</string>
+    <string name="file_manager_share">Share</string>
+    <string name="file_manager_share_chooser">Share from Termux</string>
+    <string name="file_manager_export">Export</string>
+    <string name="file_manager_export_zip">Export as ZIP</string>
+    <string name="file_manager_exporting">Exporting…</string>
+    <string name="file_manager_copying">Copying…</string>
+    <string name="file_manager_moving">Moving…</string>
+    <string name="file_manager_deleting">Deleting…</string>
+    <string name="file_manager_operation_done">Operation completed.</string>
+
+
+    <!-- GUI Terminal Appearance -->
+    <string name="terminal_appearance_preference_title">Terminal Appearance</string>
+    <string name="terminal_appearance_preference_summary">Themes, font, cursor, extra keys, welcome banner and display name</string>
+    <string name="terminal_appearance_title">Terminal Appearance</string>
+    <string name="terminal_appearance_notice">Choose a built-in palette or import a compatible Termux colors.properties file, including community packs with 100+ schemes. Import a font or background image, change the cursor and extra keys, select prompt presets, Powerlevel10k frame/icon, ASCII art and a device dashboard. The UI edits only its managed settings and keeps unrelated shell configuration.</string>
+    <string name="terminal_appearance_theme">Color theme</string>
+    <string name="terminal_appearance_cursor">Cursor shape</string>
+    <string name="terminal_appearance_extra_keys">Extra-key layout</string>
+    <string name="terminal_appearance_key_style">Extra-key symbol style</string>
+    <string name="terminal_appearance_banner">Welcome banner</string>
+    <string name="terminal_appearance_display_name">Your display name</string>
+    <string name="terminal_appearance_display_name_hint">Name shown in the shell prompt and startup dashboard</string>
+    <string name="terminal_appearance_clear_display_name">Clear display name</string>
+    <string name="terminal_appearance_persistent_backup">Enable / restore reinstall-safe appearance backup</string>
+    <string name="terminal_appearance_backup_enabled">Reinstall backup is enabled. Profile is saved in shared storage.</string>
+    <string name="terminal_appearance_backup_disabled">Backup is local only. Enable All files access to keep the name and appearance after uninstall.</string>
+    <string name="terminal_appearance_saved_persistent">Appearance and name saved, including the reinstall backup.</string>
+    <string name="terminal_appearance_saved_local_only">Appearance saved on this install. Enable All files access to preserve it across uninstall/reinstall.</string>
+    <string name="terminal_appearance_restored_backup_remains">Original appearance restored here, but shared reinstall backup could not be deleted. Enable All files access and use Restore again to remove it.</string>
+    <string name="terminal_appearance_cursor_blink">Blink cursor</string>
+    <string name="terminal_appearance_font_size">Terminal font size</string>
+    <string name="terminal_appearance_font_size_value">%1$d sp</string>
+    <string name="terminal_appearance_choose_font">Import TTF / OTF / TTC font</string>
+    <string name="terminal_appearance_choose_system_font">Choose an installed Android system font</string>
+    <string name="terminal_appearance_no_system_fonts">No readable system font files were found on this device.</string>
+    <string name="terminal_appearance_video_wallpaper">Choose short video wallpaper (loop)</string>
+    <string name="terminal_appearance_apply">Apply appearance</string>
+    <string name="terminal_appearance_restore">Restore original appearance</string>
+    <string name="terminal_appearance_restore_warning">Restore the saved colors, terminal properties, font, wallpaper, prompt files, display name, ASCII art and dashboard. Changes made after the original backup may be replaced.</string>
+    <string name="terminal_appearance_saved">Appearance saved. Restart Termux or open a new session to reload settings.</string>
+    <string name="terminal_appearance_font_saved">Font imported. Restart Termux to load it.</string>
+    <string name="terminal_appearance_restored">Original appearance files restored.</string>
+    <string name="terminal_appearance_picker_error">Android could not open the font picker.</string>
+    <string name="terminal_appearance_error">Appearance error</string>
+
+    <!-- Google Drive Workspace Snapshots -->
+    <string name="drive_workspace_preference_title">Google Drive Workspace</string>
+    <string name="drive_workspace_preference_summary">Connect a Drive folder to back up and restore workspace snapshots</string>
+    <string name="drive_workspace_title">Google Drive Workspace</string>
+    <string name="drive_workspace_notice">Choose a Google Drive folder using the Android folder picker. The app uses only access you grant and never asks for your Google password. When weekly automatic backup is enabled, the complete selected local phone or SD workspace is copied to Drive in a new snapshot every 7 days. Each uploaded file is read back and SHA-256 verified. Android may defer the upload until network and system conditions permit it. Existing Drive snapshots are kept. Restore adds files without overwriting existing local files. Google Drive is cloud backup and is not a mounted Linux filesystem.</string>
+    <string name="drive_workspace_connect">Connect or change Drive folder</string>
+    <string name="drive_workspace_backup">Back up local workspace to Drive</string>
+    <string name="drive_workspace_weekly_backup">Automatically back up the full workspace to Google Drive every 7 days</string>
+    <string name="drive_workspace_weekly_scheduled">Automatic full Drive backup is scheduled every 7 days.</string>
+    <string name="drive_workspace_weekly_waiting">Weekly automatic backup is waiting for both Drive and local workspace access.</string>
+    <string name="drive_workspace_weekly_disabled">Automatic weekly Drive backup is paused.</string>
+    <string name="drive_workspace_restore">Restore a Drive snapshot</string>
+    <string name="drive_workspace_local_settings">Choose local workspace folder</string>
+    <string name="drive_workspace_disconnect">Disconnect Drive folder</string>
+    <string name="drive_workspace_disconnect_warning">Remove this app\'s saved folder permission only. Existing Drive files and backups will not be deleted.</string>
+    <string name="drive_workspace_picker_error">Android could not open the cloud folder picker.</string>
+    <string name="drive_workspace_connected">Cloud folder connected.</string>
+    <string name="drive_workspace_not_connected">No Drive folder connected.</string>
+    <string name="drive_workspace_connected_to">Connected folder: %1$s</string>
+    <string name="drive_workspace_saved_unavailable">Saved cloud folder unavailable. Reconnect it.</string>
+    <string name="drive_workspace_no_local_workspace">Choose and verify a local phone/SD workspace first.</string>
+    <string name="drive_workspace_working">Working with cloud storage…</string>
+    <string name="drive_workspace_backup_done">Backup created: %1$s</string>
+    <string name="drive_workspace_no_backups">No workspace snapshots found in the selected Drive folder.</string>
+    <string name="drive_workspace_choose_backup">Choose a backup snapshot</string>
+    <string name="drive_workspace_restore_warning">Restore %1$s into the local workspace? Existing files are kept; duplicate names receive a new name.</string>
+    <string name="drive_workspace_restore_done">Restore completed. Files restored: %1$d</string>
+    <string name="drive_workspace_error">Drive workspace error</string>
+    <string name="file_manager_configure_workspace">Workspace folder</string>
+    <string name="file_manager_drive">Drive backup</string>
+
+
+    <string name="terminal_appearance_prompt">Shell prompt preset</string>
+    <string name="terminal_appearance_prompt_icon">Prompt symbol</string>
+    <string name="terminal_appearance_prompt_frame">Powerlevel10k frame</string>
+    <string name="terminal_appearance_ascii">Startup ASCII art</string>
+    <string name="terminal_appearance_dashboard">Show startup device and storage dashboard</string>
+    <string name="terminal_appearance_import_colors">Import color scheme file (Termux .properties)</string>
+    <string name="terminal_appearance_wallpaper">Choose terminal background image</string>
+    <string name="terminal_appearance_import_ascii">Import your own ASCII art</string>
+    <string name="terminal_appearance_colors_saved">Color scheme imported. Restart the terminal to reload colors.</string>
+    <string name="terminal_appearance_wallpaper_saved">Static background image installed.</string>
+    <string name="terminal_appearance_video_wallpaper_saved">Silent video wallpaper installed. It loops while Termux is in the foreground.</string>
+    <string name="terminal_appearance_ascii_saved">ASCII art saved for the startup dashboard.</string>
+
 </resources>

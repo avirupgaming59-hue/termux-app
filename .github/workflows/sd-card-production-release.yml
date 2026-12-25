@@ -1,0 +1,248 @@
+name: SD Card Storage Engine production build and signing
+
+on:
+  push:
+    branches:
+      - feature/sd-card-storage-engine
+    paths:
+      - '.github/workflows/sd-card-production-release.yml'
+      - 'app/**'
+      - 'termux-shared/**'
+      - 'terminal-emulator/**'
+      - 'terminal-view/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+  pull_request:
+    branches:
+      - feature/sd-card-storage-engine
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sd-card-engine-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Tests, lint and non-debuggable release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      unsigned_artifact_id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+    permissions:
+      contents: read
+    env:
+      TERMUX_PACKAGE_VARIANT: apt-android-7
+      TERMUX_APP_VERSION_NAME: 0.118.15
+      TERMUX_APK_VERSION_TAG: 0.118.15-apt-android-7-sd-card-production
+      TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up verified Temurin JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          # Reuse the Gradle cache across code-only changes to reduce CI downloads.
+          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
+      - name: Set up Android SDK and Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;36.0.0
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace clean test
+
+      - name: Run Android lint and fail on every lint error
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace lintRelease
+
+      - name: Build optimized non-debuggable release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify release APK identity, API levels, ZIP and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK="app/build/outputs/apk/release/termux-app_0.118.15-apt-android-7-sd-card-production_universal.apk"
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::Expected production release APK was not created."
+            find app/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          mkdir -p release-dist
+          unzip -tq "$APK"
+          "$TOOLS/zipalign" -c -v 4 "$APK" > release-dist/ZIPALIGN-UNSIGNED.txt
+          "$TOOLS/aapt" dump badging "$APK" > release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='130' versionName='0.118.15'" release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "sdkVersion:'21'" release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "targetSdkVersion:'28'" release-dist/APK-BADGING-UNSIGNED.txt
+          if grep -Fq "application-debuggable" release-dist/APK-BADGING-UNSIGNED.txt; then
+            echo "::error::Release APK is unexpectedly debuggable."
+            exit 1
+          fi
+          cp "$APK" release-dist/Termux-Minus-F-0.118.15-universal-unsigned.apk
+          sha256sum release-dist/Termux-Minus-F-0.118.15-universal-unsigned.apk > release-dist/SHA256-UNSIGNED.txt
+      - name: Upload temporary APK for isolated signing only
+        id: upload-unsigned
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-minus-f-sd-card-0.118.15-production-unsigned
+          path: release-dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  sign:
+    name: Sign and independently verify V1, V2 and V3
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check signing secrets without exposing values
+        shell: bash
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_KEYSTORE" || -z "$SIGNING_PASSWORD" ]]; then
+            echo "::error::Required Termux production signing secrets are not configured."
+            exit 1
+          fi
+          echo "Production signing secret presence check passed."
+      - name: Download exact tested release APK
+        uses: actions/download-artifact@v7
+        with:
+          name: termux-minus-f-sd-card-0.118.15-production-unsigned
+          path: input
+      - name: Set up Android SDK and Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;36.0.0
+      - name: Sign with existing Termux release key and verify all schemes
+        shell: bash
+        env:
+          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p dist "$RUNNER_TEMP/termux-signing"
+          KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
+          if printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
+          else
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT"
+          fi
+          if [[ -z "$TERMUX_EFFECTIVE_SIGNING_PASSWORD" ]]; then
+            echo "::error::Signing password secret is empty or malformed."
+            exit 1
+          fi
+          export TERMUX_EFFECTIVE_SIGNING_PASSWORD
+          printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          INPUT_APK="input/Termux-Minus-F-0.118.15-universal-unsigned.apk"
+          test -s "$INPUT_APK"
+          OUTPUT_APK="dist/Termux-Minus-F-0.118.15-universal-signed-v1-v2-v3.apk"
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias termux-release \
+            --ks-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --key-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUTPUT_APK" \
+            "$INPUT_APK"
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 18 --print-certs "$OUTPUT_APK" > dist/VERIFY-V1.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/VERIFY-V2.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 28 --print-certs "$OUTPUT_APK" > dist/VERIFY-V3.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --print-certs "$OUTPUT_APK" > dist/VERIFY-DEFAULT.txt 2>&1
+          grep -Fq "Verified using v1 scheme (JAR signing): true" dist/VERIFY-V1.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/VERIFY-V2.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/VERIFY-V3.txt
+          grep -Fq "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8" dist/VERIFY-V1.txt
+          "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
+          "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='130' versionName='0.118.15'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
+          if grep -Fq "application-debuggable" dist/APK-BADGING-SIGNED.txt; then
+            echo "::error::Signed production APK is unexpectedly debuggable."
+            exit 1
+          fi
+          unzip -tq "$OUTPUT_APK"
+          sha256sum "$OUTPUT_APK" > dist/SHA256SUMS.txt
+          cat > dist/SIGNING-INFO.txt <<'EOF'
+          Application: Termux Minus F
+          Package: com.termux
+          Version: 0.118.15 (versionCode 130)
+          APK: universal
+          Minimum Android API: 21
+          Target Android API: 28
+          APK Signature Scheme V1: independently verified
+          APK Signature Scheme V2: independently verified
+          APK Signature Scheme V3: independently verified
+          Signing certificate SHA-256: 95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8
+          ZIP alignment and APK archive integrity: verified
+          Debuggable: false
+          Private signing keystore: not included
+          Physical-device test: pending
+          EOF
+          rm -f "$KEYSTORE"
+          echo "Production APK signing and verification completed." > dist/RESULT.txt
+      - name: Upload signed production APK and verification proof
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-minus-f-sd-card-0.118.15-production-signed-v1-v2-v3
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Delete temporary unsigned signing handoff artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.unsigned_artifact_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ARTIFACT_ID:-}" ]]; then
+            echo "::error::Temporary signing artifact ID is missing."
+            exit 1
+          fi
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}"
+
+          # Artifact deletion is eventually consistent. Poll the listing instead of
+          # failing on an immediate stale GET response after a successful DELETE.
+          for attempt in {1..10}; do
+            REMAINING_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.id == ${ARTIFACT_ID}) | .id" || true)"
+            if [[ -z "$REMAINING_ID" ]]; then
+              echo "Temporary unsigned signing artifact removed; only the signed release artifact remains."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "::error::Temporary unsigned artifact still appears in the artifact listing after deletion."
+          exit 1

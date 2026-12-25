@@ -6,7 +6,10 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
@@ -58,6 +61,14 @@ public final class TerminalView extends View {
     public TerminalViewClient mClient;
 
     private TextSelectionCursorController mTextSelectionCursorController;
+
+    /** Current wallpaper frame; owned and recycled by this view. */
+    private Bitmap mTerminalWallpaperBitmap;
+    private final Paint mTerminalWallpaperPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF mTerminalWallpaperDestination = new RectF();
+    private final Paint mTerminalWallpaperDimPaint = new Paint();
+    private int mTerminalWallpaperDimPercent;
+    private boolean mTerminalWallpaperShowWholeImage = true;
 
     private Handler mTerminalCursorBlinkerHandler;
     private TerminalCursorBlinkerRunnable mTerminalCursorBlinkerRunnable;
@@ -186,11 +197,21 @@ public final class TerminalView extends View {
             }
 
             @Override
+            public void onScaleGestureStarted() {
+                mScaleFactor = 1.0f;
+            }
+
+            @Override
             public boolean onScale(float focusX, float focusY, float scale) {
                 if (mEmulator == null || isSelectingText()) return true;
                 mScaleFactor *= scale;
                 mScaleFactor = mClient.onScale(mScaleFactor);
                 return true;
+            }
+
+            @Override
+            public void onScaleGestureEnded() {
+                mScaleFactor = 1.0f;
             }
 
             @Override
@@ -523,6 +544,65 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /**
+     * Set a terminal background frame. The source bitmap is never modified.
+     * Dimming is a separate render overlay controlled from Terminal Appearance.
+     */
+    public void setWallpaperBitmap(Bitmap bitmap, int dimPercent, boolean showWholeImage) {
+        if (mTerminalWallpaperBitmap != null && mTerminalWallpaperBitmap != bitmap &&
+            !mTerminalWallpaperBitmap.isRecycled()) {
+            mTerminalWallpaperBitmap.recycle();
+        }
+        mTerminalWallpaperBitmap = bitmap;
+        mTerminalWallpaperDimPercent = Math.max(0, Math.min(80, dimPercent));
+        mTerminalWallpaperShowWholeImage = showWholeImage;
+        invalidate();
+    }
+
+    /** Backwards-compatible setter for existing callers. */
+    public void setWallpaperBitmap(Bitmap bitmap) {
+        setWallpaperBitmap(bitmap, 0, true);
+    }
+
+    private void drawTerminalWallpaper(Canvas canvas) {
+        Bitmap bitmap = mTerminalWallpaperBitmap;
+        if (bitmap == null || bitmap.isRecycled() || getWidth() <= 0 || getHeight() <= 0) return;
+
+        canvas.drawColor(0xFF000000);
+
+        // Fill the viewport with a centered crop of the same image to avoid black bars.
+        float coverScale = Math.max(getWidth() / (float) bitmap.getWidth(),
+            getHeight() / (float) bitmap.getHeight());
+        float coverWidth = bitmap.getWidth() * coverScale;
+        float coverHeight = bitmap.getHeight() * coverScale;
+        float coverLeft = (getWidth() - coverWidth) / 2f;
+        float coverTop = (getHeight() - coverHeight) / 2f;
+        mTerminalWallpaperPaint.setAlpha(255);
+        mTerminalWallpaperDestination.set(coverLeft, coverTop,
+            coverLeft + coverWidth, coverTop + coverHeight);
+        canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
+
+        if (mTerminalWallpaperShowWholeImage) {
+            // Draw the complete original image over the matching fill layer.
+            float fitScale = Math.min(getWidth() / (float) bitmap.getWidth(),
+                getHeight() / (float) bitmap.getHeight());
+            float fitWidth = bitmap.getWidth() * fitScale;
+            float fitHeight = bitmap.getHeight() * fitScale;
+            float fitLeft = (getWidth() - fitWidth) / 2f;
+            float fitTop = (getHeight() - fitHeight) / 2f;
+            mTerminalWallpaperDestination.set(fitLeft, fitTop,
+                fitLeft + fitWidth, fitTop + fitHeight);
+            canvas.drawBitmap(bitmap, null, mTerminalWallpaperDestination, mTerminalWallpaperPaint);
+        }
+
+        if (mTerminalWallpaperDimPercent > 0) {
+            int alpha = Math.round(mTerminalWallpaperDimPercent * 255f / 100f);
+            mTerminalWallpaperDimPaint.setColor(0xFF000000);
+            mTerminalWallpaperDimPaint.setAlpha(alpha);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), mTerminalWallpaperDimPaint);
+        }
+    }
+
     @Override
     public boolean onCheckIsTextEditor() {
         return true;
@@ -530,7 +610,9 @@ public final class TerminalView extends View {
 
     @Override
     public boolean isOpaque() {
-        return true;
+        // With a live emulator and no per-view wallpaper, the shared parent wallpaper
+        // remains visible through unused terminal cells and behind the rendered text.
+        return mEmulator == null || (mTerminalWallpaperBitmap != null && !mTerminalWallpaperBitmap.isRecycled());
     }
 
     /**
@@ -1020,9 +1102,12 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (mEmulator == null) {
+        if (mTerminalWallpaperBitmap != null && !mTerminalWallpaperBitmap.isRecycled()) {
+            drawTerminalWallpaper(canvas);
+        } else if (mEmulator == null) {
             canvas.drawColor(0XFF000000);
-        } else {
+        }
+        if (mEmulator != null) {
             // render the terminal view and highlight any selected text
             int[] sel = mDefaultSelectors;
             if (mTextSelectionCursorController != null) {

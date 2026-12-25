@@ -50,6 +50,32 @@
         tools:targetApi="m">
 
         <activity
+            android:name=".app.activities.SdCardStorageActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".app.activities.TermuxFileManagerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".app.activities.TerminalAppearanceActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".app.activities.DriveWorkspaceActivity"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.filemanager.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_manager_share_paths" />
+        </provider>
+
+        <activity
             android:name=".app.TermuxActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
@@ -205,6 +231,11 @@
                 <action android:name="${TERMUX_PACKAGE_NAME}.RUN_COMMAND" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".app.storage.WeeklyDriveBackupJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
 
         <!-- This (or rather, value 2.1 or higher) is needed to make the Samsung Galaxy S8 mark the

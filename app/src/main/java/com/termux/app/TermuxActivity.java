@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Color;
 import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
@@ -29,6 +30,8 @@ import android.widget.Toast;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
+import com.termux.app.storage.TerminalWallpaperView;
+import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
@@ -59,6 +62,7 @@ import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -215,6 +219,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setContentView(R.layout.activity_termux);
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @SuppressLint("RtlHardcoded")
+            @Override
+            public void handleOnBackPressed() {
+                if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
+                    getDrawer().closeDrawers();
+                } else {
+                    finishActivityIfNotFinishing();
+                }
+            }
+        });
+
         // Load termux shared preferences
         // This will also fail if TermuxConstants.TERMUX_PACKAGE_NAME does not equal applicationId
         mPreferences = TermuxAppSharedPreferences.build(this, true);
@@ -222,6 +238,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // An AlertDialog should have shown to kill the app, so we don't continue running activity code
             mIsInvalidState = true;
             return;
+        }
+
+        // If HOME was recreated after an uninstall/reinstall, restore the user's
+        // shared appearance profile before the terminal session starts.
+        try {
+            if (TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, mPreferences))
+                Logger.logInfo(LOG_TAG, "Restored the shared Terminal Appearance profile.");
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not restore the shared Terminal Appearance profile", e);
         }
 
         setMargins();
@@ -308,6 +333,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onResume");
 
         if (mIsInvalidState) return;
+
+        // Refresh settings in place after returning from secondary screens.
+        if (!mIsOnResumeAfterOnCreate)
+            reloadActivityStyling(false);
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
@@ -462,10 +491,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setMargins() {
+        // Terminal wallpapers must reach every edge of the app content.
+        // Ignore legacy terminal margin preferences so no side frame can appear.
         RelativeLayout relativeLayout = findViewById(R.id.activity_termux_root_relative_layout);
-        int marginHorizontal = mProperties.getTerminalMarginHorizontal();
-        int marginVertical = mProperties.getTerminalMarginVertical();
-        ViewUtils.setLayoutMarginsInDp(relativeLayout, marginHorizontal, marginVertical, marginHorizontal, marginVertical);
+        if (relativeLayout != null)
+            ViewUtils.setLayoutMarginsInDp(relativeLayout, 0, 0, 0, 0);
     }
 
 
@@ -597,16 +627,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-
-    @SuppressLint("RtlHardcoded")
-    @Override
-    public void onBackPressed() {
-        if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
-            getDrawer().closeDrawers();
-        } else {
-            finishActivityIfNotFinishing();
-        }
-    }
 
     public void finishActivityIfNotFinishing() {
         // prevent duplicate calls to finish() if called from multiple places
@@ -831,6 +851,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void setExtraKeysView(ExtraKeysView extraKeysView) {
         mExtraKeysView = extraKeysView;
+    }
+
+    /**
+     * Apply a selected color-scheme background only to the extra-keys toolbar.
+     * Toolbar labels keep their normal theme text colors. A transparent toolbar
+     * lets the single continuous wallpaper layer show through underneath it.
+     */
+    public void updateTerminalToolbarBackgroundColor(int backgroundColor, boolean useCustomColor) {
+        ViewPager terminalToolbar = getTerminalToolbarViewPager();
+        if (terminalToolbar != null) {
+            // Default toolbar is always solid black; only an explicit color-scheme
+            // background property may replace it. Wallpaper remains behind this opaque band.
+            terminalToolbar.setBackgroundColor(useCustomColor ? backgroundColor : Color.BLACK);
+        }
+
+        ExtraKeysView extraKeysView = getExtraKeysView();
+        if (extraKeysView == null)
+            return;
+
+        // The pager owns the solid toolbar band. Individual key tiles and their
+        // labels remain at their default appearance.
+        extraKeysView.setBackgroundColor(Color.TRANSPARENT);
+        extraKeysView.setButtonBackgroundColor(Color.TRANSPARENT);
+        if (mTermuxTerminalExtraKeys != null) {
+            extraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
+        }
+    }
+
+    public TerminalWallpaperView getTerminalWallpaperView() {
+        return findViewById(R.id.terminal_wallpaper_view);
     }
 
     public DrawerLayout getDrawer() {

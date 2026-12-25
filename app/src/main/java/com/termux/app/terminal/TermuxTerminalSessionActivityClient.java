@@ -24,6 +24,7 @@ import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
+import com.termux.app.storage.TerminalWallpaperController;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
@@ -45,6 +46,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private static final int MAX_SESSIONS = 8;
 
     private SoundPool mBellSoundPool;
+    private TerminalWallpaperController mWallpaperController;
+    private boolean mHasCustomTerminalBackgroundColor;
 
     private int mBellSoundId;
 
@@ -58,14 +61,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when mActivity.onCreate() is called
      */
     public void onCreate() {
-        // Set terminal fonts and colors
+        // Set terminal fonts, colors and the saved terminal wallpaper.
         checkForFontAndColors();
+        if (mWallpaperController == null)
+            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
     }
 
     /**
      * Should be called when mActivity.onStart() is called
      */
     public void onStart() {
+        if (mWallpaperController == null)
+            mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
+        mWallpaperController.onStart();
+
         // The service has connected, but data may have changed since we were last in the foreground.
         // Get the session stored in shared preferences stored by {@link #onStop} if its valid,
         // otherwise get the last session currently running.
@@ -93,6 +102,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when mActivity.onStop() is called
      */
     public void onStop() {
+        if (mWallpaperController != null) mWallpaperController.onStop();
+
         // Store current session in shared preferences so that it can be restored later in
         // {@link #onStart} if needed.
         setCurrentStoredSession();
@@ -497,6 +508,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             TerminalColors.COLOR_SCHEME.updateWith(props);
+            // Only an explicit background property replaces the wallpaper behind the toolbar.
+            mHasCustomTerminalBackgroundColor = props.containsKey("background");
             TerminalSession session = mActivity.getCurrentSession();
             if (session != null && session.getEmulator() != null) {
                 session.getEmulator().mColors.reset();
@@ -505,6 +518,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
             final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
             mActivity.getTerminalView().setTypeface(newTypeface);
+            if (mWallpaperController == null)
+                mWallpaperController = new TerminalWallpaperController(mActivity.getTerminalWallpaperView());
+            mWallpaperController.reload();
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
@@ -513,9 +529,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void updateBackgroundColor() {
         if (!mActivity.isVisible()) return;
         TerminalSession session = mActivity.getCurrentSession();
-        if (session != null && session.getEmulator() != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
-        }
+        // Apply the just-loaded scheme even before the first terminal session exists.
+        int[] colors = session != null && session.getEmulator() != null
+            ? session.getEmulator().mColors.mCurrentColors
+            : TerminalColors.COLOR_SCHEME.mDefaultColors;
+        mActivity.updateTerminalToolbarBackgroundColor(
+            colors[TextStyle.COLOR_INDEX_BACKGROUND],
+            mHasCustomTerminalBackgroundColor
+        );
     }
 
 }

@@ -87,7 +87,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void onCreate() {
         onReloadProperties();
-
         mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
         mActivity.getTerminalView().setKeepScreenOn(mActivity.getPreferences().shouldKeepScreenOn());
     }
@@ -110,6 +109,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.onResume() is called
      */
     public void onResume() {
+        // Reapply the persisted font size whenever Termux returns to the foreground.
+        // This prevents a recreated/stale TerminalView renderer from reverting to
+        // the default font size after long background periods or process pressure.
+        mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
+
         // Show the soft keyboard if required
         setSoftKeyboardState(true, mActivity.isActivityRecreated());
 
@@ -144,7 +148,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.reloadActivityStyling() is called
      */
     public void onReloadActivityStyling() {
-        // Show the soft keyboard if required
+        // Refresh font size in place; do not recreate the terminal Activity.
+        mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
         setSoftKeyboardState(false, true);
 
         // Start terminal cursor blinking if enabled

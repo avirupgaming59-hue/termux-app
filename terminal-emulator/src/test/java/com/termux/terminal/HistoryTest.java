@@ -18,6 +18,20 @@ public class HistoryTest extends TerminalTestCase {
 		assertHistoryStartsWith("666", "555");
 	}
 
+	public void testClearScreenAlsoClearsTranscriptAndCachedScrollPosition() {
+		withTerminalSized(3, 3).enterString("111222333444555666");
+		assertTrue(mTerminal.getScreen().getActiveTranscriptRows() > 0);
+
+		// Simulate a user who was browsing old output before issuing clear.
+		mTerminal.setTopRow(-1);
+		enterString("\033[2J");
+
+		assertEquals(0, mTerminal.getScreen().getActiveTranscriptRows());
+		assertEquals(0, mTerminal.getTopRow());
+		assertEquals(0, mTerminal.getScrollCounter());
+		assertLinesAre("   ", "   ", "   ");
+	}
+
 	public void testHistoryWithScrollRegion() {
 		// "CSI P_s ; P_s r" - set Scrolling Region [top;bottom] (default = full size of window) (DECSTBM).
 		withTerminalSized(3, 4).enterString("111222333444");
