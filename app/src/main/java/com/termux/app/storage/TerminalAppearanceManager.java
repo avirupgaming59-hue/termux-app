@@ -234,9 +234,14 @@ public final class TerminalAppearanceManager {
 
     static String validateDisplayName(String value) throws IOException {
         String name = value == null ? "" : value.trim();
-        if (name.length() > 40 || name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0 ||
-            name.indexOf('\0') >= 0)
-            throw new IOException("Name must be 40 characters or fewer, without line breaks.");
+        if (name.length() > 40)
+            throw new IOException("Name must be 40 characters or fewer.");
+        for (int i = 0; i < name.length(); i++) {
+            char ch = name.charAt(i);
+            // Keep Unicode names (including Bengali) but reject controls and prompt syntax.
+            if (Character.isISOControl(ch) || ch == '%' || ch == '\\\\')
+                throw new IOException("Name cannot contain control characters, backslashes or prompt-format codes.");
+        }
         return name;
     }
 

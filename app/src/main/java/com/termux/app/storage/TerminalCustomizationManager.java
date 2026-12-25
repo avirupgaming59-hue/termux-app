@@ -60,6 +60,17 @@ public final class TerminalCustomizationManager {
     public static String[] getAsciiNames() { return ART_NAMES.clone(); }
     public static String[] getAsciiIds() { return ART_IDS.clone(); }
 
+    /** Read the saved user-facing shell label. */
+    public static String getCurrentDisplayName() {
+        File file = new File(TermuxConstants.TERMUX_HOME_DIR, ".termux_user");
+        if (!file.isFile()) return "";
+        try {
+            return TerminalAppearanceManager.validateDisplayName(readUtf8(file, 4096).trim());
+        } catch (IOException ignored) {
+            return "";
+        }
+    }
+
     public static void applyOptions(String displayName, String promptStyle, String promptIcon,
                                     String frameStyle, String artId, boolean dashboard)
         throws IOException {
@@ -91,11 +102,12 @@ public final class TerminalCustomizationManager {
             ? readUtf8(new File(home, ".zshrc"), 1024 * 1024) : "";
         String[] prompt = buildPrompt(promptStyle, safeIcon);
         updateManagedBlock(new File(home, ".bashrc"), PROMPT_BEGIN, PROMPT_END,
-            "# Managed terminal prompt.\n" + prompt[0] + "\n");
+            "# Managed terminal prompt and display name.\\n" + prompt[0] + "\\n");
         boolean zshUsesPowerlevel = new File(home, ".p10k.zsh").isFile() &&
             (zshrcPath.contains(".p10k.zsh") || zshrcPath.contains("powerlevel10k"));
-        String zshPromptBlock = zshUsesPowerlevel ? "" :
-            "# Managed terminal prompt.\n" + prompt[1] + "\n";
+        String zshPromptBlock = zshUsesPowerlevel
+            ? "# Managed shell display name for Powerlevel10k.\\n" + buildZshNameSetup()
+            : "# Managed terminal prompt and display name.\\n" + prompt[1] + "\\n";
         updateManagedBlock(new File(home, ".zshrc"), PROMPT_BEGIN, PROMPT_END, zshPromptBlock);
 
         String bashMotd = dashboard
@@ -331,17 +343,40 @@ public final class TerminalCustomizationManager {
         return icon;
     }
 
-    private static String[] buildPrompt(String style, String icon) {
+    private static String buildBashNameSetup() {
+        return "TERMUX_DISPLAY_NAME=\\\"$(cat \\\"$HOME/.termux_user\\\" 2>/dev/null)\\\"\\n" +
+            "[ -n \\\"$TERMUX_DISPLAY_NAME\\\" ] || TERMUX_DISPLAY_NAME=\\\"$(id -un 2>/dev/null)\\\"\\n" +
+            "export TERMUX_DISPLAY_NAME\\n";
+    }
+
+    private static String buildZshNameSetup() {
+        return "TERMUX_DISPLAY_NAME=\\\"$(cat \\\"$HOME/.termux_user\\\" 2>/dev/null)\\\"\\n" +
+            "[ -n \\\"$TERMUX_DISPLAY_NAME\\\" ] || TERMUX_DISPLAY_NAME=\\\"$(id -un 2>/dev/null)\\\"\\n" +
+            "export TERMUX_DISPLAY_NAME\\nsetopt PROMPT_SUBST\\n";
+    }
+
+    static String[] buildPrompt(String style, String icon) {
+        String bashSetup = buildBashNameSetup();
+        String zshSetup = buildZshNameSetup();
         if ("minimal".equals(style))
-            return new String[] {"PS1='\\u " + icon + " '", "PROMPT='%n " + icon + " '"};
+            return new String[] {
+                bashSetup + "PS1='\u0024{TERMUX_DISPLAY_NAME} " + icon + " '",
+                zshSetup + "PROMPT='\u0024{TERMUX_DISPLAY_NAME} " + icon + " '"
+            };
         if ("compact".equals(style))
-            return new String[] {"PS1='\\W " + icon + " '", "PROMPT='%1~ " + icon + " '"};
+            return new String[] {
+                bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\] \\\\W " + icon + " '",
+                zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f %1~ " + icon + " '"
+            };
         if ("powerline".equals(style))
             return new String[] {
-                "PS1='\\[\\e[38;5;39m\\]\\u@\\h\\[\\e[0m\\] \\[\\e[38;5;82m\\]\\w\\[\\e[0m\\] " + icon + " '",
-                "PROMPT='%F{39}%n@%m%f %F{82}%~%f " + icon + " '"
+                bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\] \\\\[\\\\e[38;5;82m\\\\]\\\\w\\\\[\\\\e[0m\\\\] " + icon + " '",
+                zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f %F{82}%~%f " + icon + " '"
             };
-        return new String[] {"PS1='\\u@\\h:\\w\\$ '", "PROMPT='%n@%m:%~%# '"};
+        return new String[] {
+            bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\]:\\\\w\\\\$ '",
+            zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f:%~%# '"
+        };
     }
 
     private static int findArt(String id) {
@@ -391,6 +426,8 @@ public final class TerminalCustomizationManager {
             "  typeset -g POWERLEVEL9K_MULTILINE_LAST_PROMPT_PREFIX='%240F" + frames[2] + "'");
         content = replaceLine(content, "POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION=",
             "  typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION='" + icon + "'");
+        content = replaceLine(content, "POWERLEVEL9K_CONTEXT_DEFAULT_CONTENT_EXPANSION=",
+            "  typeset -g POWERLEVEL9K_CONTEXT_DEFAULT_CONTENT_EXPANSION='\\u0024{TERMUX_DISPLAY_NAME}'");
         writeAtomically(file, content);
     }
 
