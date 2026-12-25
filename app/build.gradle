@@ -45,7 +45,7 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        // Incremented for the December 2026 production release to prevent installer downgrade rejection.
+        // Keep this greater than the installed release to allow Android upgrade installs.
         versionCode 131
         versionName "0.118.0"
 
