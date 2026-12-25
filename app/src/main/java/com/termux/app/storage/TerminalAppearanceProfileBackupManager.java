@@ -7,7 +7,6 @@ import android.os.Build;
 import android.os.Environment;
 
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -93,8 +92,7 @@ public final class TerminalAppearanceProfileBackupManager {
      * The display-name file is also the tombstone: an intentionally cleared empty file
      * prevents an old external backup from restoring the deleted name.
      */
-    public static boolean restoreIfNeeded(Context context,
-                                          TermuxAppSharedPreferences preferences) throws IOException {
+    public static boolean restoreIfNeeded(Context context) throws IOException {
         File home = TermuxConstants.TERMUX_HOME_DIR;
         File displayNameFile = new File(home, ".termux_user");
         if (displayNameFile.exists() || !hasSharedStorageAccess(context)) return false;
@@ -130,11 +128,6 @@ public final class TerminalAppearanceProfileBackupManager {
         TerminalWallpaperController.saveSettings(context,
             parseInt(profile.getProperty("wallpaperDim"), TerminalWallpaperController.DEFAULT_DIM_PERCENT),
             Boolean.parseBoolean(profile.getProperty("wallpaperShowWhole", "true")));
-
-        if (preferences != null) {
-            int fallback = TermuxAppSharedPreferences.getDefaultFontSizes(context)[0];
-            preferences.setFontSize(parseInt(profile.getProperty("fontSizePx"), fallback));
-        }
 
         savePrivateProfile(context, profile);
         return true;
