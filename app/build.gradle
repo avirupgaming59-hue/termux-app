@@ -46,6 +46,7 @@ android {
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 132
         versionName "0.118.16"
+        // Use a fresh, monotonically increasing versionCode for every published APK.
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
