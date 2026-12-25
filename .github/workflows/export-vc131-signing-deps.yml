@@ -54,8 +54,12 @@ jobs:
 
           mkdir -p package/android-sdk package/legacy-key "$RUNNER_TEMP/termux-export"
           cp -a "$ANDROID_HOME/build-tools/36.0.0" package/android-sdk/
-          printf '%s' "$OLD_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/termux-export/legacy-release.jks"
+          # Accept raw Base64 or a pasted signing-info block containing a long Base64 payload.
+          KEYSTORE_B64_PAYLOAD="$(printf '%s' "$OLD_KEYSTORE_B64" | grep -Eo '[A-Za-z0-9+/]{32,}={0,2}' | tr -d '\n')"
+          test -n "$KEYSTORE_B64_PAYLOAD" || { echo "::error::No Base64 keystore payload was found."; exit 1; }
+          printf '%s' "$KEYSTORE_B64_PAYLOAD" | base64 --decode > "$RUNNER_TEMP/termux-export/legacy-release.jks"
           printf '%s\n' "$OLD_PASSWORD" > "$RUNNER_TEMP/termux-export/legacy-password.txt"
+          keytool -list -keystore "$RUNNER_TEMP/termux-export/legacy-release.jks" -storepass:file "$RUNNER_TEMP/termux-export/legacy-password.txt" -alias termux-release >/dev/null
 
           ENVELOPE_PASSWORD="$(openssl rand -hex 32)"
           echo "::add-mask::$ENVELOPE_PASSWORD"
