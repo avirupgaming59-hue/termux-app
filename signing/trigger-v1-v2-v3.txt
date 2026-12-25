@@ -11,3 +11,4 @@ Sign latest successful Android 11+ API30 hardened production APK from build run 
 Retry V1/V2/V3 signing verification using API-specific verification levels for build run 51126525309; do not rebuild.
 Retry API-specific V1/V2/V3 verification for existing successful Android 11+ production build 51126525309; do not rebuild.
 Sign latest hardened Android 11+ production APK after Guava 33.8.0-android dependency update; verify V1/V2/V3 and existing release certificate. Build run 51132544289; source commit 7769bb17afbda4d4d7b638ed4ee9804c6c4a42de.
+Rotate Termux 0.118.3 production APK to new release certificate with encrypted private-key handoff; source commit 59388bd6e6d9d70f5a97c05337e335f2b797edfe; build run 51717230199.
