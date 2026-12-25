@@ -25,7 +25,7 @@ jobs:
       contents: read
       actions: read
     env:
-      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api30-signed-v1-v2-v3
+      SIGNED_ARTIFACT_NAME: termux-0.118.3-arm64-api30-signed-new-certificate
       PRODUCTION_BRANCH: production-hardening
 
     steps:
@@ -68,6 +68,9 @@ jobs:
           cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V1.txt" reports/original-signature-verification-v1.txt
           cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V2.txt" reports/original-signature-verification-v2.txt
           cp "$(dirname "$APK")/SIGNATURE-VERIFICATION-V3.txt" reports/original-signature-verification-v3.txt
+          LINEAGE="$(dirname "$APK")/TERMUX-SIGNING-LINEAGE.bin"
+          test -s "$LINEAGE"
+          cp "$LINEAGE" reports/termux-signing-lineage.bin
           echo "Signed APK downloaded from signing run $SIGNING_RUN_ID." | tee reports/artifact-identity.txt
 
       - name: Set up Android SDK build tools
@@ -98,7 +101,7 @@ jobs:
             echo "::error::APK is unexpectedly debuggable."
             exit 1
           fi
-          grep -Fq "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8" reports/apksigner-verification.txt
+          grep -Fq "e4e81712cd4d78cc15a3a8e53712fc2a3776e18613d9189eb42fd8fde362ef11" reports/apksigner-verification.txt
           grep -E "Signer #1 certificate SHA-256 digest:" reports/apksigner-verification.txt > reports/signing-certificate-sha256.txt
           echo "V1/V2/V3 signatures, alignment and API metadata verified." | tee -a reports/artifact-identity.txt
 
