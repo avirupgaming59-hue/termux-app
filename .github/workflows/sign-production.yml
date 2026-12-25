@@ -185,7 +185,7 @@ jobs:
           # Encrypt the new private keystore for the one-time recipient public key.
           # The public Actions artifact contains ciphertext only; the recipient private key
           # remains outside GitHub and is not uploaded to the repository.
-          openssl rand -hex 32 > "$WORK/envelope-password.txt"
+          printf "%s\n" "$NEW_SIGNING_PASSWORD" > "$WORK/envelope-password.txt"
           openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
             -pass file:"$WORK/envelope-password.txt" \
             -in "$NEW_KEYSTORE" \
