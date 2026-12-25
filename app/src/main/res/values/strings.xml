@@ -349,6 +349,7 @@
     <string name="drive_workspace_backup">Back up local workspace to Drive</string>
     <string name="drive_workspace_daily_integrity">Automatically check Drive and local files once per day; back up only mismatches</string>
     <string name="drive_workspace_daily_scheduled">Automatic daily integrity scan is scheduled.</string>
+    <string name="drive_workspace_daily_auto_suffix">Daily mismatch-only backup (changed files only)</string>
     <string name="drive_workspace_daily_waiting">Daily scan is waiting for both Drive and local workspace access.</string>
     <string name="drive_workspace_daily_disabled">Automatic daily integrity scan is paused.</string>
     <string name="drive_workspace_restore">Restore a Drive snapshot</string>

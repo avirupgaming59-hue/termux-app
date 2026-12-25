@@ -57,23 +57,25 @@ public final class DailyDriveIntegrityScheduler {
             return;
         }
 
-        JobInfo job = new JobInfo.Builder(PERIODIC_JOB_ID,
-                new ComponentName(app, DailyDriveIntegrityJobService.class))
-            .setPersisted(true)
-            .setPeriodic(PERIOD_MILLIS)
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setBackoffCriteria(TimeUnit.MINUTES.toMillis(15), JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-            .build();
-
-        int result = scheduler.schedule(job);
-        if (result != JobScheduler.RESULT_SUCCESS) {
-            recordFailure(app, "Android could not schedule the daily integrity scan.");
-            return;
+        boolean periodicExists = hasPendingJob(scheduler, PERIODIC_JOB_ID);
+        if (!periodicExists) {
+            JobInfo job = new JobInfo.Builder(PERIODIC_JOB_ID,
+                    new ComponentName(app, DailyDriveIntegrityJobService.class))
+                .setPersisted(true)
+                .setPeriodic(PERIOD_MILLIS)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(TimeUnit.MINUTES.toMillis(15), JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .build();
+            if (scheduler.schedule(job) != JobScheduler.RESULT_SUCCESS) {
+                recordFailure(app, "Android could not schedule the daily integrity scan.");
+                return;
+            }
         }
 
         // Make the first baseline/comparison happen soon after both storage locations
-        // are configured. Subsequent checks are driven by the persisted 24-hour job.
-        if (preferences(app).getLong(KEY_LAST_RUN, 0L) == 0L) {
+        // are configured. Do not reset the 24-hour timer every time the app is opened.
+        if (preferences(app).getLong(KEY_LAST_RUN, 0L) == 0L &&
+            !hasPendingJob(scheduler, INITIAL_JOB_ID)) {
             JobInfo initial = new JobInfo.Builder(INITIAL_JOB_ID,
                     new ComponentName(app, DailyDriveIntegrityJobService.class))
                 .setPersisted(true)
@@ -89,9 +91,12 @@ public final class DailyDriveIntegrityScheduler {
 
     public static boolean isScheduled(Context context) {
         JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (scheduler == null) return false;
+        return scheduler != null && hasPendingJob(scheduler, PERIODIC_JOB_ID);
+    }
+
+    private static boolean hasPendingJob(JobScheduler scheduler, int jobId) {
         for (JobInfo pending : scheduler.getAllPendingJobs()) {
-            if (pending.getId() == PERIODIC_JOB_ID) return true;
+            if (pending.getId() == jobId) return true;
         }
         return false;
     }

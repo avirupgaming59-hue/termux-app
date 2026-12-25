@@ -191,7 +191,7 @@ public final class DriveWorkspaceManager {
         if (mismatches.isEmpty())
             return new IntegrityResult(localFiles.size(), 0, "", false);
 
-        String name = createSnapshotName(backups);
+        String name = createSnapshotName(backups, true);
         DocumentFile delta = backups.createDirectory(name);
         if (delta == null) throw new IOException("Drive could not create an incremental backup.");
         try {
@@ -246,8 +246,13 @@ public final class DriveWorkspaceManager {
     }
 
     private static String createSnapshotName(DocumentFile backups) throws IOException {
+        return createSnapshotName(backups, false);
+    }
+
+    private static String createSnapshotName(DocumentFile backups, boolean incremental)
+        throws IOException {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
-        String candidate = "Workspace-" + stamp;
+        String candidate = "Workspace-" + stamp + (incremental ? "-Auto" : "");
         for (int suffix = 1; backups.findFile(candidate) != null; suffix++)
             candidate = "Workspace-" + stamp + "-" + suffix;
         return candidate;
