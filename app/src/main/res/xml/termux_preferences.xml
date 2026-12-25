@@ -15,4 +15,10 @@
         app:summary="@string/termux_terminal_view_preferences_summary"
         app:fragment="com.termux.app.fragments.settings.termux.TerminalViewPreferencesFragment"/>
 
+    <Preference
+        app:key="termux_styling"
+        app:title="@string/termux_styling_title"
+        app:summary="@string/termux_styling_summary"
+        app:persistent="false" />
+
 </PreferenceScreen>
