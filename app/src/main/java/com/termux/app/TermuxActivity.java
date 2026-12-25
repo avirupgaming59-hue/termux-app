@@ -243,7 +243,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // If HOME was recreated after an uninstall/reinstall, restore the user's
         // shared appearance profile before the terminal session starts.
         try {
-            if (TerminalAppearanceProfileBackupManager.restoreIfNeeded(this, mPreferences))
+            if (TerminalAppearanceProfileBackupManager.restoreIfNeeded(this))
                 Logger.logInfo(LOG_TAG, "Restored the shared Terminal Appearance profile.");
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not restore the shared Terminal Appearance profile", e);
