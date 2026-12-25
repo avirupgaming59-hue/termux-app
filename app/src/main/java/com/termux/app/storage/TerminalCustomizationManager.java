@@ -344,38 +344,39 @@ public final class TerminalCustomizationManager {
     }
 
     private static String buildBashNameSetup() {
-        return "TERMUX_DISPLAY_NAME=\\\"$(cat \\\"$HOME/.termux_user\\\" 2>/dev/null)\\\"\\n" +
-            "[ -n \\\"$TERMUX_DISPLAY_NAME\\\" ] || TERMUX_DISPLAY_NAME=\\\"$(id -un 2>/dev/null)\\\"\\n" +
-            "export TERMUX_DISPLAY_NAME\\n";
+        return "TERMUX_DISPLAY_NAME=\"$(cat \"$HOME/.termux_user\" 2>/dev/null)\"\n" +
+            "[ -n \"$TERMUX_DISPLAY_NAME\" ] || TERMUX_DISPLAY_NAME=\"$(id -un 2>/dev/null)\"\n" +
+            "export TERMUX_DISPLAY_NAME\n";
     }
 
     private static String buildZshNameSetup() {
-        return "TERMUX_DISPLAY_NAME=\\\"$(cat \\\"$HOME/.termux_user\\\" 2>/dev/null)\\\"\\n" +
-            "[ -n \\\"$TERMUX_DISPLAY_NAME\\\" ] || TERMUX_DISPLAY_NAME=\\\"$(id -un 2>/dev/null)\\\"\\n" +
-            "export TERMUX_DISPLAY_NAME\\nsetopt PROMPT_SUBST\\n";
+        return "TERMUX_DISPLAY_NAME=\"$(cat \"$HOME/.termux_user\" 2>/dev/null)\"\n" +
+            "[ -n \"$TERMUX_DISPLAY_NAME\" ] || TERMUX_DISPLAY_NAME=\"$(id -un 2>/dev/null)\"\n" +
+            "export TERMUX_DISPLAY_NAME\nsetopt PROMPT_SUBST\n";
     }
 
     static String[] buildPrompt(String style, String icon) {
         String bashSetup = buildBashNameSetup();
         String zshSetup = buildZshNameSetup();
+        String name = "$" + "{TERMUX_DISPLAY_NAME}";
         if ("minimal".equals(style))
             return new String[] {
-                bashSetup + "PS1='\u0024{TERMUX_DISPLAY_NAME} " + icon + " '",
-                zshSetup + "PROMPT='\u0024{TERMUX_DISPLAY_NAME} " + icon + " '"
+                bashSetup + "PS1='" + name + " " + icon + " '",
+                zshSetup + "PROMPT='" + name + " " + icon + " '"
             };
         if ("compact".equals(style))
             return new String[] {
-                bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\] \\\\W " + icon + " '",
-                zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f %1~ " + icon + " '"
+                bashSetup + "PS1='\\[\\e[38;5;39m\\]" + name + "\\[\\e[0m\\] \\W " + icon + " '",
+                zshSetup + "PROMPT='%F{39}" + name + "%f %1~ " + icon + " '"
             };
         if ("powerline".equals(style))
             return new String[] {
-                bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\] \\\\[\\\\e[38;5;82m\\\\]\\\\w\\\\[\\\\e[0m\\\\] " + icon + " '",
-                zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f %F{82}%~%f " + icon + " '"
+                bashSetup + "PS1='\\[\\e[38;5;39m\\]" + name + "\\[\\e[0m\\] \\[\\e[38;5;82m\\]\\w\\[\\e[0m\\] " + icon + " '",
+                zshSetup + "PROMPT='%F{39}" + name + "%f %F{82}%~%f " + icon + " '"
             };
         return new String[] {
-            bashSetup + "PS1='\\\\[\\\\e[38;5;39m\\\\]\\u0024{TERMUX_DISPLAY_NAME}\\\\[\\\\e[0m\\\\]:\\\\w\\\\$ '",
-            zshSetup + "PROMPT='%F{39}\u0024{TERMUX_DISPLAY_NAME}%f:%~%# '"
+            bashSetup + "PS1='\\[\\e[38;5;39m\\]" + name + "\\[\\e[0m\\]:\\w\\$ '",
+            zshSetup + "PROMPT='%F{39}" + name + "%f:%~%# '"
         };
     }
 
@@ -427,7 +428,7 @@ public final class TerminalCustomizationManager {
         content = replaceLine(content, "POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION=",
             "  typeset -g POWERLEVEL9K_PROMPT_CHAR_{OK,ERROR}_VIINS_CONTENT_EXPANSION='" + icon + "'");
         content = replaceLine(content, "POWERLEVEL9K_CONTEXT_DEFAULT_CONTENT_EXPANSION=",
-            "  typeset -g POWERLEVEL9K_CONTEXT_DEFAULT_CONTENT_EXPANSION='\\u0024{TERMUX_DISPLAY_NAME}'");
+            "  typeset -g POWERLEVEL9K_CONTEXT_DEFAULT_CONTENT_EXPANSION='" + "$" + "{TERMUX_DISPLAY_NAME}'");
         writeAtomically(file, content);
     }
 
