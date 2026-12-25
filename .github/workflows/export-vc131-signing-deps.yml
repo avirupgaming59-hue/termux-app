@@ -1,0 +1,99 @@
+name: Export one-time Termux VC131 signing dependencies
+
+on:
+  push:
+    branches:
+      - production-hardening
+    paths:
+      - .ci/prepare-vc131-signing.trigger
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: Export Android build-tools and encrypted legacy signer backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout public recipient key
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare Android SDK build-tools 36.0.0
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+      - name: Install build-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "build-tools;36.0.0"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+
+      - name: Encrypt legacy signer material for the one-time recipient
+        shell: bash
+        env:
+          OLD_KEYSTORE_B64: \${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          OLD_PASSWORD_INPUT: \${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$OLD_KEYSTORE_B64"
+          test -n "$OLD_PASSWORD_INPUT"
+
+          if printf '%s\n' "$OLD_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            OLD_PASSWORD="$(printf '%s\n' "$OLD_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
+          else
+            OLD_PASSWORD="$OLD_PASSWORD_INPUT"
+          fi
+          test -n "$OLD_PASSWORD"
+
+          mkdir -p package/android-sdk package/legacy-key "$RUNNER_TEMP/termux-export"
+          cp -a "$ANDROID_HOME/build-tools/36.0.0" package/android-sdk/
+          printf '%s' "$OLD_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/termux-export/legacy-release.jks"
+          printf '%s\n' "$OLD_PASSWORD" > "$RUNNER_TEMP/termux-export/legacy-password.txt"
+
+          ENVELOPE_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$ENVELOPE_PASSWORD"
+          printf '%s\n' "$ENVELOPE_PASSWORD" > "$RUNNER_TEMP/termux-export/envelope-password.txt"
+
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+            -pass file:"$RUNNER_TEMP/termux-export/envelope-password.txt" \
+            -in "$RUNNER_TEMP/termux-export/legacy-release.jks" \
+            -out package/legacy-key/legacy-release.jks.aes
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+            -pass file:"$RUNNER_TEMP/termux-export/envelope-password.txt" \
+            -in "$RUNNER_TEMP/termux-export/legacy-password.txt" \
+            -out package/legacy-key/legacy-password.txt.aes
+          openssl pkeyutl -encrypt \
+            -pubin -inkey signing/recipient-public.pem \
+            -pkeyopt rsa_padding_mode:oaep \
+            -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/termux-export/envelope-password.txt" \
+            -out package/legacy-key/envelope-key.rsa
+
+          cat > package/legacy-key/README.txt <<'EOF'
+          Encrypted backup of the original Termux release signer.
+          Ciphertext only: the keystore and its password are encrypted.
+          Decrypt only with the one-time recipient private key held outside GitHub.
+          EOF
+          tar -czf package/termux-vc131-signing-dependencies.tar.gz -C package android-sdk legacy-key
+          sha256sum package/termux-vc131-signing-dependencies.tar.gz > package/SHA256SUMS.txt
+
+          rm -f "$RUNNER_TEMP/termux-export/legacy-release.jks" \
+            "$RUNNER_TEMP/termux-export/legacy-password.txt" \
+            "$RUNNER_TEMP/termux-export/envelope-password.txt"
+          unset OLD_PASSWORD OLD_PASSWORD_INPUT OLD_KEYSTORE_B64 ENVELOPE_PASSWORD
+
+      - name: Upload one-time toolchain and encrypted signer package
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-vc131-signing-dependencies
+          path: package/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
