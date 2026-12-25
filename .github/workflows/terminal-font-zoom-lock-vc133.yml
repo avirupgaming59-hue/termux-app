@@ -1,0 +1,119 @@
+name: Persistent terminal pinch zoom release
+
+on:
+  push:
+    branches:
+      - terminal-font-zoom-lock-vc133
+    paths:
+      - '.github/workflows/terminal-font-zoom-lock-vc133.yml'
+      - 'app/**'
+      - 'termux-shared/**'
+      - 'terminal-view/**'
+      - 'terminal-emulator/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminal-font-zoom-vc133-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Regression guards, tests, lint and release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      TERMUX_PACKAGE_VARIANT: apt-android-7
+      TERMUX_APP_VERSION_NAME: 0.118.17
+      TERMUX_APK_VERSION_TAG: 0.118.17-apt-android-7-font-zoom-vc133
+      TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up verified Temurin JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Android SDK and Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;36.0.0
+
+      - name: Guard persistent pinch zoom against styling resets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPEARANCE="app/src/main/java/com/termux/app/activities/TerminalAppearanceActivity.java"
+          PROFILE="app/src/main/java/com/termux/app/storage/TerminalAppearanceProfileBackupManager.java"
+          PREFS="termux-shared/src/main/java/com/termux/shared/termux/settings/preferences/TermuxAppSharedPreferences.java"
+          CLIENT="app/src/main/java/com/termux/app/terminal/TermuxTerminalViewClient.java"
+
+          if grep -Eq 'setFontSize\(|fontSizePx|fontSize = new SeekBar' "$APPEARANCE"; then
+            echo "::error::Appearance settings must not alter the saved terminal zoom."
+            exit 1
+          fi
+          if grep -Eq 'setFontSize\(|fontSizePx|TermuxAppSharedPreferences preferences' "$PROFILE"; then
+            echo "::error::Appearance profile restore must not overwrite the saved terminal zoom."
+            exit 1
+          fi
+          grep -Fq 'TERMUX_APP.KEY_FONTSIZE, safeFontSize, true' "$PREFS"
+          grep -Fq 'mActivity.getPreferences().changeFontSize(increase)' "$CLIENT"
+          grep -Fq 'setTextSize(mActivity.getPreferences().getFontSize())' "$CLIENT"
+          echo "Persistent pinch zoom guards passed."
+
+      - name: Run all unit tests
+        run: ./gradlew --no-daemon --stacktrace clean test
+
+      - name: Run Android release lint
+        run: ./gradlew --no-daemon --stacktrace lintRelease
+
+      - name: Build optimized release APK
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK metadata, ZIP integrity and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/termux-app_0.118.17-apt-android-7-font-zoom-vc133_universal.apk"
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::Expected terminal zoom release APK missing."
+            find app/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          mkdir -p release-dist
+          unzip -tq "$APK"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/zipalign" -c -v 4 "$APK" > release-dist/ZIPALIGN-UNSIGNED.txt
+          "$TOOLS/aapt" dump badging "$APK" > release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='133' versionName='0.118.17'" release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "sdkVersion:'21'" release-dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "targetSdkVersion:'28'" release-dist/APK-BADGING-UNSIGNED.txt
+          if grep -Fq "application-debuggable" release-dist/APK-BADGING-UNSIGNED.txt; then
+            echo "::error::Release APK is unexpectedly debuggable."
+            exit 1
+          fi
+          cp "$APK" release-dist/Termux-Persistent-Pinch-Zoom-vc133-unsigned.apk
+          sha256sum release-dist/Termux-Persistent-Pinch-Zoom-vc133-unsigned.apk > release-dist/SHA256-UNSIGNED.txt
+
+      - name: Upload tested APK for isolated V3 signing
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-persistent-pinch-zoom-vc133-tested-unsigned
+          path: release-dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
