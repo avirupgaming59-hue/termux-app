@@ -1,4 +1,4 @@
-name: Sign existing Termux APK (V1 + V2 + V3)
+name: Sign Termux APK with rotated release certificate
 
 on:
   push:
@@ -6,6 +6,8 @@ on:
       - production-hardening
     paths:
       - signing/trigger-v1-v2-v3.txt
+      - signing/recipient-public.pem
+      - .github/workflows/sign-production.yml
   workflow_dispatch:
 
 permissions:
@@ -13,139 +15,212 @@ permissions:
   contents: read
 
 concurrency:
-  group: termux-apk-signing-${{ github.ref }}
+  group: termux-apk-signing-\${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   sign:
-    name: Sign and verify existing release artifact
+    name: Rotate certificate, sign APK and verify V1/V2/V3
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - name: Check signing secrets without exposing values
+      - name: Check existing signer secrets without exposing values
         shell: bash
         env:
-          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          OLD_KEYSTORE_B64: \${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          OLD_PASSWORD_INPUT: \${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -z "${TERMUX_SIGNING_KEYSTORE_BASE64}" || -z "${TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT}" ]]; then
-            echo "::error::Missing required repository Actions secrets."
-            exit 1
-          fi
-          echo "Both signing secrets are present."
+          test -n "$OLD_KEYSTORE_B64" || { echo "::error::Existing signing keystore secret is unavailable; cannot create an update-compatible certificate lineage."; exit 1; }
+          test -n "$OLD_PASSWORD_INPUT" || { echo "::error::Existing signing password secret is unavailable; cannot create an update-compatible certificate lineage."; exit 1; }
+          echo "Existing signer credentials are configured."
 
-
-      - name: Locate latest successful production build for this branch
-        id: release-run
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          RUN_JSON="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow production-release.yml --branch "$GITHUB_REF_NAME" --status success --limit 10 --json databaseId,headSha,createdAt)"
-          RUN_ID="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].databaseId // empty')"
-          BUILD_SHA="$(printf '%s' "$RUN_JSON" | jq -r 'sort_by(.createdAt) | reverse | .[0].headSha // empty')"
-          if [[ -z "$RUN_ID" || -z "$BUILD_SHA" ]]; then
-            echo "::error::No successful production build is available to sign."
-            exit 1
-          fi
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "build_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
-          echo "Signing latest validated build $BUILD_SHA from run $RUN_ID."
-
-      - name: Download the exact validated unsigned APK artifact (no rebuild)
-        uses: actions/download-artifact@v6
+      - name: Checkout source and one-time encrypted-key recipient public key
+        uses: actions/checkout@v7
         with:
-          name: termux-0.118.3-arm64-production-unsigned
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.release-run.outputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: input
+          persist-credentials: false
 
-      - name: Set up Android SDK command-line tools
+      - name: Confirm exact successful production build and download its unsigned APK
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          BUILD_RUN_ID="51717230199"
+          EXPECTED_SOURCE_COMMIT="59388bd6e6d9d70f5a97c05337e335f2b797edfe"
+          RUN_JSON="$(gh run view "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha,status,conclusion)"
+          ACTUAL_SHA="$(printf '%s' "$RUN_JSON" | jq -r '.headSha')"
+          STATUS="$(printf '%s' "$RUN_JSON" | jq -r '.status')"
+          CONCLUSION="$(printf '%s' "$RUN_JSON" | jq -r '.conclusion')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SOURCE_COMMIT"
+          test "$STATUS" = "completed"
+          test "$CONCLUSION" = "success"
+          mkdir -p input
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name termux-0.118.3-arm64-production-unsigned --dir input
+          APK="input/Termux-0.118.3-arm64-production-unsigned.apk"
+          test -s "$APK"
+          sha256sum "$APK"
+          echo "Verified successful source build $ACTUAL_SHA."
+
+      - name: Set up Android SDK build tools
         uses: android-actions/setup-android@v4
-        with:
-          packages: ''
 
-      - name: Install Android build-tools for APK signing
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager --install "build-tools;36.0.0"
-          echo "${ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
-
-      - name: Sign with the existing Termux release key (V1 + V2 + V3)
+      - name: Generate new release certificate, rotate lineage, sign and verify
         shell: bash
         env:
-          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          OLD_KEYSTORE_B64: \${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          OLD_PASSWORD_INPUT: \${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
+          sdkmanager --install "build-tools;36.0.0"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          export PATH="$TOOLS:$PATH"
 
-          # Accept either the raw password OR the full Termux-Signing-Key-Info.txt
-          # pasted into the secret. Never print the extracted password.
-          if printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
-            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
+          if printf '%s\n' "$OLD_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            OLD_SIGNING_PASSWORD="$(printf '%s\n' "$OLD_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
           else
-            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT"
+            OLD_SIGNING_PASSWORD="$OLD_PASSWORD_INPUT"
           fi
-          if [[ -z "$TERMUX_EFFECTIVE_SIGNING_PASSWORD" ]]; then
-            echo "::error::The password secret did not contain a readable Password value."
-            exit 1
-          fi
-          export TERMUX_EFFECTIVE_SIGNING_PASSWORD
-          mkdir -p dist "$RUNNER_TEMP/termux-signing"
-          KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
-          printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
+          test -n "$OLD_SIGNING_PASSWORD"
+          export OLD_SIGNING_PASSWORD
+
+          WORK="$RUNNER_TEMP/termux-new-signing"
+          mkdir -p "$WORK" dist key-backup
+          OLD_KEYSTORE="$WORK/old-release.jks"
+          NEW_KEYSTORE="$WORK/Termux-Release-2026.p12"
+          printf '%s' "$OLD_KEYSTORE_B64" | base64 --decode > "$OLD_KEYSTORE"
+          test -s "$OLD_KEYSTORE"
+
+          NEW_SIGNING_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$NEW_SIGNING_PASSWORD"
+          export NEW_SIGNING_PASSWORD
+
+          keytool -genkeypair -v \
+            -keystore "$NEW_KEYSTORE" \
+            -storetype PKCS12 \
+            -storepass "$NEW_SIGNING_PASSWORD" \
+            -keypass "$NEW_SIGNING_PASSWORD" \
+            -alias termux-release-2026 \
+            -keyalg RSA -keysize 4096 -sigalg SHA256withRSA \
+            -validity 10000 \
+            -dname "CN=Termux Release 2026, OU=Android, O=Termux, C=US"
+
+          keytool -exportcert -rfc \
+            -keystore "$NEW_KEYSTORE" \
+            -storetype PKCS12 \
+            -storepass "$NEW_SIGNING_PASSWORD" \
+            -alias termux-release-2026 \
+            -file dist/NEW-RELEASE-CERTIFICATE.pem
+
+          keytool -list -v \
+            -keystore "$OLD_KEYSTORE" \
+            -storepass "$OLD_SIGNING_PASSWORD" \
+            -alias termux-release > "$WORK/old-certificate-info.txt"
+
+          apksigner rotate --out dist/TERMUX-SIGNING-LINEAGE.bin \
+            --old-signer \
+              --ks "$OLD_KEYSTORE" \
+              --ks-key-alias termux-release \
+              --ks-pass env:OLD_SIGNING_PASSWORD \
+              --key-pass env:OLD_SIGNING_PASSWORD \
+            --set-installed-data true \
+            --set-shared-uid true \
+            --set-permission true \
+            --set-rollback false \
+            --set-auth true \
+            --new-signer \
+              --ks "$NEW_KEYSTORE" \
+              --ks-key-alias termux-release-2026 \
+              --ks-pass env:NEW_SIGNING_PASSWORD \
+              --key-pass env:NEW_SIGNING_PASSWORD
 
           INPUT_APK="input/Termux-0.118.3-arm64-production-unsigned.apk"
-          if [[ ! -s "$INPUT_APK" ]]; then
-            echo "::error::Expected unsigned APK was not found in the saved Actions artifact."
-            find input -maxdepth 2 -type f -print
-            exit 1
-          fi
-
-          OUTPUT_APK="dist/Termux-0.118.3-arm64-api30-signed-v1-v2-v3.apk"
+          OUTPUT_APK="dist/Termux-0.118.3-arm64-api30-signed-new-cert.apk"
           apksigner sign \
-            --ks "$KEYSTORE" \
+            --lineage dist/TERMUX-SIGNING-LINEAGE.bin \
+            --rotation-min-sdk-version 28 \
+            --ks "$OLD_KEYSTORE" \
             --ks-key-alias termux-release \
-            --ks-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
-            --key-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --ks-pass env:OLD_SIGNING_PASSWORD \
+            --key-pass env:OLD_SIGNING_PASSWORD \
+            --next-signer \
+            --ks "$NEW_KEYSTORE" \
+            --ks-key-alias termux-release-2026 \
+            --ks-pass env:NEW_SIGNING_PASSWORD \
+            --key-pass env:NEW_SIGNING_PASSWORD \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$OUTPUT_APK" \
             "$INPUT_APK"
 
-          # Android verifies the strongest signature supported by the running OS.
-          # Verify each scheme separately at the API level where it was introduced.
-          apksigner verify --verbose --min-sdk-version 18 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V1.txt
-          apksigner verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V2.txt
-          apksigner verify --verbose --min-sdk-version 28 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V3.txt
-          apksigner verify --verbose --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION.txt
+          apksigner verify --verbose --min-sdk-version 18 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V1.txt 2>&1
+          apksigner verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V2.txt 2>&1
+          apksigner verify --verbose --min-sdk-version 30 --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION-V3.txt 2>&1
+          apksigner verify --verbose --print-certs "$OUTPUT_APK" > dist/SIGNATURE-VERIFICATION.txt 2>&1
 
           grep -Fq "Verified using v1 scheme (JAR signing): true" dist/SIGNATURE-VERIFICATION-V1.txt
           grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/SIGNATURE-VERIFICATION-V2.txt
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION-V3.txt
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/SIGNATURE-VERIFICATION.txt
-          cat dist/SIGNATURE-VERIFICATION.txt
 
-          zipalign -c -v 4 "$OUTPUT_APK"
-          aapt dump badging "$OUTPUT_APK" | grep -F "sdkVersion:'30'"
-          aapt dump badging "$OUTPUT_APK" | grep -F "targetSdkVersion:'28'"
+          zipalign -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-VERIFICATION.txt
+          aapt dump badging "$OUTPUT_APK" > dist/APK-METADATA.txt
+          grep -Fq "sdkVersion:'30'" dist/APK-METADATA.txt
+          grep -Fq "targetSdkVersion:'28'" dist/APK-METADATA.txt
+          if grep -Fq "application-debuggable" dist/APK-METADATA.txt; then
+            echo "::error::Release APK is unexpectedly debuggable."
+            exit 1
+          fi
+
+          CERT_SHA256="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' dist/SIGNATURE-VERIFICATION-V3.txt | tr -d ':')"
+          test -n "$CERT_SHA256"
+          echo "$CERT_SHA256" > dist/NEW-CERTIFICATE-SHA256.txt
           sha256sum "$OUTPUT_APK" > dist/SHA256SUMS.txt
+          echo "New signing certificate SHA-256: $CERT_SHA256"
+          echo "V1/V2/V3 verification, Android API metadata and zip alignment passed."
 
-          rm -f "$KEYSTORE"
-          echo "APK signing and V1/V2/V3 verification completed." > dist/RESULT.txt
+          # Encrypt the new private keystore for the one-time recipient public key.
+          # The public Actions artifact contains ciphertext only; the recipient private key
+          # remains outside GitHub and is not uploaded to the repository.
+          openssl rand -hex 32 > "$WORK/envelope-password.txt"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+            -pass file:"$WORK/envelope-password.txt" \
+            -in "$NEW_KEYSTORE" \
+            -out key-backup/Termux-Release-2026.p12.aes
+          openssl pkeyutl -encrypt \
+            -pubin -inkey signing/recipient-public.pem \
+            -pkeyopt rsa_padding_mode:oaep \
+            -pkeyopt rsa_oaep_md:sha256 \
+            -in "$WORK/envelope-password.txt" \
+            -out key-backup/Termux-Release-2026.envelope-key.rsa
+          cat > key-backup/ENCRYPTED-KEY-README.txt <<'EOF'
+          Encrypted private-key backup for the Termux 0.118.3 certificate rotation.
+          This artifact contains ciphertext only. The one-time recipient private key
+          is not stored in this repository or in GitHub Actions.
+          EOF
 
-      - name: Upload signed APK and verification proof (never upload the key)
+          rm -f "$OLD_KEYSTORE" "$NEW_KEYSTORE" "$WORK/envelope-password.txt"
+          rm -rf "$WORK"
+          unset OLD_PASSWORD_INPUT OLD_KEYSTORE_B64 OLD_SIGNING_PASSWORD NEW_SIGNING_PASSWORD
+          echo "Signing completed. Private keystore was encrypted for private retrieval."
+
+      - name: Upload signed APK and public verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.3-arm64-api30-signed-v1-v2-v3
+          name: termux-0.118.3-arm64-api30-signed-new-certificate
           path: dist/*
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
+
+      - name: Upload encrypted private-key transfer package
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-private-signing-key-encrypted
+          path: key-backup/*
+          if-no-files-found: error
+          retention-days: 1
           compression-level: 0
