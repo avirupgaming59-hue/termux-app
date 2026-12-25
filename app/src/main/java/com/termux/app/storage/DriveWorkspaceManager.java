@@ -254,7 +254,7 @@ public final class DriveWorkspaceManager {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
         String candidate = "Workspace-" + stamp + (incremental ? "-Auto" : "");
         for (int suffix = 1; backups.findFile(candidate) != null; suffix++)
-            candidate = "Workspace-" + stamp + "-" + suffix;
+            candidate = "Workspace-" + stamp + (incremental ? "-Auto-" : "-") + suffix;
         return candidate;
     }
 
