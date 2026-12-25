@@ -72,7 +72,7 @@ public class TerminalCustomizationManagerTest {
             Assert.assertTrue(expected.getMessage().contains("prompt-format"));
         }
         try {
-            TerminalAppearanceManager.validateDisplayName("bad\\nname");
+            TerminalAppearanceManager.validateDisplayName("bad" + ((char) 10) + "name");
             Assert.fail("Line breaks must not be accepted in a display name.");
         } catch (java.io.IOException expected) {
             Assert.assertTrue(expected.getMessage().contains("control"));
