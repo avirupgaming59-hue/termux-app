@@ -5,13 +5,7 @@ on:
     branches:
       - restore-features-vc132
     paths:
-      - 'app/**'
-      - 'terminal-emulator/**'
-      - 'terminal-view/**'
-      - 'termux-shared/**'
-      - 'build.gradle'
-      - 'settings.gradle'
-      - 'gradle.properties'
+      - '.ci/trigger-build'
   workflow_dispatch:
 
 permissions:
