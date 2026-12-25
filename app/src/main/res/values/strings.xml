@@ -347,6 +347,10 @@
     <string name="drive_workspace_notice">Choose a Google Drive folder using Android\'s folder picker. The app uses the access you grant; it never asks for your Google password. Backups are timestamped snapshots. Restore adds files without overwriting existing local files. Google Drive is cloud backup, not a mounted Linux filesystem, so the terminal runs in the local phone/SD workspace.</string>
     <string name="drive_workspace_connect">Connect or change Drive folder</string>
     <string name="drive_workspace_backup">Back up local workspace to Drive</string>
+    <string name="drive_workspace_daily_integrity">Automatically check Drive and local files once per day; back up only mismatches</string>
+    <string name="drive_workspace_daily_scheduled">Automatic daily integrity scan is scheduled.</string>
+    <string name="drive_workspace_daily_waiting">Daily scan is waiting for both Drive and local workspace access.</string>
+    <string name="drive_workspace_daily_disabled">Automatic daily integrity scan is paused.</string>
     <string name="drive_workspace_restore">Restore a Drive snapshot</string>
     <string name="drive_workspace_local_settings">Choose local workspace folder</string>
     <string name="drive_workspace_disconnect">Disconnect Drive folder</string>

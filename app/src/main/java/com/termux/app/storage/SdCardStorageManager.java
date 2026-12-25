@@ -91,6 +91,7 @@ public final class SdCardStorageManager {
             .putString(PREF_WORKSPACE, workspace.getCanonicalPath())
             .putString(PREF_TREE_URI, treeUri.toString())
             .apply();
+        DailyDriveIntegrityScheduler.scheduleIfReady(context);
         return workspace;
     }
 
@@ -133,6 +134,7 @@ public final class SdCardStorageManager {
             }
         }
         preferences(context).edit().clear().apply();
+        DailyDriveIntegrityScheduler.scheduleIfReady(context);
     }
 
     private static SharedPreferences preferences(Context context) {

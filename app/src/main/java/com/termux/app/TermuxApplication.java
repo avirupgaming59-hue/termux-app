@@ -16,6 +16,7 @@ import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.app.storage.DailyDriveIntegrityScheduler;
 
 public class TermuxApplication extends Application {
 
@@ -71,6 +72,9 @@ public class TermuxApplication extends Application {
         if (isTermuxFilesDirectoryAccessible) {
             TermuxShellEnvironment.writeEnvironmentToFile(this);
         }
+
+        // Re-register persisted daily Drive integrity work when the app process starts.
+        DailyDriveIntegrityScheduler.scheduleIfReady(context);
     }
 
     public static void setLogConfig(Context context) {

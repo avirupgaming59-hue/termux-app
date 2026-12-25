@@ -23,6 +23,7 @@ public final class DailyDriveIntegrityScheduler {
     private static final String KEY_ERROR = "last_error";
 
     static final int PERIODIC_JOB_ID = 8417;
+    static final int INITIAL_JOB_ID = 8418;
     static final long PERIOD_MILLIS = TimeUnit.HOURS.toMillis(24);
 
     private DailyDriveIntegrityScheduler() {}
@@ -52,6 +53,7 @@ public final class DailyDriveIntegrityScheduler {
 
         if (!ready) {
             scheduler.cancel(PERIODIC_JOB_ID);
+            scheduler.cancel(INITIAL_JOB_ID);
             return;
         }
 
@@ -64,15 +66,34 @@ public final class DailyDriveIntegrityScheduler {
             .build();
 
         int result = scheduler.schedule(job);
-        if (result != JobScheduler.RESULT_SUCCESS)
+        if (result != JobScheduler.RESULT_SUCCESS) {
             recordFailure(app, "Android could not schedule the daily integrity scan.");
+            return;
+        }
+
+        // Make the first baseline/comparison happen soon after both storage locations
+        // are configured. Subsequent checks are driven by the persisted 24-hour job.
+        if (preferences(app).getLong(KEY_LAST_RUN, 0L) == 0L) {
+            JobInfo initial = new JobInfo.Builder(INITIAL_JOB_ID,
+                    new ComponentName(app, DailyDriveIntegrityJobService.class))
+                .setPersisted(true)
+                .setMinimumLatency(0L)
+                .setOverrideDeadline(TimeUnit.HOURS.toMillis(2))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(TimeUnit.MINUTES.toMillis(15), JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .build();
+            if (scheduler.schedule(initial) != JobScheduler.RESULT_SUCCESS)
+                recordFailure(app, "The first integrity scan could not be queued.");
+        }
     }
 
     public static boolean isScheduled(Context context) {
         JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (scheduler == null) return false;
-        JobInfo pending = scheduler.getPendingJob(PERIODIC_JOB_ID);
-        return pending != null;
+        for (JobInfo pending : scheduler.getAllPendingJobs()) {
+            if (pending.getId() == PERIODIC_JOB_ID) return true;
+        }
+        return false;
     }
 
     static void recordSuccess(Context context, DriveWorkspaceManager.IntegrityResult result) {

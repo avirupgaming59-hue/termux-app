@@ -61,6 +61,7 @@ public final class DriveWorkspaceManager {
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String previous = preferences.getString(TREE, null);
         preferences.edit().putString(TREE, uri.toString()).apply();
+        DailyDriveIntegrityScheduler.scheduleIfReady(context);
         if (previous != null && !previous.equals(uri.toString())) {
             try {
                 context.getContentResolver().releasePersistableUriPermission(Uri.parse(previous),
