@@ -15,3 +15,4 @@ Signing run: 51133379401.
 Exact source commit: 7769bb17afbda4d4d7b638ed4ee9804c6c4a42de.
 Signed APK SHA-256: 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf.
 Retry full defensive audit with bounded ClamAV apt/freshclam network operations; exact signed APK SHA-256 remains 3b0119ee8e005b08a9e8b1894da21264dfcb073d6a68126ad091784b3fccdeaf.
+Audit new rotated-certificate signed Termux 0.118.3 ARM64 API30 APK; signing run 51718972317; source commit 59388bd6e6d9d70f5a97c05337e335f2b797edfe; certificate SHA256 e4e81712cd4d78cc15a3a8e53712fc2a3776e18613d9189eb42fd8fde362ef11.
