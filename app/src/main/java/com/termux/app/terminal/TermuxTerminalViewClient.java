@@ -88,7 +88,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void onCreate() {
         onReloadProperties();
 
-        mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
+        // Resolve and persist the initial font size once. This prevents the fallback default
+        // from being recalculated from display density on later app launches.
+        final int initialFontSize = mActivity.getPreferences().getFontSize();
+        mActivity.getPreferences().setFontSize(initialFontSize);
+        mActivity.getTerminalView().setTextSize(initialFontSize);
         mActivity.getTerminalView().setKeepScreenOn(mActivity.getPreferences().shouldKeepScreenOn());
     }
 
@@ -269,12 +273,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 showUrlSelection();
             } else if (unicodeChar == 'v') {
                 doPaste();
-            } else if (unicodeChar == '+' || e.getUnicodeChar(KeyEvent.META_SHIFT_ON) == '+') {
-                // We also check for the shifted char here since shift may be required to produce '+',
-                // see https://github.com/termux/termux-api/issues/2
-                changeFontSize(true);
-            } else if (unicodeChar == '-') {
-                changeFontSize(false);
+            } else if (unicodeChar == '+' || e.getUnicodeChar(KeyEvent.META_SHIFT_ON) == '+' || unicodeChar == '-') {
+                // Font size is changed only by the two-finger pinch gesture. Do not consume these
+                // characters as font shortcuts; allow them to reach the running shell.
+                return false;
             } else if (unicodeChar >= '1' && unicodeChar <= '9') {
                 int index = unicodeChar - '1';
                 mTermuxTerminalSessionActivityClient.switchToSession(index);
@@ -516,7 +518,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
 
 
-    public void changeFontSize(boolean increase) {
+    private void changeFontSize(boolean increase) {
+        // This method is reached only from onScale(), which is called by the two-finger
+        // ScaleGestureDetector. Keep all other font-size mutations out of this client.
         mActivity.getPreferences().changeFontSize(increase);
         mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
     }
