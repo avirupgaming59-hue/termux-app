@@ -239,7 +239,7 @@ public final class TerminalAppearanceManager {
         for (int i = 0; i < name.length(); i++) {
             char ch = name.charAt(i);
             // Keep Unicode names (including Bengali) but reject controls and prompt syntax.
-            if (Character.isISOControl(ch) || ch == '%' || ch == '\\\\')
+            if (Character.isISOControl(ch) || ch == '%' || ch == 92)
                 throw new IOException("Name cannot contain control characters, backslashes or prompt-format codes.");
         }
         return name;
