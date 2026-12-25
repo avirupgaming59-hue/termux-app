@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: termux-apk-signing-\${{ github.ref }}
+  group: termux-apk-signing-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,8 +27,8 @@ jobs:
       - name: Check existing signer secrets without exposing values
         shell: bash
         env:
-          OLD_KEYSTORE_B64: \${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          OLD_PASSWORD_INPUT: \${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          OLD_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          OLD_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$OLD_KEYSTORE_B64" || { echo "::error::Existing signing keystore secret is unavailable; cannot create an update-compatible certificate lineage."; exit 1; }
@@ -43,7 +43,7 @@ jobs:
       - name: Confirm exact successful production build and download its unsigned APK
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           BUILD_RUN_ID="51717230199"
@@ -69,8 +69,8 @@ jobs:
       - name: Generate new release certificate, rotate lineage, sign and verify
         shell: bash
         env:
-          OLD_KEYSTORE_B64: \${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
-          OLD_PASSWORD_INPUT: \${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+          OLD_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          OLD_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
