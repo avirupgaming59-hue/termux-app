@@ -45,7 +45,8 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 118
+        // Incremented for the December 2026 production release to prevent installer downgrade rejection.
+        versionCode 131
         versionName "0.118.0"
 
         if (appVersionName) versionName = appVersionName
