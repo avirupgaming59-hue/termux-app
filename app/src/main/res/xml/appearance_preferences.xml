@@ -1,0 +1,15 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        app:key="appearance_options"
+        app:title="@string/appearance_category_title">
+
+        <Preference
+            app:key="install_fonts"
+            app:title="@string/install_fonts_title"
+            app:summary="@string/install_fonts_summary"
+            app:fragment="com.termux.app.fragments.settings.InstallFontsPreferencesFragment" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

@@ -204,6 +204,24 @@
                     If it causes screen flickering on your devices, then disable it. (Default)</string>
 
 
+        <!-- Appearance and on-demand Nerd Fonts -->
+        <string name="appearance_preferences_title">Appearance</string>
+        <string name="appearance_preferences_summary">Fonts and terminal appearance</string>
+        <string name="appearance_category_title">Appearance</string>
+        <string name="install_fonts_title">Install Fonts</string>
+        <string name="install_fonts_summary">Browse Nerd Fonts. Only the font you select is downloaded.</string>
+        <string name="nerd_fonts_category_title">Nerd Fonts</string>
+        <string name="nerd_fonts_category_count">Nerd Fonts (%1$d)</string>
+        <string name="nerd_fonts_loading">Loading Nerd Fonts</string>
+        <string name="nerd_fonts_loading_summary">Fetching the latest official font family list…</string>
+        <string name="nerd_fonts_load_failed">Could not load Nerd Fonts</string>
+        <string name="nerd_fonts_retry">Check your connection and tap here to retry.</string>
+        <string name="nerd_font_prime_preview">Prime · AaBbCc 0123456789</string>
+        <string name="nerd_font_installing_title">Installing font</string>
+        <string name="nerd_font_installing_message">Downloading %1$s…</string>
+        <string name="nerd_font_install_success">Font installed. Returning to terminal…</string>
+        <string name="nerd_font_install_failed">The selected font could not be installed. Your previous font was kept.</string>
+
 
     <!-- Termux:API App Preferences -->
     <string name="termux_api_preferences_title">&TERMUX_API_APP_NAME;</string>
