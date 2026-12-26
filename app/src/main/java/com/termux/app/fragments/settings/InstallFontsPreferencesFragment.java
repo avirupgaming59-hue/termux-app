@@ -2,6 +2,7 @@ package com.termux.app.fragments.settings;
 
 import android.app.Activity;
 import android.app.ProgressDialog;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +15,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 
 import com.termux.R;
+import com.termux.app.TermuxActivity;
 
 import org.json.JSONException;
 
@@ -120,12 +122,16 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
 
         worker.execute(() -> {
             try {
-                NerdFontInstaller.downloadAndInstall(activity.getApplicationContext(), font);
+                Context appContext = activity.getApplicationContext();
+                NerdFontInstaller.downloadAndInstall(appContext, font);
                 mainHandler.post(() -> {
                     progress.dismiss();
                     Toast.makeText(activity, R.string.nerd_font_install_success, Toast.LENGTH_LONG).show();
-                    // Settings was opened from the terminal; finishing it returns directly to that session.
+                    // The terminal unregisters its receiver while stopped. Finish Settings first,
+                    // then reload styling after the terminal has resumed and registered it again.
                     activity.finish();
+                    mainHandler.postDelayed(
+                        () -> TermuxActivity.updateTermuxActivityStyling(appContext, true), 700L);
                 });
             } catch (IOException error) {
                 mainHandler.post(() -> {

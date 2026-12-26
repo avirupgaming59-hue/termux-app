@@ -1,10 +1,6 @@
 package com.termux.app.fragments.settings;
 
 import android.content.Context;
-import android.content.Intent;
-
-import com.termux.shared.termux.TermuxConstants;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -119,9 +115,6 @@ final class NerdFontInstaller {
             extractBestMonoFont(archive, candidate);
             replaceTerminalFont(candidate);
 
-            Intent reload = new Intent(TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY.ACTION_RELOAD_STYLE);
-            reload.setPackage(context.getPackageName());
-            context.sendBroadcast(reload);
         } finally {
             if (archive.exists()) archive.delete();
             if (candidate != null && candidate.exists()) candidate.delete();
@@ -191,49 +184,60 @@ final class NerdFontInstaller {
 
     private static void extractBestMonoFont(File archive, File candidate) throws IOException {
         int bestRank = Integer.MAX_VALUE;
-        String bestEntry = null;
         byte[] buffer = new byte[8192];
+        File staged = File.createTempFile("prime-font-stage-", ".tmp", candidate.getParentFile());
 
-        try (FileInputStream fileInput = new FileInputStream(archive);
-             ZipInputStream zip = new ZipInputStream(fileInput)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    zip.closeEntry();
-                    continue;
-                }
+        try {
+            try (FileInputStream fileInput = new FileInputStream(archive);
+                 ZipInputStream zip = new ZipInputStream(fileInput)) {
+                ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null) {
+                    if (entry.isDirectory()) {
+                        zip.closeEntry();
+                        continue;
+                    }
 
-                int rank = fontPriority(entry.getName());
-                if (rank < bestRank) {
-                    long total = 0;
-                    boolean tooLarge = false;
-                    try (FileOutputStream output = new FileOutputStream(candidate, false)) {
-                        int read;
-                        while ((read = zip.read(buffer)) != -1) {
-                            total += read;
-                            if (total > MAX_FONT_BYTES) {
-                                tooLarge = true;
-                                break;
+                    int rank = fontPriority(entry.getName());
+                    if (rank < bestRank) {
+                        long total = 0;
+                        boolean tooLarge = false;
+                        try (FileOutputStream output = new FileOutputStream(staged, false)) {
+                            int read;
+                            while ((read = zip.read(buffer)) != -1) {
+                                total += read;
+                                if (total > MAX_FONT_BYTES) {
+                                    tooLarge = true;
+                                    break;
+                                }
+                                output.write(buffer, 0, read);
                             }
-                            output.write(buffer, 0, read);
+                            output.getFD().sync();
                         }
-                        output.getFD().sync();
-                    }
-                    zip.closeEntry();
+                        zip.closeEntry();
 
-                    if (!tooLarge && isValidFont(candidate)) {
-                        bestRank = rank;
-                        bestEntry = entry.getName();
+                        // Keep the previous best candidate until the higher-priority entry
+                        // has passed both the size bound and the font-signature check.
+                        if (!tooLarge && isValidFont(staged)) {
+                            if (candidate.exists() && !candidate.delete()) {
+                                throw new IOException("Unable to replace the extracted font candidate");
+                            }
+                            if (!staged.renameTo(candidate)) {
+                                throw new IOException("Unable to stage the selected font file");
+                            }
+                            bestRank = rank;
+                        } else {
+                            staged.delete();
+                        }
                     } else {
-                        candidate.delete();
+                        zip.closeEntry();
                     }
-                } else {
-                    zip.closeEntry();
                 }
             }
+        } finally {
+            if (staged.exists()) staged.delete();
         }
 
-        if (bestEntry == null || !candidate.isFile() || candidate.length() == 0L) {
+        if (bestRank == Integer.MAX_VALUE || !candidate.isFile() || candidate.length() == 0L) {
             throw new IOException("No compatible Nerd Font Mono regular font was found in the archive");
         }
     }
