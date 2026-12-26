@@ -225,7 +225,7 @@ jobs:
           - Fetches the current official Nerd Fonts, Google Fonts and developer fonts family catalog.
           - Downloads only the selected font family.
           - Verifies Nerd Fonts archives with official SHA-256 and direct font files against pinned Git blob SHA-1 values.
-          - Installs only fixed-width Nerd Font Mono faces for terminal alignment.
+          - Installs verified fixed-width terminal font files from all three catalogues.
           - Preserves the current terminal font until the replacement font has passed validation.
           - Returns to the terminal and reloads terminal styling after installation.
 

@@ -39,6 +39,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
     private PreferenceCategory googleCategory;
     private PreferenceCategory developerCategory;
     private Preference loadingPreference;
+    private boolean installInProgress;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -77,6 +78,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
         loadingPreference.setSummary(R.string.font_catalog_loading_summary);
         nerdCategory.addPreference(loadingPreference);
 
+        final Context appContext = requireContext().getApplicationContext();
         worker.execute(() -> {
             List<NerdFontInstaller.FontAsset> nerdFonts = new ArrayList<>();
             List<NerdFontInstaller.FontAsset> additionalFonts = new ArrayList<>();
@@ -88,7 +90,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
                 nerdError = error.getMessage();
             }
             try {
-                additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(requireContext().getApplicationContext());
+                additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(appContext);
             } catch (IOException | JSONException error) {
                 additionalError = error.getMessage();
             }
@@ -166,7 +168,8 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
 
     private void installSelectedFont(NerdFontInstaller.FontAsset font) {
         Activity activity = getActivity();
-        if (activity == null || activity.isFinishing()) return;
+        if (activity == null || activity.isFinishing() || installInProgress) return;
+        installInProgress = true;
 
         ProgressDialog progress = new ProgressDialog(activity);
         progress.setTitle(R.string.nerd_font_installing_title);
@@ -189,6 +192,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             } catch (IOException error) {
                 mainHandler.post(() -> {
                     if (progress.isShowing()) progress.dismiss();
+                    installInProgress = false;
                     if (!activity.isFinishing()) {
                         Toast.makeText(activity, R.string.nerd_font_install_failed, Toast.LENGTH_LONG).show();
                     }

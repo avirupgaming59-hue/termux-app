@@ -192,7 +192,10 @@ final class NerdFontInstaller {
             String path = url.getPath();
             return "https".equalsIgnoreCase(url.getProtocol())
                 && "raw.githubusercontent.com".equals(host)
-                && path.matches("/[A-Za-z0-9_.-]+/[A-Fa-f0-9]{40}/[A-Za-z0-9_./%+\\[\\](), -]+");
+                && url.getUserInfo() == null && url.getPort() == -1
+                && url.getQuery() == null && url.getRef() == null
+                && path.matches("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Fa-f0-9]{40}/.+\\.ttf")
+                && !path.contains("/../") && !path.contains("/./") && !path.contains("\\\\");
         } catch (Exception error) {
             return false;
         }

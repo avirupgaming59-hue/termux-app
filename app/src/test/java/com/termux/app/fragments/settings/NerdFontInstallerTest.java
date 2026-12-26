@@ -34,8 +34,14 @@ public class NerdFontInstallerTest {
     public void acceptsOnlyPinnedRawGithubFontUrls() {
         assertTrue(NerdFontInstaller.isTrustedRawFontUrl(
             "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/jetbrainsmono/JetBrainsMono[wght].ttf"));
+        assertTrue(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9/fonts/JetBrainsMono-Regular.ttf"));
+        assertTrue(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Neon.ttf"));
         assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
-            "https://raw.githubusercontent.com.evil.invalid/google/fonts/main/font.ttf"));
+            "https://raw.githubusercontent.com.evil.invalid/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/font.ttf"));
+        assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/../evil.ttf"));
         assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
             "http://raw.githubusercontent.com/google/fonts/main/font.ttf"));
         assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
