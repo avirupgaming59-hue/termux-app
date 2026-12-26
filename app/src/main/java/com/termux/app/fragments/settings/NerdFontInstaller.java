@@ -219,7 +219,7 @@ final class NerdFontInstaller {
                 || !isTrustedRawFontUrl(finalUrl.toString())) {
                 throw new IOException("Font download redirected to an untrusted host");
             }
-            long contentLength = connection.getContentLengthLong();
+            long contentLength = connection.getContentLength();
             if (contentLength > 0L && contentLength != font.size) {
                 throw new IOException("Font file size does not match its pinned source revision");
             }
@@ -271,7 +271,7 @@ final class NerdFontInstaller {
                 throw new IOException("Font download redirected to an untrusted host");
             }
 
-            long contentLength = connection.getContentLengthLong();
+            long contentLength = connection.getContentLength();
             if (contentLength > MAX_ARCHIVE_BYTES) {
                 throw new IOException("Font archive exceeds the safe download limit");
             }
