@@ -21,6 +21,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -42,12 +44,14 @@ final class NerdFontInstaller {
         final String displayName;
         final String downloadUrl;
         final long size;
+        final String sha256;
 
-        FontAsset(String name, String displayName, String downloadUrl, long size) {
+        FontAsset(String name, String displayName, String downloadUrl, long size, String digest) {
             this.name = name;
             this.displayName = displayName;
             this.downloadUrl = downloadUrl;
             this.size = size;
+            this.sha256 = digest.substring("sha256:".length()).toLowerCase(Locale.ROOT);
         }
     }
 
@@ -73,10 +77,14 @@ final class NerdFontInstaller {
                 String name = item.optString("name", "");
                 String url = item.optString("browser_download_url", "");
                 long size = item.optLong("size", 0L);
-                if (!isFontFamilyArchive(name) || !url.startsWith(RELEASE_DOWNLOAD_PREFIX)) continue;
+                String digest = item.optString("digest", "");
+                if (!isFontFamilyArchive(name)
+                    || !url.startsWith(RELEASE_DOWNLOAD_PREFIX)
+                    || size <= 0L || size > MAX_ARCHIVE_BYTES
+                    || !digest.matches("(?i)sha256:[0-9a-f]{64}")) continue;
 
                 String family = name.substring(0, name.length() - 4);
-                fonts.add(new FontAsset(name, formatFamilyName(family), url, size));
+                fonts.add(new FontAsset(name, formatFamilyName(family), url, size, digest));
             }
 
             Collections.sort(fonts, Comparator.comparing(font -> font.displayName.toLowerCase(Locale.ROOT)));
@@ -86,7 +94,7 @@ final class NerdFontInstaller {
         }
     }
 
-    private static boolean isFontFamilyArchive(String name) {
+    static boolean isFontFamilyArchive(String name) {
         if (name == null || !name.matches("[A-Za-z0-9][A-Za-z0-9._+-]*\\.zip")) return false;
         String lower = name.toLowerCase(Locale.ROOT);
         // These are a font-patching utility and a glyph-only package, not terminal text families.
@@ -137,13 +145,33 @@ final class NerdFontInstaller {
             if (response < 200 || response >= 300) {
                 throw new IOException("Font download failed: HTTP " + response);
             }
-            long contentLength = connection.getContentLengthLong();
-            if (contentLength > MAX_ARCHIVE_BYTES) throw new IOException("Font archive exceeds the safe download limit");
 
+            URL finalUrl = connection.getURL();
+            String finalHost = finalUrl.getHost().toLowerCase(Locale.ROOT);
+            if (!"https".equalsIgnoreCase(finalUrl.getProtocol())
+                || !(finalHost.equals("github.com") || finalHost.endsWith(".githubusercontent.com"))) {
+                throw new IOException("Font download redirected to an untrusted host");
+            }
+
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > MAX_ARCHIVE_BYTES) {
+                throw new IOException("Font archive exceeds the safe download limit");
+            }
+            if (contentLength > 0L && contentLength != font.size) {
+                throw new IOException("Font archive size does not match the release catalogue");
+            }
+
+            MessageDigest sha256 = newSha256();
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(destination)) {
-                copyLimited(input, output, MAX_ARCHIVE_BYTES);
+                copyLimited(input, output, MAX_ARCHIVE_BYTES, sha256);
                 output.getFD().sync();
+            }
+
+            String actualDigest = toHex(sha256.digest());
+            if (!actualDigest.equals(font.sha256)) {
+                if (destination.exists()) destination.delete();
+                throw new IOException("Font archive failed SHA-256 verification");
             }
         } finally {
             connection.disconnect();
@@ -173,15 +201,33 @@ final class NerdFontInstaller {
         }
     }
 
-    private static void copyLimited(InputStream input, FileOutputStream output, long limit) throws IOException {
+    private static void copyLimited(InputStream input, FileOutputStream output, long limit,
+                                    MessageDigest digest) throws IOException {
         byte[] buffer = new byte[8192];
-        long total = 0;
+        long total = 0L;
         int read;
         while ((read = input.read(buffer)) != -1) {
             total += read;
             if (total > limit) throw new IOException("Font archive exceeds the safe download limit");
+            digest.update(buffer, 0, read);
             output.write(buffer, 0, read);
         }
+    }
+
+    private static MessageDigest newSha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IOException("SHA-256 is unavailable on this Android runtime", error);
+        }
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) {
+            result.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        }
+        return result.toString();
     }
 
     private static void extractBestMonoFont(File archive, File candidate) throws IOException {
@@ -244,18 +290,18 @@ final class NerdFontInstaller {
         }
     }
 
-    private static int fontPriority(String path) {
+    static int fontPriority(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         if (!(lower.endsWith(".ttf") || lower.endsWith(".otf"))) return Integer.MAX_VALUE;
 
         String fileName = lower.substring(lower.lastIndexOf('/') + 1);
         if (fileName.contains("nerdfontmono-regular.")) return 0;
-        if (fileName.contains("nerdfont-regular.")) return 1;
-        if (fileName.contains("nerdfontmono-")) return 2;
+        // A bold/italic Mono face is still fixed-width; a proportional Nerd Font is not.
+        if (fileName.contains("nerdfontmono-")) return 1;
         return Integer.MAX_VALUE;
     }
 
-    private static boolean isValidFont(File file) throws IOException {
+    static boolean isValidFont(File file) throws IOException {
         if (file == null || !file.isFile() || file.length() < 12L || file.length() > MAX_FONT_BYTES) return false;
         byte[] header = new byte[4];
         try (FileInputStream input = new FileInputStream(file)) {

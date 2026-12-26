@@ -11,6 +11,7 @@ on:
       - .github/workflows/run_tests.yml
       - .github/workflows/gradle-wrapper-validation.yml
       - .github/workflows/dependency-submission.yml
+      - .github/workflows/prime-nerd-fonts-production-release.yml
   pull_request:
     branches:
       - master

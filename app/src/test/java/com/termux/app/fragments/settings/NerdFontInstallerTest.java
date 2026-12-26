@@ -1,0 +1,58 @@
+package com.termux.app.fragments.settings;
+
+import org.junit.Test;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class NerdFontInstallerTest {
+
+    @Test
+    public void onlyOfficialFontFamilyZipArchivesAreListed() {
+        assertTrue(NerdFontInstaller.isFontFamilyArchive("FiraCode.zip"));
+        assertTrue(NerdFontInstaller.isFontFamilyArchive("0xProto.zip"));
+        assertFalse(NerdFontInstaller.isFontFamilyArchive("FiraCode.tar.xz"));
+        assertFalse(NerdFontInstaller.isFontFamilyArchive("FontPatcher.zip"));
+        assertFalse(NerdFontInstaller.isFontFamilyArchive("NerdFontsSymbolsOnly.zip"));
+        assertFalse(NerdFontInstaller.isFontFamilyArchive("../FiraCode.zip"));
+    }
+
+    @Test
+    public void onlyMonospacedNerdFontsCanBeSelectedForTerminalUse() {
+        assertEquals(0, NerdFontInstaller.fontPriority("FiraCodeNerdFontMono-Regular.ttf"));
+        assertEquals(1, NerdFontInstaller.fontPriority("FiraCodeNerdFontMono-Bold.ttf"));
+        assertEquals(Integer.MAX_VALUE, NerdFontInstaller.fontPriority("FiraCodeNerdFont-Regular.ttf"));
+        assertEquals(Integer.MAX_VALUE, NerdFontInstaller.fontPriority("README.txt"));
+    }
+
+    @Test
+    public void validatesSupportedTrueTypeAndOpenTypeSignatures() throws IOException {
+        File ttf = createFontFile("prime-test-ttf-", new byte[] {0x00, 0x01, 0x00, 0x00});
+        File otf = createFontFile("prime-test-otf-", new byte[] {0x4f, 0x54, 0x54, 0x4f});
+        File invalid = createFontFile("prime-test-invalid-", new byte[] {0x00, 0x00, 0x00, 0x00});
+        try {
+            assertTrue(NerdFontInstaller.isValidFont(ttf));
+            assertTrue(NerdFontInstaller.isValidFont(otf));
+            assertFalse(NerdFontInstaller.isValidFont(invalid));
+        } finally {
+            ttf.delete();
+            otf.delete();
+            invalid.delete();
+        }
+    }
+
+    private File createFontFile(String prefix, byte[] signature) throws IOException {
+        File file = File.createTempFile(prefix, ".ttf");
+        try (FileOutputStream output = new FileOutputStream(file)) {
+            output.write(signature);
+            output.write(new byte[16]);
+        }
+        return file;
+    }
+
+}

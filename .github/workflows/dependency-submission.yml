@@ -16,6 +16,8 @@ permissions:
 
 jobs:
   dependency-submission:
+    # This fork has GitHub Dependency Graph disabled; submit only from the upstream repo.
+    if: ${{ github.repository == 'termux/termux-app' }}
     runs-on: ubuntu-latest
     steps:
     - name: Checkout sources
