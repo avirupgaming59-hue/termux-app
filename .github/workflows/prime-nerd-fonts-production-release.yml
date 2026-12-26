@@ -168,7 +168,7 @@ jobs:
           Application: Termux
           Package: com.termux
           Version: 0.118.8
-          Version code: 122
+          Version code: 123
           Package variant: apt-android-7
           APK: universal
           Minimum Android API: 21
