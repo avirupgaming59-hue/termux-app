@@ -36,7 +36,7 @@ final class NerdFontInstaller {
     private static final String RAW_GITHUB_PREFIX = "https://raw.githubusercontent.com/";
     private static final int MAX_FONT_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
-    private static final long MAX_ARCHIVE_BYTES = 100L * 1024L * 1024L;
+    private static final long MAX_ARCHIVE_BYTES = 700L * 1024L * 1024L;
     private static final long MAX_FONT_BYTES = 64L * 1024L * 1024L;
 
     private NerdFontInstaller() { }
@@ -96,7 +96,7 @@ final class NerdFontInstaller {
                 String digest = item.optString("digest", "");
                 if (!isFontFamilyArchive(name)
                     || !url.startsWith(RELEASE_DOWNLOAD_PREFIX)
-                    || size <= 0L || size > MAX_ARCHIVE_BYTES
+                    || !isSafeArchiveSize(size)
                     || !digest.matches("(?i)sha256:[0-9a-f]{64}")) continue;
 
                 String family = name.substring(0, name.length() - 4);
@@ -108,6 +108,10 @@ final class NerdFontInstaller {
         } finally {
             connection.disconnect();
         }
+    }
+
+    static boolean isSafeArchiveSize(long size) {
+        return size > 0L && size <= MAX_ARCHIVE_BYTES;
     }
 
     static boolean isFontFamilyArchive(String name) {

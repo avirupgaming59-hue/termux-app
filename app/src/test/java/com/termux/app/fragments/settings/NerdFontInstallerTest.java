@@ -13,6 +13,15 @@ import static org.junit.Assert.assertTrue;
 public class NerdFontInstallerTest {
 
     @Test
+    public void acceptsLargeOfficialFontArchivesWithinTheStreamingLimit() {
+        assertTrue(NerdFontInstaller.isSafeArchiveSize(620005730L));
+        assertTrue(NerdFontInstaller.isSafeArchiveSize(700L * 1024L * 1024L));
+        assertFalse(NerdFontInstaller.isSafeArchiveSize(700L * 1024L * 1024L + 1L));
+        assertFalse(NerdFontInstaller.isSafeArchiveSize(0L));
+        assertFalse(NerdFontInstaller.isSafeArchiveSize(-1L));
+    }
+
+    @Test
     public void onlyOfficialFontFamilyZipArchivesAreListed() {
         assertTrue(NerdFontInstaller.isFontFamilyArchive("FiraCode.zip"));
         assertTrue(NerdFontInstaller.isFontFamilyArchive("0xProto.zip"));
