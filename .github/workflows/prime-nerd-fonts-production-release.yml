@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-prime-font-catalog-production-v0-118-8
+  group: termux-prime-font-catalog-production-v0-118-8-api21-final
   cancel-in-progress: false
 
 jobs:
