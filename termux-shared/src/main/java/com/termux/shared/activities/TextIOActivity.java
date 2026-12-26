@@ -233,6 +233,7 @@ public class TextIOActivity extends AppCompatActivity {
     }
 
     @Override
+    @SuppressLint("MissingSuperCall")
     public void onBackPressed() {
         confirm();
     }
