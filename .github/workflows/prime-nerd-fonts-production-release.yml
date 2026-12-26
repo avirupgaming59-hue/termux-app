@@ -124,6 +124,9 @@ jobs:
             exit 1
           fi
 
+          # apksigner reads env:TERMUX_EFFECTIVE_SIGNING_PASSWORD from its child process.
+          export TERMUX_EFFECTIVE_SIGNING_PASSWORD
+
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
