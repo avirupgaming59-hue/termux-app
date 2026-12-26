@@ -1,6 +1,8 @@
 package com.termux.app.fragments.settings;
 
 import android.content.Context;
+
+import com.termux.shared.termux.TermuxConstants;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
