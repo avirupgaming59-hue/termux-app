@@ -1,0 +1,252 @@
+name: Prime Nerd Fonts production build and signed release
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - .github/workflows/prime-nerd-fonts-production-release.yml
+      - app/**
+      - termux-shared/**
+      - terminal-emulator/**
+      - terminal-view/**
+      - build.gradle
+      - settings.gradle
+      - gradle.properties
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: termux-prime-nerd-fonts-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    name: Test, lint, build, sign and verify production APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TERMUX_PACKAGE_VARIANT: apt-android-7
+      TERMUX_APP_VERSION_NAME: "0.118.5"
+      TERMUX_APK_VERSION_TAG: "0.118.5-apt-android-7-prime-nerd-fonts"
+      TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
+      RELEASE_TAG: "v0.118.5-prime-nerd-fonts.1"
+      EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Temurin JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Android SDK and Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;36.0.0
+
+      - name: Check production signing secrets without exposing values
+        shell: bash
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_KEYSTORE" || -z "$SIGNING_PASSWORD" ]]; then
+            echo "::error::Required Termux production signing secrets are not configured."
+            exit 1
+          fi
+          echo "Production signing secret presence check passed."
+
+      - name: Run unit tests, Android lint and production release build
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace clean test lintRelease assembleRelease
+
+      - name: Validate non-debuggable release APK identity and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK="app/build/outputs/apk/release/termux-app_0.118.5-apt-android-7-prime-nerd-fonts_universal.apk"
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::Expected universal release APK was not created."
+            find app/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          mkdir -p dist
+          unzip -tq "$APK"
+          "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
+          "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
+          if grep -Fq "application-debuggable" dist/APK-BADGING-UNSIGNED.txt; then
+            echo "::error::Release APK is unexpectedly debuggable."
+            exit 1
+          fi
+          echo "Release APK metadata, archive integrity and alignment passed."
+
+      - name: Sign with existing Termux production key and verify V1, V2 and V3
+        shell: bash
+        env:
+          TERMUX_SIGNING_KEYSTORE_BASE64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p "$RUNNER_TEMP/termux-signing"
+          KEYSTORE="$RUNNER_TEMP/termux-signing/Termux-Release-Key.jks"
+          trap 'rm -f "$KEYSTORE"; unset TERMUX_EFFECTIVE_SIGNING_PASSWORD || true' EXIT
+
+          if printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$(printf '%s\n' "$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
+          else
+            TERMUX_EFFECTIVE_SIGNING_PASSWORD="$TERMUX_SIGNING_KEYSTORE_PASSWORD_INPUT"
+          fi
+          if [[ -z "$TERMUX_EFFECTIVE_SIGNING_PASSWORD" ]]; then
+            echo "::error::Signing password secret is empty or malformed."
+            exit 1
+          fi
+
+          printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.5-apt-android-7-prime-nerd-fonts_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk"
+          test -s "$INPUT_APK"
+
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias termux-release \
+            --ks-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --key-pass env:TERMUX_EFFECTIVE_SIGNING_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUTPUT_APK" \
+            "$INPUT_APK"
+
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 18 --print-certs "$OUTPUT_APK" > dist/VERIFY-V1.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 24 --print-certs "$OUTPUT_APK" > dist/VERIFY-V2.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --min-sdk-version 28 --print-certs "$OUTPUT_APK" > dist/VERIFY-V3.txt 2>&1
+          "$TOOLS/apksigner" verify --verbose --print-certs "$OUTPUT_APK" > dist/VERIFY-DEFAULT.txt 2>&1
+
+          grep -Fq "Verified using v1 scheme (JAR signing): true" dist/VERIFY-V1.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" dist/VERIFY-V2.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" dist/VERIFY-V3.txt
+          grep -Fqi "$EXPECTED_CERT_SHA256" dist/VERIFY-V1.txt
+
+          "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
+          "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
+          if grep -Fq "application-debuggable" dist/APK-BADGING-SIGNED.txt; then
+            echo "::error::Signed release APK is unexpectedly debuggable."
+            exit 1
+          fi
+          unzip -tq "$OUTPUT_APK"
+          sha256sum "$OUTPUT_APK" > dist/SHA256SUMS.txt
+
+          cat > dist/SIGNING-INFO.txt <<EOF
+          Application: Termux
+          Package: com.termux
+          Version: 0.118.5
+          Version code: 120
+          Package variant: apt-android-7
+          APK: universal
+          Minimum Android API: 21
+          Target Android API: 28
+          Source commit: $GITHUB_SHA
+          APK Signature Scheme V1: independently verified
+          APK Signature Scheme V2: independently verified
+          APK Signature Scheme V3: independently verified
+          Signing certificate SHA-256: $EXPECTED_CERT_SHA256
+          ZIP alignment and archive integrity: verified
+          Debuggable: false
+          Unit tests: passed
+          Android lint: passed
+          Private signing keystore: not included
+          Physical-device test: not performed by CI
+          EOF
+          echo "Signed APK and all signature schemes verified."
+
+      - name: Upload signed APK and verification evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-0.118.5-prime-nerd-fonts-signed
+          path: |
+            dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk
+            dist/SHA256SUMS.txt
+            dist/SIGNING-INFO.txt
+            dist/VERIFY-V1.txt
+            dist/VERIFY-V2.txt
+            dist/VERIFY-V3.txt
+            dist/VERIFY-DEFAULT.txt
+            dist/ZIPALIGN-SIGNED.txt
+            dist/APK-BADGING-SIGNED.txt
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publish direct signed APK release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release tag $RELEASE_TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+          cat > dist/RELEASE-NOTES.md <<'EOF'
+          ## Termux 0.118.5 — Prime Nerd Fonts
+
+          This production release adds the on-demand Nerd Fonts catalog under Settings → Appearance → Install Fonts.
+
+          ### Font installer safeguards
+          - Fetches the current official Nerd Fonts family catalog.
+          - Downloads only the selected font family.
+          - Verifies each font archive against the SHA-256 digest published by the official GitHub release API.
+          - Installs only fixed-width Nerd Font Mono faces for terminal alignment.
+          - Preserves the current terminal font until the replacement font has passed validation.
+          - Returns to the terminal and reloads terminal styling after installation.
+
+          ### Build and signing
+          Unit tests, Android lint, release APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1/V2/V3 were checked by CI. The signing certificate fingerprint is included in SIGNING-INFO.txt.
+
+          Physical-device testing has not been performed by CI. Back up Termux data before installing; Android requires an update APK to use the same signing certificate as the installed app.
+          EOF
+
+          gh release create "$RELEASE_TAG" \
+            dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk \
+            dist/SHA256SUMS.txt \
+            dist/SIGNING-INFO.txt \
+            dist/VERIFY-V1.txt \
+            dist/VERIFY-V2.txt \
+            dist/VERIFY-V3.txt \
+            dist/VERIFY-DEFAULT.txt \
+            dist/ZIPALIGN-SIGNED.txt \
+            dist/APK-BADGING-SIGNED.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Termux 0.118.5 — Prime Nerd Fonts (signed)" \
+            --notes-file dist/RELEASE-NOTES.md
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
