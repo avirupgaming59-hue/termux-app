@@ -236,6 +236,7 @@ public class TextIOActivity extends AppCompatActivity {
     @SuppressLint("MissingSuperCall")
     public void onBackPressed() {
         confirm();
+        super.onBackPressed();
     }
 
     /** Confirm current text and send it back to calling {@link Activity}. */

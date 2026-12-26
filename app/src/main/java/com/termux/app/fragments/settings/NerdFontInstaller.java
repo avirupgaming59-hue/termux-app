@@ -211,7 +211,8 @@ final class NerdFontInstaller {
             }
             URL finalUrl = connection.getURL();
             if (!"https".equalsIgnoreCase(finalUrl.getProtocol())
-                || !"raw.githubusercontent.com".equalsIgnoreCase(finalUrl.getHost())) {
+                || !"raw.githubusercontent.com".equalsIgnoreCase(finalUrl.getHost())
+                || !isTrustedRawFontUrl(finalUrl.toString())) {
                 throw new IOException("Font download redirected to an untrusted host");
             }
             long contentLength = connection.getContentLengthLong();
