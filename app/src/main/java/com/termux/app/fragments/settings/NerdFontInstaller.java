@@ -33,6 +33,8 @@ final class NerdFontInstaller {
         "https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest";
     private static final String RELEASE_DOWNLOAD_PREFIX =
         "https://github.com/ryanoasis/nerd-fonts/releases/download/";
+    private static final String RAW_GITHUB_PREFIX = "https://raw.githubusercontent.com/";
+    private static final int MAX_FONT_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final long MAX_ARCHIVE_BYTES = 100L * 1024L * 1024L;
     private static final long MAX_FONT_BYTES = 64L * 1024L * 1024L;
@@ -42,16 +44,30 @@ final class NerdFontInstaller {
     static final class FontAsset {
         final String name;
         final String displayName;
+        final String source;
+        final String filename;
         final String downloadUrl;
         final long size;
-        final String sha256;
+        final String checksum;
+        final String checksumType;
+        final boolean archive;
 
         FontAsset(String name, String displayName, String downloadUrl, long size, String digest) {
+            this(name, displayName, "Nerd Fonts", name, downloadUrl, size,
+                digest.substring("sha256:".length()).toLowerCase(Locale.ROOT), "sha256", true);
+        }
+
+        FontAsset(String name, String displayName, String source, String filename,
+                  String downloadUrl, long size, String checksum, String checksumType, boolean archive) {
             this.name = name;
             this.displayName = displayName;
+            this.source = source;
+            this.filename = filename;
             this.downloadUrl = downloadUrl;
             this.size = size;
-            this.sha256 = digest.substring("sha256:".length()).toLowerCase(Locale.ROOT);
+            this.checksum = checksum.toLowerCase(Locale.ROOT);
+            this.checksumType = checksumType;
+            this.archive = archive;
         }
     }
 
@@ -117,17 +133,111 @@ final class NerdFontInstaller {
     static void downloadAndInstall(Context context, FontAsset font) throws IOException {
         if (context == null || font == null) throw new IOException("Invalid font selection");
 
-        File archive = new File(context.getCacheDir(), "nerd-font-" + UUID.randomUUID() + ".zip");
+        File downloaded = new File(context.getCacheDir(),
+            "prime-font-" + UUID.randomUUID() + (font.archive ? ".zip" : ".ttf"));
         File candidate = null;
         try {
-            downloadArchive(font, archive);
-            candidate = File.createTempFile("prime-nerd-font-", ".tmp", context.getCacheDir());
-            extractBestMonoFont(archive, candidate);
+            if (font.archive) {
+                downloadArchive(font, downloaded);
+                candidate = File.createTempFile("prime-nerd-font-", ".tmp", context.getCacheDir());
+                extractBestMonoFont(downloaded, candidate);
+            } else {
+                downloadDirectFont(font, downloaded);
+                candidate = downloaded;
+            }
+            if (!isValidFont(candidate)) throw new IOException("Downloaded font did not pass validation");
             replaceTerminalFont(candidate);
-
         } finally {
-            if (archive.exists()) archive.delete();
-            if (candidate != null && candidate.exists()) candidate.delete();
+            if (downloaded.exists()) downloaded.delete();
+            if (candidate != null && candidate.exists() && !candidate.equals(downloaded)) candidate.delete();
+        }
+    }
+
+    static List<FontAsset> loadAdditionalFontCatalog(Context context) throws IOException, JSONException {
+        if (context == null) throw new IOException("Application context is unavailable");
+        byte[] data;
+        try (InputStream input = context.getAssets().open("prime-font-catalog.json")) {
+            data = readLimited(input, MAX_FONT_CATALOG_BYTES);
+        }
+        JSONObject root = new JSONObject(new String(data, "UTF-8"));
+        JSONArray fonts = root.optJSONArray("fonts");
+        if (fonts == null) throw new IOException("Additional font catalogue is invalid");
+
+        List<FontAsset> result = new ArrayList<>();
+        for (int i = 0; i < fonts.length(); i++) {
+            JSONObject item = fonts.optJSONObject(i);
+            if (item == null) continue;
+            String source = item.optString("source", "");
+            String name = item.optString("name", "");
+            String filename = item.optString("filename", "");
+            String url = item.optString("url", "");
+            long size = item.optLong("size", 0L);
+            String checksum = item.optString("checksum", "");
+            String checksumType = item.optString("checksumType", "");
+            if (!(source.equals("Google Fonts") || source.equals("Developer Fonts"))
+                || name.isEmpty() || filename.isEmpty() || size < 12L || size > MAX_FONT_BYTES
+                || !checksum.matches("(?i)[0-9a-f]{40}")
+                || !checksumType.equals("git-blob-sha1")
+                || !isTrustedRawFontUrl(url)) continue;
+            result.add(new FontAsset(name, name, source, filename, url, size, checksum, checksumType, false));
+        }
+        return result;
+    }
+
+    static boolean isTrustedRawFontUrl(String value) {
+        if (value == null || !value.startsWith(RAW_GITHUB_PREFIX)) return false;
+        try {
+            URL url = new URL(value);
+            String host = url.getHost().toLowerCase(Locale.ROOT);
+            String path = url.getPath();
+            return "https".equalsIgnoreCase(url.getProtocol())
+                && "raw.githubusercontent.com".equals(host)
+                && path.matches("/[A-Za-z0-9_.-]+/[A-Fa-f0-9]{40}/[A-Za-z0-9_./%+\\[\\](), -]+");
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    private static void downloadDirectFont(FontAsset font, File destination) throws IOException {
+        if (!isTrustedRawFontUrl(font.downloadUrl)) throw new IOException("Untrusted font source URL");
+        HttpURLConnection connection = openConnection(new URL(font.downloadUrl));
+        try {
+            int response = connection.getResponseCode();
+            if (response < 200 || response >= 300) {
+                throw new IOException("Font download failed: HTTP " + response);
+            }
+            URL finalUrl = connection.getURL();
+            if (!"https".equalsIgnoreCase(finalUrl.getProtocol())
+                || !"raw.githubusercontent.com".equalsIgnoreCase(finalUrl.getHost())) {
+                throw new IOException("Font download redirected to an untrusted host");
+            }
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > 0L && contentLength != font.size) {
+                throw new IOException("Font file size does not match its pinned source revision");
+            }
+            MessageDigest gitSha1 = newGitBlobDigest(font.size);
+            try (InputStream input = connection.getInputStream();
+                 FileOutputStream output = new FileOutputStream(destination)) {
+                copyLimited(input, output, MAX_FONT_BYTES, gitSha1);
+                output.getFD().sync();
+            }
+            if (!toHex(gitSha1.digest()).equals(font.checksum)) {
+                destination.delete();
+                throw new IOException("Font failed pinned Git source integrity verification");
+            }
+            if (!isValidFont(destination)) throw new IOException("Downloaded file is not a supported TTF/OTF font");
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static MessageDigest newGitBlobDigest(long size) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            digest.update(("blob " + size + "\0").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            return digest;
+        } catch (NoSuchAlgorithmException error) {
+            throw new IOException("Git SHA-1 verification is unavailable", error);
         }
     }
 
@@ -169,7 +279,7 @@ final class NerdFontInstaller {
             }
 
             String actualDigest = toHex(sha256.digest());
-            if (!actualDigest.equals(font.sha256)) {
+            if (!actualDigest.equals(font.checksum)) {
                 if (destination.exists()) destination.delete();
                 throw new IOException("Font archive failed SHA-256 verification");
             }
@@ -208,7 +318,7 @@ final class NerdFontInstaller {
         int read;
         while ((read = input.read(buffer)) != -1) {
             total += read;
-            if (total > limit) throw new IOException("Font archive exceeds the safe download limit");
+            if (total > limit) throw new IOException("Download exceeds the safe file size limit");
             digest.update(buffer, 0, read);
             output.write(buffer, 0, read);
         }

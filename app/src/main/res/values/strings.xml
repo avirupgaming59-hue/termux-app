@@ -209,11 +209,22 @@
         <string name="appearance_preferences_summary">Fonts and terminal appearance</string>
         <string name="appearance_category_title">Appearance</string>
         <string name="install_fonts_title">Install Fonts</string>
-        <string name="install_fonts_summary">Browse Nerd Fonts. Only the font you select is downloaded.</string>
+        <string name="install_fonts_summary">Browse Nerd Fonts, Google Fonts and developer fonts. Only the selected font is downloaded.</string>
         <string name="nerd_fonts_category_title">Nerd Fonts</string>
+
+        <string name="google_fonts_category_title">Google Fonts</string>
+        <string name="google_fonts_category_count">Google Fonts (%1$d)</string>
+        <string name="developer_fonts_category_title">Developer Fonts</string>
+        <string name="developer_fonts_category_count">Developer Fonts (%1$d)</string>
+        <string name="font_catalog_loading">Loading font catalogues</string>
+        <string name="font_catalog_loading_summary">Loading Nerd Fonts, Google Fonts and developer typefaces…</string>
+        <string name="font_catalog_unavailable">Font catalogue unavailable. Tap to retry.</string>
+        <string name="google_fonts_unavailable">Google Fonts unavailable</string>
+        <string name="developer_fonts_unavailable">Developer Fonts unavailable</string>
+
         <string name="nerd_fonts_category_count">Nerd Fonts (%1$d)</string>
         <string name="nerd_fonts_loading">Loading Nerd Fonts</string>
-        <string name="nerd_fonts_loading_summary">Fetching the latest official font family list…</string>
+        <string name="nerd_fonts_loading_summary">Fetching the latest Nerd Fonts list and the pinned Google/developer font catalogues…</string>
         <string name="nerd_fonts_load_failed">Could not load Nerd Fonts</string>
         <string name="nerd_fonts_retry">Check your connection and tap here to retry.</string>
         <string name="nerd_font_prime_preview">Prime · AaBbCc 0123456789</string>

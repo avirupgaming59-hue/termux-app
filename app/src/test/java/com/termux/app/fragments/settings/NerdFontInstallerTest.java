@@ -31,6 +31,18 @@ public class NerdFontInstallerTest {
     }
 
     @Test
+    public void acceptsOnlyPinnedRawGithubFontUrls() {
+        assertTrue(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/jetbrainsmono/JetBrainsMono[wght].ttf"));
+        assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://raw.githubusercontent.com.evil.invalid/google/fonts/main/font.ttf"));
+        assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
+            "http://raw.githubusercontent.com/google/fonts/main/font.ttf"));
+        assertFalse(NerdFontInstaller.isTrustedRawFontUrl(
+            "https://example.com/font.ttf"));
+    }
+
+    @Test
     public void validatesSupportedTrueTypeAndOpenTypeSignatures() throws IOException {
         File ttf = createFontFile("prime-test-ttf-", new byte[] {0x00, 0x01, 0x00, 0x00});
         File otf = createFontFile("prime-test-otf-", new byte[] {0x4f, 0x54, 0x54, 0x4f});

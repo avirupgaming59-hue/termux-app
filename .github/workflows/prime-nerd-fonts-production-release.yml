@@ -1,12 +1,13 @@
-name: Prime Nerd Fonts production build and signed release
+name: Prime Font Catalog production build and signed release
 
 on:
   push:
     branches:
       - master
     paths:
-      - .github/workflows/prime-nerd-fonts-production-release.yml
+      - .github/workflows/prime-font-catalog-production-release.yml
       - app/**
+      - .github/workflows/prime-nerd-fonts-production-release.yml
       - termux-shared/**
       - terminal-emulator/**
       - terminal-view/**
@@ -20,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-prime-nerd-fonts-production
+  group: termux-prime-font-catalog-production
   cancel-in-progress: false
 
 jobs:
@@ -33,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.5"
-      TERMUX_APK_VERSION_TAG: "0.118.5-apt-android-7-prime-nerd-fonts"
+      TERMUX_APP_VERSION_NAME: "0.118.6"
+      TERMUX_APK_VERSION_TAG: "0.118.6-apt-android-7-prime-font-catalog"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.5-prime-nerd-fonts.1"
+      RELEASE_TAG: "v0.118.6-prime-font-catalog.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -81,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.5-apt-android-7-prime-nerd-fonts_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.6-apt-android-7-prime-font-catalog_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -91,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='121' versionName='0.118.6'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           if grep -Fq "application-debuggable" dist/APK-BADGING-UNSIGNED.txt; then
@@ -126,8 +127,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.5-apt-android-7-prime-nerd-fonts_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.6-apt-android-7-prime-font-catalog_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.6-Prime-Font-Catalog-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -153,7 +154,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='120' versionName='0.118.5'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='121' versionName='0.118.6'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           if grep -Fq "application-debuggable" dist/APK-BADGING-SIGNED.txt; then
@@ -166,8 +167,8 @@ jobs:
           cat > dist/SIGNING-INFO.txt <<EOF
           Application: Termux
           Package: com.termux
-          Version: 0.118.5
-          Version code: 120
+          Version: 0.118.6
+          Version code: 121
           Package variant: apt-android-7
           APK: universal
           Minimum Android API: 21
@@ -189,9 +190,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.5-prime-nerd-fonts-signed
+          name: termux-0.118.6-prime-font-catalog-signed
           path: |
-            dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.6-Prime-Font-Catalog-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -216,14 +217,14 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.5 — Prime Nerd Fonts
+          ## Termux 0.118.6 — Prime Font Catalog
 
-          This production release adds the on-demand Nerd Fonts catalog under Settings → Appearance → Install Fonts.
+          This production release adds the on-demand Nerd Fonts, Google Fonts and developer fonts catalog under Settings → Appearance → Install Fonts.
 
           ### Font installer safeguards
-          - Fetches the current official Nerd Fonts family catalog.
+          - Fetches the current official Nerd Fonts, Google Fonts and developer fonts family catalog.
           - Downloads only the selected font family.
-          - Verifies each font archive against the SHA-256 digest published by the official GitHub release API.
+          - Verifies Nerd Fonts archives with official SHA-256 and direct font files against pinned Git blob SHA-1 values.
           - Installs only fixed-width Nerd Font Mono faces for terminal alignment.
           - Preserves the current terminal font until the replacement font has passed validation.
           - Returns to the terminal and reloads terminal styling after installation.
@@ -235,7 +236,7 @@ jobs:
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.5-Prime-Nerd-Fonts-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.6-Prime-Font-Catalog-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -246,7 +247,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.5 — Prime Nerd Fonts (signed)" \
+            --title "Termux 0.118.6 — Prime Font Catalog (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

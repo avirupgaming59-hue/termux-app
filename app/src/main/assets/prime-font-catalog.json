@@ -1,0 +1,622 @@
+{
+  "manifestVersion": 1,
+  "googleFontsCommit": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+  "developerFontSources": [
+    {
+      "repository": "JetBrains/JetBrainsMono",
+      "commit": "cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9"
+    },
+    {
+      "repository": "microsoft/cascadia-code",
+      "commit": "56bcca3f2c1e4cb19458954f0e2bb4635960df91"
+    },
+    {
+      "repository": "source-foundry/Hack",
+      "commit": "b47d21f808fbf4784565feccde2213ef2af924b3"
+    },
+    {
+      "repository": "githubnext/monaspace",
+      "commit": "f31794b6e9e65698a062262e2f826f679dcb7070"
+    },
+    {
+      "repository": "arrowtype/recursive",
+      "commit": "5f4be025122d72d4710267e959128e8986ebe435"
+    }
+  ],
+  "fonts": [
+    {
+      "source": "Google Fonts",
+      "name": "Anonymous Pro",
+      "filename": "AnonymousPro-Regular.ttf",
+      "size": 158100,
+      "checksum": "7b83f30f3839ad3d9032eb71a0acbd0a4a04e98f",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/anonymouspro/AnonymousPro-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Azeret Mono",
+      "filename": "AzeretMono[wght].ttf",
+      "size": 106092,
+      "checksum": "105c12bf6068e656b2ad374e21645857e24dad78",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/azeretmono/AzeretMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "B612 Mono",
+      "filename": "B612Mono-Regular.ttf",
+      "size": 140292,
+      "checksum": "32bbdeee5fe56a706c9ed7655e1ac0234eefa0d5",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/b612mono/B612Mono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Chivo Mono",
+      "filename": "ChivoMono[wght].ttf",
+      "size": 123880,
+      "checksum": "4adcb2908841a8eb16a846bba8fac98e67d74d7e",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/chivomono/ChivoMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Courier Prime",
+      "filename": "CourierPrime-Regular.ttf",
+      "size": 71188,
+      "checksum": "2a0f8bde9778bb8c7b3a0ca5d4b4fb041737ef1a",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courierprime/CourierPrime-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Cousine",
+      "filename": "Cousine-Regular.ttf",
+      "size": 296856,
+      "checksum": "e01ff6f05338a180c65ebadb5617f732d941e961",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cousine/Cousine-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Cutive Mono",
+      "filename": "CutiveMono-Regular.ttf",
+      "size": 80004,
+      "checksum": "dd7c2474d901c22fa035c586c9a92d1b9e51b8a8",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cutivemono/CutiveMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Datatype",
+      "filename": "Datatype[wdth,wght].ttf",
+      "size": 4201224,
+      "checksum": "2c9a8d09c96fe275c9f234acdcc9484ab4197ff9",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/datatype/Datatype[wdth,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Digital Numbers",
+      "filename": "DigitalNumbers-Regular.ttf",
+      "size": 20984,
+      "checksum": "d6017caef77c8df2a3e05473c7e4f1bade486f06",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/digitalnumbers/DigitalNumbers-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "DM Mono",
+      "filename": "DMMono-Regular.ttf",
+      "size": 49744,
+      "checksum": "1cdda9146d31e5dfb28cf299548b73f502142ccc",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono/DMMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Fira Code",
+      "filename": "FiraCode[wght].ttf",
+      "size": 260364,
+      "checksum": "83f2b3875f734f135154f18bb4f13d4075186927",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firacode/FiraCode[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Fira Mono",
+      "filename": "FiraMono-Regular.ttf",
+      "size": 174596,
+      "checksum": "558bb75d35fdf1e6105142bd6e7de1193f1feff7",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/firamono/FiraMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Fragment Mono",
+      "filename": "FragmentMono-Regular.ttf",
+      "size": 125368,
+      "checksum": "863b0ccaeb7f21afefe8a3476ad0eddddde516c7",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fragmentmono/FragmentMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Fragment Mono SC",
+      "filename": "FragmentMonoSC-Regular.ttf",
+      "size": 119716,
+      "checksum": "e95ef248d4ccfc1921a04a519ae1966bf1bd9bcc",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fragmentmonosc/FragmentMonoSC-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Geist Mono",
+      "filename": "GeistMono[wght].ttf",
+      "size": 171948,
+      "checksum": "173867dce0580ea751e4b9c558740d34f20ce549",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/geistmono/GeistMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Google Sans Code",
+      "filename": "GoogleSansCode[wght].ttf",
+      "size": 126224,
+      "checksum": "4b63b009b1f32a2ad99b38790d1e8e87ae7d89df",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/googlesanscode/GoogleSansCode[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Hibur Mono",
+      "filename": "HiburMono-Regular.ttf",
+      "size": 210352,
+      "checksum": "36a5ab3d32b418bd925fd178795a2973386d624b",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/hiburmono/HiburMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "IBM Plex Mono",
+      "filename": "IBMPlexMono-Regular.ttf",
+      "size": 135580,
+      "checksum": "0c9770d5183ba60dc4350d3e011b782a320761ae",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ibmplexmono/IBMPlexMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Inconsolata",
+      "filename": "Inconsolata[wdth,wght].ttf",
+      "size": 347180,
+      "checksum": "94747bd08d6314fa643f0bfbdf2ab70fd02f7aec",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/inconsolata/Inconsolata[wdth,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Intel One Mono",
+      "filename": "IntelOneMono-Regular.ttf",
+      "size": 125144,
+      "checksum": "f06c22383054f3e4f0bdc5d3984811b85f9da2f4",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/intelonemono/IntelOneMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Iosevka Charon",
+      "filename": "IosevkaCharon-Regular.ttf",
+      "size": 1379508,
+      "checksum": "2e52bfc89b2c314f56d4b34d8dc5fb71f253c51d",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/iosevkacharon/IosevkaCharon-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Iosevka Charon Mono",
+      "filename": "IosevkaCharonMono-Regular.ttf",
+      "size": 1461020,
+      "checksum": "e05c3848b3d9fef8ec69d7cc68eb701bf762d7d5",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/iosevkacharonmono/IosevkaCharonMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "JetBrains Mono",
+      "filename": "JetBrainsMono[wght].ttf",
+      "size": 187208,
+      "checksum": "aa310be8b717fe3774f9444dd89d5f4101cc6d10",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/jetbrainsmono/JetBrainsMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Lekton",
+      "filename": "Lekton-Regular.ttf",
+      "size": 114320,
+      "checksum": "e971ecaa5963e8a094c914e52a6aa5f0e550be1b",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lekton/Lekton-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Libertinus Mono",
+      "filename": "LibertinusMono-Regular.ttf",
+      "size": 153480,
+      "checksum": "dd3bb81d182db5707f16e9c50c9eeb241cd1f5e3",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/libertinusmono/LibertinusMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Lilex",
+      "filename": "Lilex[wght].ttf",
+      "size": 229100,
+      "checksum": "78b07d8bfe4506d7d6e1478368324d99b88788d1",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lilex/Lilex[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "LXGW WenKai Mono TC",
+      "filename": "LXGWWenKaiMonoTC-Regular.ttf",
+      "size": 13122932,
+      "checksum": "667c8f44bed79f72a4bd83393d14e1f509c31b7f",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lxgwwenkaimonotc/LXGWWenKaiMonoTC-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "M PLUS 1 Code",
+      "filename": "MPLUS1Code[wght].ttf",
+      "size": 3933000,
+      "checksum": "9135b5fa00ea59ac8a02eabf3448c266019fd4ee",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/mplus1code/MPLUS1Code[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "M PLUS Code Latin",
+      "filename": "MPLUSCodeLatin[wdth,wght].ttf",
+      "size": 133076,
+      "checksum": "cf11bdac1be83ebc083b37037c4803a34b81183b",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/mpluscodelatin/MPLUSCodeLatin[wdth,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Martian Mono",
+      "filename": "MartianMono[wdth,wght].ttf",
+      "size": 148460,
+      "checksum": "1dbec63b6d3a76f0eb2d63f3a6f921efbe66769c",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/martianmono/MartianMono[wdth,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Nanum Gothic Coding",
+      "filename": "NanumGothicCoding-Regular.ttf",
+      "size": 2315852,
+      "checksum": "9346104092819297f6adb86b00f627fe571a8a91",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/nanumgothiccoding/NanumGothicCoding-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Noto Sans Mono",
+      "filename": "NotoSansMono[wdth,wght].ttf",
+      "size": 1708408,
+      "checksum": "07ecc66508b893f34f09d20951039ac9c136f3b5",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/notosansmono/NotoSansMono[wdth,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Nova Mono",
+      "filename": "NovaMono.ttf",
+      "size": 302380,
+      "checksum": "cb2b5817c88f78276cfe74bc3a36cca298957f9a",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/novamono/NovaMono.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Overpass Mono",
+      "filename": "OverpassMono[wght].ttf",
+      "size": 258800,
+      "checksum": "a117fca9d13e3e6d71fad7a4bbf4afa02e3465dd",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/overpassmono/OverpassMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Oxygen Mono",
+      "filename": "OxygenMono-Regular.ttf",
+      "size": 68940,
+      "checksum": "64c165c923ee63752b39b22f6c4c055ea77040f9",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/oxygenmono/OxygenMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "PT Mono",
+      "filename": "PTM55FT.ttf",
+      "size": 185912,
+      "checksum": "f580123617dbf5c57488185920a8184fa64bf780",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/ptmono/PTM55FT.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Red Hat Mono",
+      "filename": "RedHatMono[wght].ttf",
+      "size": 68356,
+      "checksum": "03eead3630fbc4a1260d24ddd38e5cf7740c04b7",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/redhatmono/RedHatMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Reddit Mono",
+      "filename": "RedditMono[wght].ttf",
+      "size": 203908,
+      "checksum": "0817775a43cc79603dcfe680db1f3f3d35c715d8",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/redditmono/RedditMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Roboto Mono",
+      "filename": "RobotoMono[wght].ttf",
+      "size": 183700,
+      "checksum": "f21d1d716bce3cc756bc618d32be71ce6f733f81",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/robotomono/RobotoMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Rubik Mono One",
+      "filename": "RubikMonoOne-Regular.ttf",
+      "size": 141088,
+      "checksum": "1923947b912685017b6f8ddcca5766f322d89c29",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rubikmonoone/RubikMonoOne-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Share Tech Mono",
+      "filename": "ShareTechMono-Regular.ttf",
+      "size": 43272,
+      "checksum": "1611474a4cc94c3cb51664597cae92a6f3c68857",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sharetechmono/ShareTechMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Sixtyfour",
+      "filename": "Sixtyfour[BLED,SCAN].ttf",
+      "size": 71536,
+      "checksum": "32985b4486ba627ad9b044be33b6d801b2d6d171",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sixtyfour/Sixtyfour[BLED,SCAN].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Sono",
+      "filename": "Sono[MONO,wght].ttf",
+      "size": 154620,
+      "checksum": "df01d931cb6b5faf50ca23c82765715960e49c4b",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sono/Sono[MONO,wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Sometype Mono",
+      "filename": "SometypeMono[wght].ttf",
+      "size": 64308,
+      "checksum": "cc4576588053bd4a2f1ec0295032ce0b54aaa08a",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sometypemono/SometypeMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Source Code Pro",
+      "filename": "SourceCodePro[wght].ttf",
+      "size": 212340,
+      "checksum": "4d668281b3b2c6d699b5569e49bd60121152125f",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sourcecodepro/SourceCodePro[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Space Mono",
+      "filename": "SpaceMono-Regular.ttf",
+      "size": 99356,
+      "checksum": "1cfa3653dc8ddb7aa9f4ef1c9c581e9516137e6e",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/spacemono/SpaceMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Spline Sans Mono",
+      "filename": "SplineSansMono[wght].ttf",
+      "size": 118744,
+      "checksum": "41f36d3500e0f4b559fc56b31d5fb4718b78690c",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/splinesansmono/SplineSansMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Syne Mono",
+      "filename": "SyneMono-Regular.ttf",
+      "size": 72240,
+      "checksum": "4f8b48a8485989423d172d2b51f9cc6d3d381efc",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/synemono/SyneMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Ubuntu Mono",
+      "filename": "UbuntuMono-Regular.ttf",
+      "size": 205748,
+      "checksum": "fdd309d716629f4e5339d5e5508225ed857a3ede",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ufl/ubuntumono/UbuntuMono-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Ubuntu Sans Mono",
+      "filename": "UbuntuSansMono[wght].ttf",
+      "size": 178092,
+      "checksum": "bbc549ff4b434b5703cd6355c772f1f20b773aa9",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ufl/ubuntusansmono/UbuntuSansMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Victor Mono",
+      "filename": "VictorMono[wght].ttf",
+      "size": 194312,
+      "checksum": "ff17e37eb3064a93873a624d4efe7fd64108077f",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/victormono/VictorMono[wght].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "VT323",
+      "filename": "VT323-Regular.ttf",
+      "size": 153116,
+      "checksum": "afa69098f15bf64849d397f133d9467486904053",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/vt323/VT323-Regular.ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Workbench",
+      "filename": "Workbench[BLED,SCAN].ttf",
+      "size": 32472,
+      "checksum": "9277c32f7fc80b533ede112fa5155bbf97b43e34",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/workbench/Workbench[BLED,SCAN].ttf"
+    },
+    {
+      "source": "Google Fonts",
+      "name": "Xanh Mono",
+      "filename": "XanhMono-Regular.ttf",
+      "size": 59924,
+      "checksum": "becda032b5594c6335fb1599eb904914ed46b563",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/xanhmono/XanhMono-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "JetBrains Mono (Official)",
+      "filename": "JetBrainsMono-Regular.ttf",
+      "size": 273900,
+      "checksum": "dff66cc50702c75abd025dcf49f62a4dcc2d72de",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9/fonts/ttf/JetBrainsMono-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Cascadia Code",
+      "filename": "CascadiaCode_VTT.ttf",
+      "size": 1627628,
+      "checksum": "af8592a5955c905087728390a6515b3bc3b8bf74",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/microsoft/cascadia-code/56bcca3f2c1e4cb19458954f0e2bb4635960df91/sources/vtt_data/CascadiaCode_VTT.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Hack",
+      "filename": "Hack-Regular.ttf",
+      "size": 309408,
+      "checksum": "92a90cb06e0535afa79f6cba26ceece15a7f7959",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/source-foundry/Hack/b47d21f808fbf4784565feccde2213ef2af924b3/build/ttf/Hack-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Monaspace Argon",
+      "filename": "MonaspaceArgonFrozen-Regular.ttf",
+      "size": 730736,
+      "checksum": "95e29819312c9b7503a8fdf5693236a64720bffd",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Monaspace%20Argon/MonaspaceArgonFrozen-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Monaspace Krypton",
+      "filename": "MonaspaceKryptonFrozen-Regular.ttf",
+      "size": 670084,
+      "checksum": "08bedcef6a7d3efb3dd2f2223d84fa4727269a61",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Monaspace%20Krypton/MonaspaceKryptonFrozen-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Monaspace Neon",
+      "filename": "MonaspaceNeonFrozen-Regular.ttf",
+      "size": 740308,
+      "checksum": "160c430215937e5fa43d3d2a2c39665cf07295d8",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Monaspace%20Neon/MonaspaceNeonFrozen-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Monaspace Radon",
+      "filename": "MonaspaceRadonFrozen-Regular.ttf",
+      "size": 982732,
+      "checksum": "00587eb80667b02c84b2cdcf04ebcacfb32ce3b6",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Monaspace%20Radon/MonaspaceRadonFrozen-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Monaspace Xenon",
+      "filename": "MonaspaceXenonFrozen-Regular.ttf",
+      "size": 819104,
+      "checksum": "df0cbd0e35faa5da651328a331d76ec87333f1a1",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/fonts/Frozen%20Fonts/Monaspace%20Xenon/MonaspaceXenonFrozen-Regular.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Recursive Mono Linear",
+      "filename": "RecMonoLinear-Regular-1.085.ttf",
+      "size": 478020,
+      "checksum": "ba6baffb3604132c5d4bcaf785a46fbdb9230718",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/arrowtype/recursive/5f4be025122d72d4710267e959128e8986ebe435/fonts/ArrowType-Recursive-1.085/Recursive_Code/RecMonoLinear/RecMonoLinear-Regular-1.085.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Recursive Mono Casual",
+      "filename": "RecMonoCasual-Regular-1.085.ttf",
+      "size": 483004,
+      "checksum": "2ae620faf85d6b0e05960a8a2de6f967e19b0239",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/arrowtype/recursive/5f4be025122d72d4710267e959128e8986ebe435/fonts/ArrowType-Recursive-1.085/Recursive_Code/RecMonoCasual/RecMonoCasual-Regular-1.085.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Recursive Mono Duotone",
+      "filename": "RecMonoDuotone-Regular-1.085.ttf",
+      "size": 478036,
+      "checksum": "1cfb18fac1ea5583f233bc982d8c0c6c8cf414b8",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/arrowtype/recursive/5f4be025122d72d4710267e959128e8986ebe435/fonts/ArrowType-Recursive-1.085/Recursive_Code/RecMonoDuotone/RecMonoDuotone-Regular-1.085.ttf"
+    },
+    {
+      "source": "Developer Fonts",
+      "name": "Recursive Mono Semicasual",
+      "filename": "RecMonoSemicasual-Regular-1.085.ttf",
+      "size": 494908,
+      "checksum": "e06e3baa91304fc3922432af90d479431ae270d1",
+      "checksumType": "git-blob-sha1",
+      "url": "https://raw.githubusercontent.com/arrowtype/recursive/5f4be025122d72d4710267e959128e8986ebe435/fonts/ArrowType-Recursive-1.085/Recursive_Code/RecMonoSemicasual/RecMonoSemicasual-Regular-1.085.ttf"
+    }
+  ]
+}
