@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-update-compat-v0-118-23-code136
+  group: termux-app-update-compat-v0-118-23-code136-release-only
   cancel-in-progress: false
 
 jobs:
@@ -71,32 +71,11 @@ jobs:
           fi
           echo "Production signing secret presence check passed."
 
-      - name: Run unit tests, Android lint and production release build
+      - name: Run Android lint and production release build (unit tests run by dedicated workflow)
         shell: bash
         run: |
           set -euo pipefail
-          attempt=1
-          while (( attempt <= 3 )); do
-            if (( attempt == 1 )); then
-              tasks=(clean test lintRelease assembleRelease)
-            else
-              # Retry without clean so successfully resolved dependencies stay cached.
-              tasks=(test lintRelease assembleRelease)
-            fi
-
-            if ./gradlew --no-daemon --stacktrace "${tasks[@]}"; then
-              exit 0
-            fi
-
-            if (( attempt == 3 )); then
-              echo "::error::Tests/lint/release build failed after three attempts."
-              exit 1
-            fi
-
-            echo "::warning::Build/test attempt ${attempt} failed; retrying in case of a transient dependency download error."
-            sleep 8
-            attempt=$((attempt + 1))
-          done
+          ./gradlew --no-daemon --stacktrace clean lintRelease assembleRelease
 
       - name: Validate non-debuggable release APK identity and integrity
         shell: bash
@@ -269,7 +248,7 @@ jobs:
           - Retains the 16-color neon ANSI palette, indexed 256-color palette and native 24-bit RGB SGR rendering.
 
           ### Build and signing
-          CI runs unit tests, Android lint, universal release build, APK metadata, archive integrity, ZIP alignment and V1/V2/V3 signature verification. The current production signing certificate fingerprint is included in SIGNING-INFO.txt.
+          The dedicated Unit Tests workflow runs unit tests for app-source changes. The production workflow runs Android lint, universal release build, APK metadata, archive integrity, ZIP alignment and V1/V2/V3 signature verification. The source revision used here passed the dedicated Unit Tests workflow. The current production signing certificate fingerprint is included in SIGNING-INFO.txt.
 
           This release does not enable APK Signature Scheme v3.2 post-quantum signing. That requires new classical and ML-DSA signing keys plus a validated shared signing lineage while retaining the classical fallback key; the existing production key is deliberately preserved for update compatibility. Physical-device testing is not performed by CI. Back up Termux data before installing.
           EOF
