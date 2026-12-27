@@ -46,3 +46,11 @@ Certificate pinning is not applied to GitHub because GitHub release downloads an
 The app remains at target SDK 28 in this release. This is an explicit compatibility boundary, not a claim that target SDK 28 receives every newer target-gated Android security behavior. Termux launches executable Linux userland processes, maintains long-running terminal services, and exposes user-controlled storage; increasing target SDK requires a separate compatibility migration with API-level testing of process execution, background services, storage grants, plugin interoperability, file providers, notifications and boot handling.
 
 This release adds applicable app-process network protections and provider boundary checks without claiming an API 37 target migration is complete. Android 17 target-gated mitigations, including APK Signature Scheme v3.2 hybrid post-quantum signing, require a separately validated signing-lineage and compatibility release. The existing production signing certificate is intentionally preserved for update compatibility. Termux cannot override device-wide Android protections or patch the device OS security level.
+
+
+## Update identity guarantee (0.118.23)
+
+- The Android application ID is explicitly pinned to `com.termux`; the shared-user manifest placeholder remains `com.termux`.
+- Version name is `0.118.23` and version code is `136`, both greater than the previous repository release `0.118.11` / code `126`.
+- The release workflow checks the built APK package name, version name, version code, min SDK and target SDK before signing, then checks the signed APK again.
+- The existing production signing certificate SHA-256 is retained and verified by the signing workflow. Android only accepts an in-place APK update when package identity and signing identity are compatible with the installed app. An installation signed by a different distributor key (for example, a separate official/F-Droid/Play build) cannot be updated with this repository's key; Android will reject that signature mismatch. Back up Termux data before changing distributors.

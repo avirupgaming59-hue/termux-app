@@ -41,10 +41,12 @@ android {
     }
 
     defaultConfig {
+        // Pin the package identity so every update remains an in-place update of com.termux.
+        applicationId "com.termux"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 126
-        versionName "0.118.11"
+        versionCode 136
+        versionName "0.118.23"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
