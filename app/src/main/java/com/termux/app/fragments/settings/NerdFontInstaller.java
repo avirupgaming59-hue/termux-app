@@ -3,6 +3,7 @@ package com.termux.app.fragments.settings;
 import android.content.Context;
 
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.app.security.TermuxSecurityPolicy;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
