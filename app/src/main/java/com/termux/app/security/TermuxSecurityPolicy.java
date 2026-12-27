@@ -19,7 +19,7 @@ public final class TermuxSecurityPolicy {
     private static final int ADVANCED_PROTECTION_API = 36;
     private static final String QUERY_PERMISSION =
         "android.permission.QUERY_ADVANCED_PROTECTION_MODE";
-    private static final String ADVANCED_PROTECTION_SERVICE = "advanced_protection";
+    private static final String ADVANCED_PROTECTION_SERVICE = Context.ADVANCED_PROTECTION_SERVICE;
 
     private TermuxSecurityPolicy() { }
 
