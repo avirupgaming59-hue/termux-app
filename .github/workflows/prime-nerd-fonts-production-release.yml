@@ -75,7 +75,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace clean test lintRelease assembleRelease
+          attempt=1
+          while (( attempt <= 3 )); do
+            if (( attempt == 1 )); then
+              tasks=(clean test lintRelease assembleRelease)
+            else
+              # Retry without clean so successfully resolved dependencies stay cached.
+              tasks=(test lintRelease assembleRelease)
+            fi
+
+            if ./gradlew --no-daemon --stacktrace "${tasks[@]}"; then
+              exit 0
+            fi
+
+            if (( attempt == 3 )); then
+              echo "::error::Tests/lint/release build failed after three attempts."
+              exit 1
+            fi
+
+            echo "::warning::Build/test attempt ${attempt} failed; retrying in case of a transient dependency download error."
+            sleep 8
+            attempt=$((attempt + 1))
+          done
 
       - name: Validate non-debuggable release APK identity and integrity
         shell: bash
