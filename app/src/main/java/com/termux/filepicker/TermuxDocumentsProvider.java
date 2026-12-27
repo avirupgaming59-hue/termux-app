@@ -13,6 +13,7 @@ import android.webkit.MimeTypeMap;
 
 import com.termux.R;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.app.security.TermuxPathSecurity;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -90,8 +91,16 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
     public Cursor queryChildDocuments(String parentDocumentId, String[] projection, String sortOrder) throws FileNotFoundException {
         final MatrixCursor result = new MatrixCursor(projection != null ? projection : DEFAULT_DOCUMENT_PROJECTION);
         final File parent = getFileForDocId(parentDocumentId);
-        for (File file : parent.listFiles()) {
-            includeFile(result, null, file);
+        File[] children = parent.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                try {
+                    TermuxPathSecurity.resolveWithin(child, BASE_DIR);
+                    includeFile(result, null, child);
+                } catch (IOException ignored) {
+                    // Skip symlinks or entries that resolve outside Termux home.
+                }
+            }
         }
         return result;
     }
@@ -117,10 +126,29 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
 
     @Override
     public String createDocument(String parentDocumentId, String mimeType, String displayName) throws FileNotFoundException {
-        File newFile = new File(parentDocumentId, displayName);
+        final File parent = getFileForDocId(parentDocumentId);
+        if (!parent.isDirectory() || displayName == null || displayName.isEmpty()
+            || ".".equals(displayName) || "..".equals(displayName) || displayName.indexOf('/') >= 0) {
+            throw new FileNotFoundException("Invalid parent directory or document name");
+        }
+        File newFile;
+        try {
+            newFile = TermuxPathSecurity.resolveWithin(new File(parent, displayName), BASE_DIR);
+            if (!parent.equals(newFile.getParentFile())) throw new IOException("Document is not a direct child");
+        } catch (IOException error) {
+            FileNotFoundException denied = new FileNotFoundException("Document path escapes Termux home");
+            denied.initCause(error);
+            throw denied;
+        }
         int noConflictId = 2;
         while (newFile.exists()) {
-            newFile = new File(parentDocumentId, displayName + " (" + noConflictId++ + ")");
+            try {
+                newFile = TermuxPathSecurity.resolveWithin(new File(parent, displayName + " (" + noConflictId++ + ")"), BASE_DIR);
+            } catch (IOException error) {
+                FileNotFoundException denied = new FileNotFoundException("Invalid document path");
+                denied.initCause(error);
+                throw denied;
+            }
         }
         try {
             boolean succeeded;
@@ -171,17 +199,17 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
             // through the whole SD card).
             boolean isInsideHome;
             try {
-                isInsideHome = file.getCanonicalPath().startsWith(TermuxConstants.TERMUX_HOME_DIR_PATH);
-            } catch (IOException e) {
+                TermuxPathSecurity.resolveWithin(file, BASE_DIR);
                 isInsideHome = true;
+            } catch (IOException error) {
+                isInsideHome = false;
             }
             if (isInsideHome) {
                 if (file.isDirectory()) {
-                    Collections.addAll(pending, file.listFiles());
-                } else {
-                    if (file.getName().toLowerCase().contains(query)) {
-                        includeFile(result, null, file);
-                    }
+                    File[] children = file.listFiles();
+                    if (children != null) Collections.addAll(pending, children);
+                } else if (file.getName().toLowerCase().contains(query)) {
+                    includeFile(result, null, file);
                 }
             }
         }
@@ -191,7 +219,13 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
 
     @Override
     public boolean isChildDocument(String parentDocumentId, String documentId) {
-        return documentId.startsWith(parentDocumentId);
+        try {
+            File parent = getFileForDocId(parentDocumentId);
+            File child = getFileForDocId(documentId);
+            return parent.isDirectory() && TermuxPathSecurity.isStrictDescendant(child, parent);
+        } catch (IOException error) {
+            return false;
+        }
     }
 
     /**
@@ -208,9 +242,16 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
      * Get the file given a document id (the reverse of {@link #getDocIdForFile(File)}).
      */
     private static File getFileForDocId(String docId) throws FileNotFoundException {
-        final File f = new File(docId);
-        if (!f.exists()) throw new FileNotFoundException(f.getAbsolutePath() + " not found");
-        return f;
+        if (docId == null || docId.isEmpty()) throw new FileNotFoundException("Document identifier is empty");
+        try {
+            File resolved = TermuxPathSecurity.resolveWithin(new File(docId), BASE_DIR);
+            if (!resolved.exists()) throw new FileNotFoundException(resolved.getAbsolutePath() + " not found");
+            return resolved;
+        } catch (IOException error) {
+            FileNotFoundException denied = new FileNotFoundException("Document path is outside Termux home");
+            denied.initCause(error);
+            throw denied;
+        }
     }
 
     private static String getMimeType(File file) {

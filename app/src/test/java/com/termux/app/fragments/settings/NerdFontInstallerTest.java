@@ -95,6 +95,21 @@ public class NerdFontInstallerTest {
     }
 
     @Test
+    public void releaseArchiveRedirectsAreRestrictedToExactGithubHosts() {
+        assertTrue(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl(
+            "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/FiraCode.zip"));
+        assertTrue(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl(
+            "https://release-assets.githubusercontent.com/release/file.zip?token=temporary"));
+        assertTrue(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl(
+            "https://objects.githubusercontent.com/release/file.zip?token=temporary"));
+        assertFalse(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl("https://attacker.githubusercontent.com/file.zip"));
+        assertFalse(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl("http://release-assets.githubusercontent.com/file.zip"));
+        assertFalse(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl("https://release-assets.githubusercontent.com.evil.invalid/file.zip"));
+        assertFalse(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl("https://user@release-assets.githubusercontent.com/file.zip"));
+        assertFalse(NerdFontInstaller.isTrustedNerdFontArchiveRedirectUrl("https://release-assets.githubusercontent.com:8443/file.zip"));
+    }
+
+    @Test
     public void advancedProtectionAllowsOnlyOfficialSha256NerdArchives() {
         NerdFontInstaller.FontAsset nerd = new NerdFontInstaller.FontAsset(
             "FiraCode.zip", "Fira Code",

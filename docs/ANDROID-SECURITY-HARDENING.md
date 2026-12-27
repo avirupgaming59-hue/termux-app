@@ -31,3 +31,18 @@ Android 17 supports APK Signature Scheme v3.2 hybrid post-quantum signing. Enabl
 Network Security Configuration applies to network connections made by the Android app process. It does not reconfigure or block Linux userland network connections started by shell programs; those are controlled by the user and device network stack.
 
 Certificate pinning is not applied to GitHub because GitHub release downloads and raw font assets can be delivered through several infrastructure hosts. Instead, selected font content is validated against its pinned digest. This protects file integrity without hard-coding a fragile CDN certificate.
+
+
+## Additional filesystem-provider hardening (0.118.11)
+
+- Exported file-provider paths are canonicalized before access checks. Directory boundaries use path-separator boundaries rather than raw string prefixes, preventing sibling-prefix and parent-traversal escapes.
+- The external-app opt-in policy is checked for metadata queries as well as file opens.
+- The Termux files and shared-storage roots are the only permitted roots for the TermuxOpen content provider. Symbolic links are resolved before root checks.
+- The Storage Access Framework provider rejects document IDs outside canonical Termux home, rejects separators in new document names, and uses canonical descendant checks for child-document and search operations.
+- Provider path failures are denied rather than treated as inside the permitted directory.
+
+## Android target-SDK migration status
+
+The app remains at target SDK 28 in this release. This is an explicit compatibility boundary, not a claim that target SDK 28 receives every newer target-gated Android security behavior. Termux launches executable Linux userland processes, maintains long-running terminal services, and exposes user-controlled storage; increasing target SDK requires a separate compatibility migration with API-level testing of process execution, background services, storage grants, plugin interoperability, file providers, notifications and boot handling.
+
+This release adds applicable app-process network protections and provider boundary checks without claiming an API 37 target migration is complete. Android 17 target-gated mitigations, including APK Signature Scheme v3.2 hybrid post-quantum signing, require a separately validated signing-lineage and compatibility release. The existing production signing certificate is intentionally preserved for update compatibility. Termux cannot override device-wide Android protections or patch the device OS security level.

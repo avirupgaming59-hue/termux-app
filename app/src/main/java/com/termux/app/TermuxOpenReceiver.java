@@ -20,6 +20,7 @@ import com.termux.shared.net.uri.UriUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.net.uri.UriScheme;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.app.security.TermuxPathSecurity;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -133,9 +134,35 @@ public class TermuxOpenReceiver extends BroadcastReceiver {
             return true;
         }
 
+        private File resolveAllowedFile(@NonNull Uri uri) throws IOException {
+            String rawPath = uri.getPath();
+            if (rawPath == null || rawPath.isEmpty()) throw new IOException("File path is missing");
+            File candidate = new File(rawPath);
+            boolean allowed = false;
+            try {
+                TermuxPathSecurity.resolveWithin(candidate, new File(TermuxConstants.TERMUX_FILES_DIR_PATH));
+                allowed = true;
+            } catch (IOException ignored) { }
+            if (!allowed) {
+                try {
+                    TermuxPathSecurity.resolveWithin(candidate, Environment.getExternalStorageDirectory());
+                    allowed = true;
+                } catch (IOException ignored) { }
+            }
+            if (!allowed) throw new IOException("Path is outside permitted Termux and shared-storage roots");
+            String policyError = TermuxPluginUtils.checkIfAllowExternalAppsPolicyIsViolated(getContext(), LOG_TAG);
+            if (policyError != null) throw new SecurityException(policyError);
+            return candidate.getCanonicalFile();
+        }
+
         @Override
         public Cursor query(@NonNull Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
-            File file = new File(uri.getPath());
+            final File file;
+            try {
+                file = resolveAllowedFile(uri);
+            } catch (IOException error) {
+                throw new SecurityException("Access to this file path is not allowed", error);
+            }
 
             if (projection == null) {
                 projection = new String[]{
@@ -154,7 +181,7 @@ public class TermuxOpenReceiver extends BroadcastReceiver {
                         value = file.getName();
                         break;
                     case MediaStore.MediaColumns.SIZE:
-                        value = (int) file.length();
+                        value = file.length();
                         break;
                     case MediaStore.MediaColumns._ID:
                         value = 1;
@@ -201,35 +228,22 @@ public class TermuxOpenReceiver extends BroadcastReceiver {
 
         @Override
         public ParcelFileDescriptor openFile(@NonNull Uri uri, @NonNull String mode) throws FileNotFoundException {
-            File file = new File(uri.getPath());
+            final File file;
             try {
-                String path = file.getCanonicalPath();
-                String callingPackageName = getCallingPackage();
-                Logger.logDebug(LOG_TAG, "Open file request received from " + callingPackageName + " for \"" + path + "\" with mode \"" + mode + "\"");
-                String storagePath = Environment.getExternalStorageDirectory().getCanonicalPath();
-                // See https://support.google.com/faqs/answer/7496913:
-                if (!(path.startsWith(TermuxConstants.TERMUX_FILES_DIR_PATH) || path.startsWith(storagePath))) {
-                    throw new IllegalArgumentException("Invalid path: " + path);
-                }
-
-                // If TermuxConstants.PROP_ALLOW_EXTERNAL_APPS property to not set to "true", then throw exception
-                String errmsg = TermuxPluginUtils.checkIfAllowExternalAppsPolicyIsViolated(getContext(), LOG_TAG);
-                if (errmsg != null) {
-                    throw new IllegalArgumentException(errmsg);
-                }
-
-                // **DO NOT** allow these files to be modified by ContentProvider exposed to external
-                // apps, since they may silently modify the values for security properties like
-                // TermuxConstants.PROP_ALLOW_EXTERNAL_APPS set by users without their explicit consent.
-                if (TermuxConstants.TERMUX_PROPERTIES_FILE_PATHS_LIST.contains(path) ||
-                    TermuxConstants.TERMUX_FLOAT_PROPERTIES_FILE_PATHS_LIST.contains(path)) {
-                    mode = "r";
-                }
-
-            } catch (IOException e) {
-                throw new IllegalArgumentException(e);
+                file = resolveAllowedFile(uri);
+            } catch (IOException | SecurityException error) {
+                FileNotFoundException denied = new FileNotFoundException("Access to this file path is not allowed");
+                denied.initCause(error);
+                throw denied;
             }
-
+            String path = file.getPath();
+            String callingPackageName = getCallingPackage();
+            Logger.logDebug(LOG_TAG, "Open file request from " + callingPackageName + " path=" + path + " mode=" + mode);
+            // Keep Termux security-property files read-only for external clients.
+            if (TermuxConstants.TERMUX_PROPERTIES_FILE_PATHS_LIST.contains(path) ||
+                TermuxConstants.TERMUX_FLOAT_PROPERTIES_FILE_PATHS_LIST.contains(path)) {
+                mode = "r";
+            }
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode));
         }
     }

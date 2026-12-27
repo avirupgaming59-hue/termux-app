@@ -134,6 +134,21 @@ final class NerdFontInstaller {
         }
     }
 
+    static boolean isTrustedNerdFontArchiveRedirectUrl(String value) {
+        if (value == null) return false;
+        try {
+            URL url = new URL(value);
+            String host = url.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                && url.getUserInfo() == null && url.getPort() == -1
+                && (host.equals("github.com")
+                    || host.equals("release-assets.githubusercontent.com")
+                    || host.equals("objects.githubusercontent.com"));
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
     static boolean isSafeArchiveSize(long size) {
         return size > 0L && size <= MAX_ARCHIVE_BYTES;
     }
@@ -378,10 +393,7 @@ final class NerdFontInstaller {
             }
 
             URL finalUrl = connection.getURL();
-            String finalHost = finalUrl.getHost().toLowerCase(Locale.ROOT);
-            if (!"https".equalsIgnoreCase(finalUrl.getProtocol())
-                || !(finalHost.equals("github.com") || finalHost.equals("release-assets.githubusercontent.com")
-                    || finalHost.equals("objects.githubusercontent.com") || finalHost.endsWith(".githubusercontent.com"))) {
+            if (!isTrustedNerdFontArchiveRedirectUrl(finalUrl.toString())) {
                 throw new IOException("Font download redirected to an untrusted host");
             }
 
