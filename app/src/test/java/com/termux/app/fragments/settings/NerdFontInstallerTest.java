@@ -1,7 +1,5 @@
 package com.termux.app.fragments.settings;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -66,20 +64,24 @@ public class NerdFontInstallerTest {
     }
 
     @Test
-    public void additionalFontUrlsMustMatchPinnedSourceRepositoryAndCommit() throws Exception {
-        JSONArray developers = new JSONArray();
-        developers.put(new JSONObject()
-            .put("repository", "JetBrains/JetBrainsMono")
-            .put("commit", "cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9"));
-        assertTrue(NerdFontInstaller.isTrustedCatalogFontUrlForTest(
-            "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/jetbrainsmono/JetBrainsMono-Regular.ttf",
-            "Google Fonts", "d50d12f162efc7bde4ce60f64b03949c56c9f317", developers));
-        assertTrue(NerdFontInstaller.isTrustedCatalogFontUrlForTest(
-            "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9/fonts/JetBrainsMono-Regular.ttf",
-            "Developer Fonts", "d50d12f162efc7bde4ce60f64b03949c56c9f317", developers));
-        assertFalse(NerdFontInstaller.isTrustedCatalogFontUrlForTest(
-            "https://raw.githubusercontent.com/attacker/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/font.ttf",
-            "Google Fonts", "d50d12f162efc7bde4ce60f64b03949c56c9f317", developers));
+    public void additionalFontUrlsMustMatchPinnedSourceRepositoryAndCommit() {
+        String googleCommit = "d50d12f162efc7bde4ce60f64b03949c56c9f317";
+        String developerCommit = "cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9";
+        String[] developerRepositories = {"JetBrains/JetBrainsMono"};
+        String[] developerCommits = {developerCommit};
+
+        assertTrue(NerdFontInstaller.isTrustedFontSourceCommitForTest(
+            "Google Fonts", "google/fonts", googleCommit, googleCommit,
+            developerRepositories, developerCommits));
+        assertTrue(NerdFontInstaller.isTrustedFontSourceCommitForTest(
+            "Developer Fonts", "JetBrains/JetBrainsMono", developerCommit, googleCommit,
+            developerRepositories, developerCommits));
+        assertFalse(NerdFontInstaller.isTrustedFontSourceCommitForTest(
+            "Google Fonts", "attacker/fonts", googleCommit, googleCommit,
+            developerRepositories, developerCommits));
+        assertFalse(NerdFontInstaller.isTrustedFontSourceCommitForTest(
+            "Developer Fonts", "JetBrains/JetBrainsMono", googleCommit, googleCommit,
+            developerRepositories, developerCommits));
     }
 
     @Test

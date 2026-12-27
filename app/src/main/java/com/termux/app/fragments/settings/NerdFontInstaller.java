@@ -270,27 +270,46 @@ final class NerdFontInstaller {
             String repository = parts[1] + "/" + parts[2];
             String commit = parts[3];
 
-            if ("Google Fonts".equals(source)) {
-                return "google/fonts".equalsIgnoreCase(repository)
-                    && googleFontsCommit.equalsIgnoreCase(commit);
-            }
-            if (!"Developer Fonts".equals(source)) return false;
-
+            String[] pinnedRepositories = new String[developerSources.length()];
+            String[] pinnedCommits = new String[developerSources.length()];
             for (int i = 0; i < developerSources.length(); i++) {
                 JSONObject item = developerSources.optJSONObject(i);
                 if (item == null) continue;
-                if (repository.equalsIgnoreCase(item.optString("repository", ""))
-                    && commit.equalsIgnoreCase(item.optString("commit", ""))) return true;
+                pinnedRepositories[i] = item.optString("repository", "");
+                pinnedCommits[i] = item.optString("commit", "");
             }
-            return false;
+
+            return isTrustedFontSourceCommit(source, repository, commit,
+                googleFontsCommit, pinnedRepositories, pinnedCommits);
         } catch (Exception error) {
             return false;
         }
     }
 
-    static boolean isTrustedCatalogFontUrlForTest(String value, String source,
-                                                   String googleFontsCommit, JSONArray developerSources) {
-        return isTrustedCatalogFontUrl(value, source, googleFontsCommit, developerSources);
+    static boolean isTrustedFontSourceCommit(String source, String repository, String commit,
+                                             String googleFontsCommit, String[] developerRepositories,
+                                             String[] developerCommits) {
+        if (!isGitCommit(commit) || repository == null) return false;
+        if ("Google Fonts".equals(source)) {
+            return "google/fonts".equalsIgnoreCase(repository)
+                && isGitCommit(googleFontsCommit)
+                && googleFontsCommit.equalsIgnoreCase(commit);
+        }
+        if (!"Developer Fonts".equals(source) || developerRepositories == null || developerCommits == null
+            || developerRepositories.length != developerCommits.length) return false;
+
+        for (int i = 0; i < developerRepositories.length; i++) {
+            if (repository.equalsIgnoreCase(developerRepositories[i])
+                && commit.equalsIgnoreCase(developerCommits[i])) return true;
+        }
+        return false;
+    }
+
+    static boolean isTrustedFontSourceCommitForTest(String source, String repository, String commit,
+                                                    String googleFontsCommit, String[] developerRepositories,
+                                                    String[] developerCommits) {
+        return isTrustedFontSourceCommit(source, repository, commit, googleFontsCommit,
+            developerRepositories, developerCommits);
     }
 
     static boolean isAllowedUnderAdvancedProtection(FontAsset font) {
