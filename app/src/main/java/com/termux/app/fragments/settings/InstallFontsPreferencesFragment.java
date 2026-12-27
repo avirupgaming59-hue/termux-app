@@ -16,6 +16,7 @@ import androidx.preference.PreferenceScreen;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.security.TermuxSecurityPolicy;
 
 import org.json.JSONException;
 
@@ -82,6 +83,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
         worker.execute(() -> {
             List<NerdFontInstaller.FontAsset> nerdFonts = new ArrayList<>();
             List<NerdFontInstaller.FontAsset> additionalFonts = new ArrayList<>();
+            boolean advancedProtectionEnabled = TermuxSecurityPolicy.isAdvancedProtectionEnabled(appContext);
             String nerdError = null;
             String additionalError = null;
             try {
@@ -89,15 +91,18 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             } catch (IOException | JSONException error) {
                 nerdError = error.getMessage();
             }
-            try {
-                additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(appContext);
-            } catch (IOException | JSONException error) {
-                additionalError = error.getMessage();
+            if (!advancedProtectionEnabled) {
+                try {
+                    additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(appContext);
+                } catch (IOException | JSONException error) {
+                    additionalError = error.getMessage();
+                }
             }
             final List<NerdFontInstaller.FontAsset> finalNerd = nerdFonts;
             final List<NerdFontInstaller.FontAsset> finalAdditional = additionalFonts;
             final String finalNerdError = nerdError;
             final String finalAdditionalError = additionalError;
+            final boolean finalAdvancedProtectionEnabled = advancedProtectionEnabled;
 
             mainHandler.post(() -> {
                 if (!isAdded()) return;
@@ -120,20 +125,27 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
                     else if ("Developer Fonts".equals(font.source)) developer.add(font);
                 }
 
-                if (!google.isEmpty()) {
-                    googleCategory.setTitle(getString(R.string.google_fonts_category_count, google.size()));
-                    addFontPreferences(googleCategory, google);
+                if (finalAdvancedProtectionEnabled) {
+                    addInformationPreference(googleCategory, R.string.google_fonts_unavailable,
+                        R.string.advanced_protection_font_policy_summary);
+                    addInformationPreference(developerCategory, R.string.developer_fonts_unavailable,
+                        R.string.advanced_protection_font_policy_summary);
                 } else {
-                    addRetryPreference(googleCategory, R.string.google_fonts_unavailable,
-                        finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
-                }
+                    if (!google.isEmpty()) {
+                        googleCategory.setTitle(getString(R.string.google_fonts_category_count, google.size()));
+                        addFontPreferences(googleCategory, google);
+                    } else {
+                        addRetryPreference(googleCategory, R.string.google_fonts_unavailable,
+                            finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
+                    }
 
-                if (!developer.isEmpty()) {
-                    developerCategory.setTitle(getString(R.string.developer_fonts_category_count, developer.size()));
-                    addFontPreferences(developerCategory, developer);
-                } else {
-                    addRetryPreference(developerCategory, R.string.developer_fonts_unavailable,
-                        finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
+                    if (!developer.isEmpty()) {
+                        developerCategory.setTitle(getString(R.string.developer_fonts_category_count, developer.size()));
+                        addFontPreferences(developerCategory, developer);
+                    } else {
+                        addRetryPreference(developerCategory, R.string.developer_fonts_unavailable,
+                            finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
+                    }
                 }
             });
         });
@@ -143,7 +155,8 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
         for (NerdFontInstaller.FontAsset font : fonts) {
             Preference item = new Preference(requireContext());
             item.setTitle(font.displayName);
-            item.setSummary(R.string.nerd_font_prime_preview);
+            item.setSummary(getString(R.string.font_option_summary, font.source,
+                Math.max(1L, (font.size + 1023L) / 1024L)));
             item.setKey("prime_font_" + font.source.replaceAll("[^A-Za-z0-9]", "_")
                 + "_" + font.name.replaceAll("[^A-Za-z0-9]", "_"));
             item.setOnPreferenceClickListener(preference -> {
@@ -152,6 +165,14 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             });
             category.addPreference(item);
         }
+    }
+
+    private void addInformationPreference(PreferenceCategory category, int title, int summary) {
+        Preference information = new Preference(requireContext());
+        information.setTitle(title);
+        information.setSummary(summary);
+        information.setSelectable(false);
+        category.addPreference(information);
     }
 
     private void addRetryPreference(PreferenceCategory category, int title, String summary) {
@@ -189,7 +210,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
                     mainHandler.postDelayed(
                         () -> TermuxActivity.updateTermuxActivityStyling(appContext, true), 700L);
                 });
-            } catch (IOException error) {
+            } catch (IOException | RuntimeException error) {
                 mainHandler.post(() -> {
                     if (progress.isShowing()) progress.dismiss();
                     installInProgress = false;

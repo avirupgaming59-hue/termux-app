@@ -228,6 +228,8 @@
         <string name="nerd_fonts_load_failed">Could not load Nerd Fonts</string>
         <string name="nerd_fonts_retry">Check your connection and tap here to retry.</string>
         <string name="nerd_font_prime_preview">Prime · AaBbCc 0123456789</string>
+        <string name="font_option_summary">Prime preview · %1$s · approximately %2$d KiB</string>
+        <string name="advanced_protection_font_policy_summary">Android Advanced Protection is enabled. Google Fonts and Developer Fonts are hidden; only official Nerd Fonts with a SHA-256 verified release archive can be installed.</string>
         <string name="nerd_font_installing_title">Installing font</string>
         <string name="nerd_font_installing_message">Downloading %1$s…</string>
         <string name="nerd_font_install_success">Font installed. Returning to terminal…</string>

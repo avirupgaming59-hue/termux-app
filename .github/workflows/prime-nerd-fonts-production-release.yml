@@ -1,4 +1,4 @@
-name: NEON FUSION and Prime Font Catalog production build and signed release
+name: Prime Font Catalog Completion and Android Security Hardening production build and signed release
 
 on:
   push:
@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-neon-fusion-font-catalog-production-v0-118-9-api21-final
+  group: termux-font-catalog-security-production-v0-118-10-api21-final
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.9"
-      TERMUX_APK_VERSION_TAG: "0.118.9-apt-android-7-neon-fusion-fonts"
+      TERMUX_APP_VERSION_NAME: "0.118.10"
+      TERMUX_APK_VERSION_TAG: "0.118.10-apt-android-7-font-security"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.9-neon-fusion-fonts.1"
+      RELEASE_TAG: "v0.118.10-font-security.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.9-apt-android-7-neon-fusion-fonts_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.10-apt-android-7-font-security_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -92,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='124' versionName='0.118.9'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='125' versionName='0.118.10'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           if grep -Fq "application-debuggable" dist/APK-BADGING-UNSIGNED.txt; then
@@ -130,8 +130,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.9-apt-android-7-neon-fusion-fonts_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.9-NEON-FUSION-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.10-apt-android-7-font-security_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.10-Font-Security-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -157,7 +157,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='124' versionName='0.118.9'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='125' versionName='0.118.10'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           if grep -Fq "application-debuggable" dist/APK-BADGING-SIGNED.txt; then
@@ -170,8 +170,8 @@ jobs:
           cat > dist/SIGNING-INFO.txt <<EOF
           Application: Termux
           Package: com.termux
-          Version: 0.118.9
-          Version code: 124
+          Version: 0.118.10
+          Version code: 125
           Package variant: apt-android-7
           APK: universal
           Minimum Android API: 21
@@ -193,9 +193,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.9-neon-fusion-signed
+          name: termux-0.118.10-font-security-signed
           path: |
-            dist/Termux-0.118.9-NEON-FUSION-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.10-Font-Security-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -220,26 +220,35 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.9 — NEON FUSION + Prime Font Catalog
+          ## Termux 0.118.10 — Font Catalog Completion + Android Security Hardening
 
-          This production release includes the audited on-demand Nerd Fonts, Google Fonts and Developer Fonts installer, plus the built-in NEON FUSION terminal palette (16 ANSI colors, 256 indexed RGB colors, cool-tinted grayscale, cyan foreground, midnight background and neon-pink cursor).
+          This release completes the on-demand Nerd Fonts, Google Fonts and Developer Fonts installer and adds app-side Android security hardening. The built-in NEON FUSION palette is retained.
 
-          ### Font installer safeguards
-          - Fetches the current official Nerd Fonts, Google Fonts and developer fonts family catalog.
-          - Downloads only the selected font family.
-          - Verifies Nerd Fonts archives with official SHA-256 and direct font files against pinned Git blob SHA-1 values.
-          - Installs verified fixed-width terminal font files from all three catalogues.
-          - Preserves the current terminal font until the replacement font has passed validation.
-          - Returns to the terminal and reloads terminal styling after installation.
+          ### Font installer
+          - Fetches the current official Nerd Fonts release catalogue and the bundled, pinned Google Fonts / Developer Fonts catalogue.
+          - Supports valid terminal TTF and OTF faces. Direct fonts are limited to the exact source repositories and commits pinned in the bundled manifest.
+          - Validates Git blob digests for direct fonts and official release SHA-256 digests for Nerd Font archives.
+          - Validates SFNT table directories, offsets and bounds, glyph metrics, cmap/name records and outline table structure before replacing the current font.
+          - Limits ZIP entry count, selected font size and total expanded bytes to mitigate archive resource exhaustion.
+          - Preserves the installed font until the replacement has passed validation.
 
-          ### NEON FUSION color engine\n- Uses a complete 256-entry indexed RGB palette with neon ANSI base colors.\n- Preserves native 24-bit RGB SGR rendering.\n- Existing user `~/.termux/colors.properties` overrides remain supported.\n\n### Build and signing
-          Unit tests, Android lint, release APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1/V2/V3 were checked by CI. The signing certificate fingerprint is included in SIGNING-INFO.txt.
+          ### Android security
+          - Cleartext HTTP is disabled for the Android app process.
+          - Android 17+ receives ECH-enabled Network Security Configuration. ECH is opportunistic and only works when the networking library and remote server support it; the current HttpURLConnection font downloader does not claim ECH negotiation.
+          - Android Advanced Protection is queried where supported. When active, Google Fonts and Developer Fonts are hidden and only official SHA-256-verified Nerd Font archives are installable.
+          - Existing Android 11 compatibility and the production signing identity are retained.
 
-          Physical-device testing has not been performed by CI. Back up Termux data before installing; Android requires an update APK to use the same signing certificate as the installed app.
+          ### NEON FUSION
+          - Retains the 16-color neon ANSI palette, indexed 256-color palette and native 24-bit RGB SGR rendering.
+
+          ### Build and signing
+          CI runs unit tests, Android lint, universal release build, APK metadata, archive integrity, ZIP alignment and V1/V2/V3 signature verification. The current production signing certificate fingerprint is included in SIGNING-INFO.txt.
+
+          This release does not enable APK Signature Scheme v3.2 post-quantum signing. That requires new classical and ML-DSA signing keys plus a validated shared signing lineage while retaining the classical fallback key; the existing production key is deliberately preserved for update compatibility. Physical-device testing is not performed by CI. Back up Termux data before installing.
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.9-NEON-FUSION-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.10-Font-Security-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -250,7 +259,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.9 — NEON FUSION + Prime Font Catalog (signed)" \
+            --title "Termux 0.118.10 — Font Catalog Completion + Android Security Hardening (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

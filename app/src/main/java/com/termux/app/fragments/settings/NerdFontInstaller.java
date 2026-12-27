@@ -10,15 +10,21 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.RandomAccessFile;
+import java.io.EOFException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import java.util.UUID;
 import java.security.MessageDigest;
@@ -38,6 +44,9 @@ final class NerdFontInstaller {
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final long MAX_ARCHIVE_BYTES = 700L * 1024L * 1024L;
     private static final long MAX_FONT_BYTES = 64L * 1024L * 1024L;
+    private static final int MAX_ARCHIVE_ENTRIES = 20000;
+    private static final long MAX_ARCHIVE_UNCOMPRESSED_BYTES = 1L * 1024L * 1024L * 1024L;
+    private static final int MAX_SFNT_TABLES = 256;
 
     private NerdFontInstaller() { }
 
@@ -95,7 +104,7 @@ final class NerdFontInstaller {
                 long size = item.optLong("size", 0L);
                 String digest = item.optString("digest", "");
                 if (!isFontFamilyArchive(name)
-                    || !url.startsWith(RELEASE_DOWNLOAD_PREFIX)
+                    || !isTrustedNerdFontArchiveUrl(url)
                     || !isSafeArchiveSize(size)
                     || !digest.matches("(?i)sha256:[0-9a-f]{64}")) continue;
 
@@ -107,6 +116,20 @@ final class NerdFontInstaller {
             return fonts;
         } finally {
             connection.disconnect();
+        }
+    }
+
+    static boolean isTrustedNerdFontArchiveUrl(String value) {
+        if (value == null) return false;
+        try {
+            URL url = new URL(value);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                && "github.com".equalsIgnoreCase(url.getHost())
+                && url.getUserInfo() == null && url.getPort() == -1
+                && url.getQuery() == null && url.getRef() == null
+                && url.getPath().matches("/ryanoasis/nerd-fonts/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._+-]+\\.zip");
+        } catch (Exception error) {
+            return false;
         }
     }
 
@@ -136,9 +159,13 @@ final class NerdFontInstaller {
 
     static void downloadAndInstall(Context context, FontAsset font) throws IOException {
         if (context == null || font == null) throw new IOException("Invalid font selection");
+        if (TermuxSecurityPolicy.isAdvancedProtectionEnabled(context)
+            && !isAllowedUnderAdvancedProtection(font)) {
+            throw new IOException("Android Advanced Protection is enabled; only official SHA-256 verified Nerd Fonts can be installed.");
+        }
 
         File downloaded = new File(context.getCacheDir(),
-            "prime-font-" + UUID.randomUUID() + (font.archive ? ".zip" : ".ttf"));
+            "prime-font-" + UUID.randomUUID() + (font.archive ? ".zip" : ".font"));
         File candidate = null;
         try {
             if (font.archive) {
@@ -149,7 +176,7 @@ final class NerdFontInstaller {
                 downloadDirectFont(font, downloaded);
                 candidate = downloaded;
             }
-            if (!isValidFont(candidate)) throw new IOException("Downloaded font did not pass validation");
+            if (!isValidFont(candidate)) throw new IOException("Downloaded font failed OpenType structure validation");
             replaceTerminalFont(candidate);
         } finally {
             if (downloaded.exists()) downloaded.delete();
@@ -163,11 +190,24 @@ final class NerdFontInstaller {
         try (InputStream input = context.getAssets().open("prime-font-catalog.json")) {
             data = readLimited(input, MAX_FONT_CATALOG_BYTES);
         }
+
         JSONObject root = new JSONObject(new String(data, "UTF-8"));
+        if (root.optInt("manifestVersion", -1) != 1) {
+            throw new IOException("Unsupported additional font catalogue version");
+        }
         JSONArray fonts = root.optJSONArray("fonts");
-        if (fonts == null) throw new IOException("Additional font catalogue is invalid");
+        if (fonts == null || fonts.length() > 512) {
+            throw new IOException("Additional font catalogue is invalid or exceeds its entry limit");
+        }
+
+        String googleFontsCommit = root.optString("googleFontsCommit", "");
+        JSONArray developerSources = root.optJSONArray("developerFontSources");
+        if (!isGitCommit(googleFontsCommit) || developerSources == null) {
+            throw new IOException("Pinned font source manifest is incomplete");
+        }
 
         List<FontAsset> result = new ArrayList<>();
+        Set<String> uniqueEntries = new HashSet<>();
         for (int i = 0; i < fonts.length(); i++) {
             JSONObject item = fonts.optJSONObject(i);
             if (item == null) continue;
@@ -179,30 +219,85 @@ final class NerdFontInstaller {
             String checksum = item.optString("checksum", "");
             String checksumType = item.optString("checksumType", "");
             if (!(source.equals("Google Fonts") || source.equals("Developer Fonts"))
-                || name.isEmpty() || filename.isEmpty() || size < 12L || size > MAX_FONT_BYTES
+                || name.trim().isEmpty() || !isSafeFontFilename(filename)
+                || size < 12L || size > MAX_FONT_BYTES
                 || !checksum.matches("(?i)[0-9a-f]{40}")
                 || !checksumType.equals("git-blob-sha1")
-                || !isTrustedRawFontUrl(url)) continue;
+                || !isTrustedCatalogFontUrl(url, source, googleFontsCommit, developerSources)) continue;
+
+            String key = source + ":" + filename.toLowerCase(Locale.ROOT);
+            if (!uniqueEntries.add(key)) continue;
             result.add(new FontAsset(name, name, source, filename, url, size, checksum, checksumType, false));
         }
+        if (result.isEmpty()) throw new IOException("No verified additional fonts were found in the pinned catalogue");
         return result;
+    }
+
+    static boolean isGitCommit(String value) {
+        return value != null && value.matches("(?i)[0-9a-f]{40}");
+    }
+
+    static boolean isSafeFontFilename(String filename) {
+        return filename != null
+            && filename.matches("[A-Za-z0-9][A-Za-z0-9_ .()\\[\\]+-]*\\.(?i:ttf|otf)")
+            && !filename.contains("..") && !filename.contains("/") && !filename.contains("\\\\");
     }
 
     static boolean isTrustedRawFontUrl(String value) {
         if (value == null || !value.startsWith(RAW_GITHUB_PREFIX)) return false;
         try {
             URL url = new URL(value);
-            String host = url.getHost().toLowerCase(Locale.ROOT);
             String path = url.getPath();
             return "https".equalsIgnoreCase(url.getProtocol())
-                && "raw.githubusercontent.com".equals(host)
+                && "raw.githubusercontent.com".equalsIgnoreCase(url.getHost())
                 && url.getUserInfo() == null && url.getPort() == -1
                 && url.getQuery() == null && url.getRef() == null
-                && path.matches("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Fa-f0-9]{40}/.+\\.ttf")
+                && path.matches("/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Fa-f0-9]{40}/.+\\.(?i:ttf|otf)")
                 && !path.contains("/../") && !path.contains("/./") && !path.contains("\\\\");
         } catch (Exception error) {
             return false;
         }
+    }
+
+    private static boolean isTrustedCatalogFontUrl(String value, String source,
+                                                    String googleFontsCommit, JSONArray developerSources) {
+        if (!isTrustedRawFontUrl(value)) return false;
+        try {
+            URL url = new URL(value);
+            String[] parts = url.getPath().split("/", 6);
+            if (parts.length < 6) return false;
+            String repository = parts[1] + "/" + parts[2];
+            String commit = parts[3];
+
+            if ("Google Fonts".equals(source)) {
+                return "google/fonts".equalsIgnoreCase(repository)
+                    && googleFontsCommit.equalsIgnoreCase(commit);
+            }
+            if (!"Developer Fonts".equals(source)) return false;
+
+            for (int i = 0; i < developerSources.length(); i++) {
+                JSONObject item = developerSources.optJSONObject(i);
+                if (item == null) continue;
+                if (repository.equalsIgnoreCase(item.optString("repository", ""))
+                    && commit.equalsIgnoreCase(item.optString("commit", ""))) return true;
+            }
+            return false;
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    static boolean isTrustedCatalogFontUrlForTest(String value, String source,
+                                                   String googleFontsCommit, JSONArray developerSources) {
+        return isTrustedCatalogFontUrl(value, source, googleFontsCommit, developerSources);
+    }
+
+    static boolean isAllowedUnderAdvancedProtection(FontAsset font) {
+        return font != null && font.archive && "Nerd Fonts".equals(font.source)
+            && "sha256".equalsIgnoreCase(font.checksumType)
+            && font.checksum != null && font.checksum.matches("(?i)[0-9a-f]{64}")
+            && isSafeArchiveSize(font.size)
+            && isTrustedNerdFontArchiveUrl(font.downloadUrl);
     }
 
     private static void downloadDirectFont(FontAsset font, File destination) throws IOException {
@@ -251,9 +346,7 @@ final class NerdFontInstaller {
 
     private static void downloadArchive(FontAsset font, File destination) throws IOException {
         URL url = new URL(font.downloadUrl);
-        if (!"https".equalsIgnoreCase(url.getProtocol())
-            || !"github.com".equalsIgnoreCase(url.getHost())
-            || !url.getPath().startsWith("/ryanoasis/nerd-fonts/releases/download/")) {
+        if (!isTrustedNerdFontArchiveUrl(font.downloadUrl)) {
             throw new IOException("Untrusted font download URL");
         }
 
@@ -267,7 +360,8 @@ final class NerdFontInstaller {
             URL finalUrl = connection.getURL();
             String finalHost = finalUrl.getHost().toLowerCase(Locale.ROOT);
             if (!"https".equalsIgnoreCase(finalUrl.getProtocol())
-                || !(finalHost.equals("github.com") || finalHost.endsWith(".githubusercontent.com"))) {
+                || !(finalHost.equals("github.com") || finalHost.equals("release-assets.githubusercontent.com")
+                    || finalHost.equals("objects.githubusercontent.com") || finalHost.endsWith(".githubusercontent.com"))) {
                 throw new IOException("Font download redirected to an untrusted host");
             }
 
@@ -299,9 +393,11 @@ final class NerdFontInstaller {
     private static HttpURLConnection openConnection(URL url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setInstanceFollowRedirects(true);
+        connection.setUseCaches(false);
         connection.setConnectTimeout(20000);
         connection.setReadTimeout(60000);
-        connection.setRequestProperty("User-Agent", "Termux-Prime-Nerd-Font-Installer");
+        connection.setRequestProperty("User-Agent", "Termux-Font-Installer/1.0");
+        connection.setRequestProperty("Accept-Encoding", "identity");
         return connection;
     }
 
@@ -350,6 +446,8 @@ final class NerdFontInstaller {
 
     private static void extractBestMonoFont(File archive, File candidate) throws IOException {
         int bestRank = Integer.MAX_VALUE;
+        int entryCount = 0;
+        long totalUncompressed = 0L;
         byte[] buffer = new byte[8192];
         File staged = File.createTempFile("prime-font-stage-", ".tmp", candidate.getParentFile());
 
@@ -358,31 +456,42 @@ final class NerdFontInstaller {
                  ZipInputStream zip = new ZipInputStream(fileInput)) {
                 ZipEntry entry;
                 while ((entry = zip.getNextEntry()) != null) {
+                    if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                        throw new IOException("Font archive contains too many entries");
+                    }
                     if (entry.isDirectory()) {
                         zip.closeEntry();
                         continue;
                     }
 
                     int rank = fontPriority(entry.getName());
-                    if (rank < bestRank) {
-                        long total = 0;
-                        boolean tooLarge = false;
-                        try (FileOutputStream output = new FileOutputStream(staged, false)) {
-                            int read;
-                            while ((read = zip.read(buffer)) != -1) {
-                                total += read;
-                                if (total > MAX_FONT_BYTES) {
-                                    tooLarge = true;
-                                    break;
-                                }
-                                output.write(buffer, 0, read);
+                    boolean candidateEntry = rank < bestRank;
+                    FileOutputStream output = candidateEntry ? new FileOutputStream(staged, false) : null;
+                    long entryBytes = 0L;
+                    boolean tooLarge = false;
+                    try {
+                        int read;
+                        while ((read = zip.read(buffer)) != -1) {
+                            totalUncompressed += read;
+                            if (totalUncompressed > MAX_ARCHIVE_UNCOMPRESSED_BYTES) {
+                                throw new IOException("Font archive expands beyond the safe extraction limit");
                             }
-                            output.getFD().sync();
+                            if (output != null && !tooLarge) {
+                                entryBytes += read;
+                                if (entryBytes > MAX_FONT_BYTES) {
+                                    tooLarge = true;
+                                } else {
+                                    output.write(buffer, 0, read);
+                                }
+                            }
                         }
-                        zip.closeEntry();
+                        if (output != null) output.getFD().sync();
+                    } finally {
+                        if (output != null) output.close();
+                    }
+                    zip.closeEntry();
 
-                        // Keep the previous best candidate until the higher-priority entry
-                        // has passed both the size bound and the font-signature check.
+                    if (candidateEntry) {
                         if (!tooLarge && isValidFont(staged)) {
                             if (candidate.exists() && !candidate.delete()) {
                                 throw new IOException("Unable to replace the extracted font candidate");
@@ -391,11 +500,9 @@ final class NerdFontInstaller {
                                 throw new IOException("Unable to stage the selected font file");
                             }
                             bestRank = rank;
-                        } else {
-                            staged.delete();
+                        } else if (staged.exists() && !staged.delete()) {
+                            throw new IOException("Unable to discard an invalid extracted font");
                         }
-                    } else {
-                        zip.closeEntry();
                     }
                 }
             }
@@ -421,14 +528,117 @@ final class NerdFontInstaller {
 
     static boolean isValidFont(File file) throws IOException {
         if (file == null || !file.isFile() || file.length() < 12L || file.length() > MAX_FONT_BYTES) return false;
-        byte[] header = new byte[4];
-        try (FileInputStream input = new FileInputStream(file)) {
-            if (input.read(header) != 4) return false;
+
+        try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+            long fileLength = input.length();
+            int signature = input.readInt();
+            if (signature != 0x00010000 && signature != 0x4f54544f
+                && signature != 0x74727565 && signature != 0x74797031) return false;
+
+            int tableCount = input.readUnsignedShort();
+            input.skipBytes(6);
+            if (tableCount < 6 || tableCount > MAX_SFNT_TABLES) return false;
+            long directoryEnd = 12L + tableCount * 16L;
+            if (directoryEnd > fileLength) return false;
+
+            Map<String, long[]> tables = new HashMap<>();
+            for (int i = 0; i < tableCount; i++) {
+                byte[] tagBytes = new byte[4];
+                input.readFully(tagBytes);
+                String tag = new String(tagBytes, java.nio.charset.StandardCharsets.US_ASCII);
+                input.readInt();
+                long offset = readUnsignedInt(input);
+                long length = readUnsignedInt(input);
+                if (length > fileLength || offset > fileLength || length > fileLength - offset) return false;
+                if (length > 0L && offset < directoryEnd) return false;
+                if (tables.put(tag, new long[] {offset, length}) != null) return false;
+            }
+
+            long[] head = tables.get("head");
+            long[] hhea = tables.get("hhea");
+            long[] maxp = tables.get("maxp");
+            long[] hmtx = tables.get("hmtx");
+            long[] cmap = tables.get("cmap");
+            long[] name = tables.get("name");
+            long[] post = tables.get("post");
+            long[] os2 = tables.get("OS/2");
+
+            if (!hasMinimumLength(head, 54L) || !hasMinimumLength(hhea, 36L)
+                || !hasMinimumLength(maxp, 6L) || !hasMinimumLength(hmtx, 4L)
+                || !hasMinimumLength(cmap, 4L) || !hasMinimumLength(name, 6L)
+                || !hasMinimumLength(post, 16L) || !hasMinimumLength(os2, 10L)) return false;
+
+            input.seek(maxp[0] + 4L);
+            int glyphCount = input.readUnsignedShort();
+            input.seek(hhea[0] + 34L);
+            int horizontalMetrics = input.readUnsignedShort();
+            if (glyphCount == 0 || horizontalMetrics == 0 || horizontalMetrics > glyphCount) return false;
+            long requiredHmtxLength = (long) horizontalMetrics * 4L
+                + (long) (glyphCount - horizontalMetrics) * 2L;
+            if (hmtx[1] < requiredHmtxLength) return false;
+
+            input.seek(cmap[0]);
+            if (input.readUnsignedShort() != 0) return false;
+            int cmapCount = input.readUnsignedShort();
+            if (cmapCount == 0 || cmapCount > 128 || 4L + cmapCount * 8L > cmap[1]) return false;
+            for (int i = 0; i < cmapCount; i++) {
+                input.skipBytes(4);
+                long subtableOffset = input.readInt() & 0xffffffffL;
+                if (subtableOffset < 4L + cmapCount * 8L || subtableOffset > cmap[1] - 2L) return false;
+            }
+
+            input.seek(name[0]);
+            int nameVersion = input.readUnsignedShort();
+            int nameCount = input.readUnsignedShort();
+            int stringOffset = input.readUnsignedShort();
+            if ((nameVersion != 0 && nameVersion != 1)
+                || 6L + (long) nameCount * 12L > name[1]
+                || stringOffset > name[1]) return false;
+            for (int i = 0; i < nameCount; i++) {
+                input.skipBytes(8);
+                int stringLength = input.readUnsignedShort();
+                int stringPosition = input.readUnsignedShort();
+                if ((long) stringOffset + stringPosition + stringLength > name[1]) return false;
+            }
+
+            long[] glyf = tables.get("glyf");
+            long[] loca = tables.get("loca");
+            long[] cff = tables.get("CFF ");
+            long[] cff2 = tables.get("CFF2");
+            if (glyf != null) {
+                if (loca == null) return false;
+                input.seek(head[0] + 50L);
+                int locaFormat = input.readShort();
+                if (locaFormat != 0 && locaFormat != 1) return false;
+                long locaEntryBytes = locaFormat == 0 ? 2L : 4L;
+                long requiredLocaLength = ((long) glyphCount + 1L) * locaEntryBytes;
+                if (loca[1] < requiredLocaLength) return false;
+
+                long previousOffset = -1L;
+                for (int i = 0; i <= glyphCount; i++) {
+                    input.seek(loca[0] + i * locaEntryBytes);
+                    long glyphOffset = locaFormat == 0
+                        ? (long) input.readUnsignedShort() * 2L
+                        : readUnsignedInt(input);
+                    if (glyphOffset < previousOffset || glyphOffset > glyf[1]) return false;
+                    previousOffset = glyphOffset;
+                }
+            } else if ((cff == null || cff[1] == 0L) && (cff2 == null || cff2[1] == 0L)) {
+                return false;
+            }
+
+            return true;
+        } catch (EOFException | IndexOutOfBoundsException error) {
+            return false;
         }
-        String magic = String.format(Locale.ROOT, "%02x%02x%02x%02x",
-            header[0] & 0xff, header[1] & 0xff, header[2] & 0xff, header[3] & 0xff);
-        return "00010000".equals(magic) || "4f54544f".equals(magic)
-            || "74727565".equals(magic) || "74797031".equals(magic);
+    }
+
+    private static boolean hasMinimumLength(long[] table, long minimumLength) {
+        return table != null && table[1] >= minimumLength;
+    }
+
+    private static long readUnsignedInt(RandomAccessFile input) throws IOException {
+        return input.readInt() & 0xffffffffL;
     }
 
     private static void replaceTerminalFont(File source) throws IOException {
