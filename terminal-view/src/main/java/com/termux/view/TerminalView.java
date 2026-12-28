@@ -145,6 +145,8 @@ public final class TerminalView extends View {
     private final Rect mBackgroundImageDestination = new Rect();
     private Bitmap mBackgroundImage;
     private int mBackgroundImageRequestId;
+    private Bitmap mWallpaperBitmap;
+    private int mWallpaperDimPercent;
 
     /** The {@link KeyEvent} is generated from a virtual keyboard, like manually with the {@link KeyEvent#KeyEvent(int, int)} constructor. */
     public final static int KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD = KeyCharacterMap.VIRTUAL_KEYBOARD; // -1
@@ -207,11 +209,21 @@ public final class TerminalView extends View {
             }
 
             @Override
+            public void onScaleGestureStarted() {
+                mScaleFactor = 1.0f;
+            }
+
+            @Override
             public boolean onScale(float focusX, float focusY, float scale) {
                 if (mEmulator == null || isSelectingText()) return true;
                 mScaleFactor *= scale;
                 mScaleFactor = mClient.onScale(mScaleFactor);
                 return true;
+            }
+
+            @Override
+            public void onScaleGestureEnded() {
+                mScaleFactor = 1.0f;
             }
 
             @Override
@@ -1045,6 +1057,23 @@ public final class TerminalView extends View {
      * terminal viewport. Scaling to the destination rectangle stretches smaller
      * images and reduces larger images without cropping or leaving side gutters.
      */
+    /**
+     * Install a legacy appearance wallpaper frame behind terminal text.
+     * The image is always scaled to the exact viewport: no cropping or side gutters.
+     * Ownership of the supplied bitmap is transferred to this view.
+     */
+    public void setWallpaperBitmap(@Nullable Bitmap bitmap, int dimPercent, boolean showWholeImage) {
+        Bitmap previous = mWallpaperBitmap;
+        mWallpaperBitmap = bitmap;
+        mWallpaperDimPercent = Math.max(0, Math.min(80, dimPercent));
+        if (previous != null && previous != bitmap && !previous.isRecycled()) previous.recycle();
+        invalidate();
+    }
+
+    public void setWallpaperBitmap(@Nullable Bitmap bitmap) {
+        setWallpaperBitmap(bitmap, 0, true);
+    }
+
     public void setBackgroundImageFile(@Nullable File imageFile) {
         final int requestId = ++mBackgroundImageRequestId;
         if (imageFile == null || !imageFile.isFile()) {
@@ -1102,24 +1131,39 @@ public final class TerminalView extends View {
     }
 
     private void drawBackgroundImage(Canvas canvas) {
-        Bitmap bitmap = mBackgroundImage;
+        Bitmap neonImage = mBackgroundImage;
         int width = getWidth();
         int height = getHeight();
-        if (bitmap == null || bitmap.isRecycled() || width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) return;
 
+        // The image-driven Neon background takes priority over older appearance wallpapers.
+        if (neonImage != null && !neonImage.isRecycled()) {
+            mBackgroundImageDestination.set(0, 0, width, height);
+            canvas.drawBitmap(neonImage, null, mBackgroundImageDestination, mBackgroundImagePaint);
+            mBackgroundImageShadePaint.setColor(Color.argb(46, 5, 1, 18));
+            canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+            return;
+        }
+
+        Bitmap wallpaper = mWallpaperBitmap;
+        if (wallpaper == null || wallpaper.isRecycled()) return;
+        // One deterministic mode: stretch small images and reduce large ones to exact
+        // viewport bounds. No center-crop and no unused side gutters.
         mBackgroundImageDestination.set(0, 0, width, height);
-        canvas.drawBitmap(bitmap, null, mBackgroundImageDestination, mBackgroundImagePaint);
-
-        // A subtle dark violet veil keeps bright artwork from reducing terminal text contrast.
-        mBackgroundImageShadePaint.setColor(Color.argb(46, 5, 1, 18));
-        canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+        canvas.drawBitmap(wallpaper, null, mBackgroundImageDestination, mBackgroundImagePaint);
+        if (mWallpaperDimPercent > 0) {
+            mBackgroundImageShadePaint.setColor(Color.BLACK);
+            mBackgroundImageShadePaint.setAlpha(Math.round(mWallpaperDimPercent * 255f / 100f));
+            canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+        }
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         drawBackgroundImage(canvas);
         if (mEmulator == null) {
-            if (mBackgroundImage == null || mBackgroundImage.isRecycled()) {
+            if ((mBackgroundImage == null || mBackgroundImage.isRecycled()) &&
+                (mWallpaperBitmap == null || mWallpaperBitmap.isRecycled())) {
                 canvas.drawColor(0XFF000000);
             }
         } else {
