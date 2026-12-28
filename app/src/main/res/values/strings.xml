@@ -210,6 +210,17 @@
         <string name="appearance_category_title">Appearance</string>
         <string name="install_fonts_title">Install Fonts</string>
         <string name="install_fonts_summary">Browse Nerd Fonts, Google Fonts and developer fonts. Only the selected font is downloaded.</string>
+        <string name="terminal_background_title">Terminal Background</string>
+        <string name="terminal_background_summary">Choose a background image and automatically generate a matching neon terminal palette.</string>
+        <string name="terminal_background_category_title">Image Background</string>
+        <string name="terminal_background_choose_title">Choose or Replace Image</string>
+        <string name="terminal_background_choose_summary">The image is stretched or reduced to the exact terminal viewport. No cropping or side overflow.</string>
+        <string name="terminal_background_remove_title">Remove Background</string>
+        <string name="terminal_background_remove_summary_inactive">No image background is active.</string>
+        <string name="terminal_background_remove_summary_active">Remove the image and return to the previous terminal colors.</string>
+        <string name="terminal_background_applied">Background and image-matched neon colors applied.</string>
+        <string name="terminal_background_removed">Background removed. Previous terminal colors restored.</string>
+        <string name="terminal_background_error">Could not apply the image. Choose a valid image under 40 MB.</string>
         <string name="nerd_fonts_category_title">Nerd Fonts</string>
 
         <string name="google_fonts_category_title">Google Fonts</string>

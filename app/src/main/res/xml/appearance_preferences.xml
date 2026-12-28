@@ -10,6 +10,12 @@
             app:summary="@string/install_fonts_summary"
             app:fragment="com.termux.app.fragments.settings.InstallFontsPreferencesFragment" />
 
+        <Preference
+            app:key="terminal_background"
+            app:title="@string/terminal_background_title"
+            app:summary="@string/terminal_background_summary"
+            app:fragment="com.termux.app.fragments.settings.TerminalBackgroundPreferencesFragment" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

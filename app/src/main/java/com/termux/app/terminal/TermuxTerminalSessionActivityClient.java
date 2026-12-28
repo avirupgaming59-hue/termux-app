@@ -21,6 +21,7 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.app.TermuxActivity;
+import com.termux.app.TerminalBackgroundManager;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
@@ -495,6 +496,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                     props.load(in);
                 }
             }
+
+            boolean imageBackgroundEnabled = TerminalBackgroundManager.isEnabled(mActivity);
+            if (imageBackgroundEnabled) {
+                File generatedPalette = TerminalBackgroundManager.getPaletteFile(mActivity);
+                try (InputStream in = new FileInputStream(generatedPalette)) {
+                    props.load(in);
+                } catch (Exception paletteError) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Unable to load generated image palette", paletteError);
+                    imageBackgroundEnabled = false;
+                }
+            }
+            mActivity.getTerminalView().setBackgroundImageFile(
+                imageBackgroundEnabled ? TerminalBackgroundManager.getImageFile(mActivity) : null
+            );
 
             TerminalColors.COLOR_SCHEME.updateWith(props);
             TerminalSession session = mActivity.getCurrentSession();

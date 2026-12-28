@@ -33,7 +33,7 @@ public final class TerminalColorScheme {
             0xff3d7bff, // electric blue
             0xffc65cff, // neon purple
             0xff32e6ff, // neon cyan
-            0xffeaf7ff, // bright foreground white
+            0xff965aff, // vivid violet foreground
             0xff526080, // muted midnight blue
             0xffff5c8a, // bright neon red-pink
             0xff6bffb0, // bright neon green
@@ -41,7 +41,7 @@ public final class TerminalColorScheme {
             0xff66a3ff, // bright electric blue
             0xffe58bff, // bright neon purple-pink
             0xff74f7ff, // bright neon cyan
-            0xffffffff  // pure white highlight
+            0xffff35c9  // hot pink highlight
         };
         System.arraycopy(ansi, 0, colors, 0, ansi.length);
 
