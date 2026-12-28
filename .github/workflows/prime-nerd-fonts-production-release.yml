@@ -244,11 +244,26 @@ jobs:
           - Android target SDK remains 28 pending a separately tested migration of legacy process, storage, service and plugin behavior.
           - Existing Android 11 compatibility and the production signing identity are retained.
 
-          ### Image-matched Full Features + Neon
+          ### Restored terminal features
+          - Removable-SD workspace with validated paths and reversible setup. Termux HOME, PREFIX and installed packages remain in internal private storage.
+          - Private Termux file manager with create, import, edit, copy, move, rename, delete, share and ZIP export.
+          - SAF / Google Drive workspace snapshots with read-back SHA-256 verification and automatic full backup every seven days.
+          - Terminal Appearance editor with themes, colors.properties import, cursor, extra keys, font selection, prompt presets, display name, ASCII art and dashboard.
+          - Reinstall-safe appearance profile backup and restore.
+          - In-app Styling catalog for themes and fonts.
+          - Persistent pinch zoom and single-row 44dp extra-key toolbar.
+          - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
+
+          ### Image-matched Neon Background
           - Lets the user choose or replace an image from Android's document picker; the image is stored in app-private storage.
           - Scales the selected image directly to the terminal viewport: smaller images are stretched, larger images are reduced, with no cropping or side gutters.
           - Generates a dark neon palette from the selected image and applies foreground, background, cursor, and all 256 indexed colors.
-          - The original Termux activity, toolbar, navigation, and settings structure remain intact; the background controls live under Appearance.
+          - The original Termux activity, toolbar, navigation, and settings structure remain intact; the background controls live under Appearance. Legacy still/video wallpapers remain behind the Neon image.
+
+          ### Storage and archive hardening
+          - Bootstrap ZIP and symlink targets are canonicalized under the staging directory; absolute paths and traversal are rejected.
+          - Storage setup preserves existing ~/storage contents and existing user paths.
+          - Android notification intents are immutable; foreground-service types are declared for supported Android releases.
 
           ### Bootstrap
           - Bundles the official Termux apt.android-7 Bootstrap archive release bootstrap-2026.12.27-r1 with verified SHA-256 checksums for supported ABIs.
