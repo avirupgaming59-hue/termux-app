@@ -17,7 +17,11 @@ final class GestureAndScaleRecognizer {
 
         boolean onFling(MotionEvent e, float velocityX, float velocityY);
 
+        void onScaleGestureStarted();
+
         boolean onScale(float focusX, float focusY, float scale);
+
+        void onScaleGestureEnded();
 
         boolean onDown(float x, float y);
 
@@ -77,12 +81,18 @@ final class GestureAndScaleRecognizer {
         mScaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector detector) {
+                mListener.onScaleGestureStarted();
                 return true;
             }
 
             @Override
             public boolean onScale(ScaleGestureDetector detector) {
                 return mListener.onScale(detector.getFocusX(), detector.getFocusY(), detector.getScaleFactor());
+            }
+
+            @Override
+            public void onScaleEnd(ScaleGestureDetector detector) {
+                mListener.onScaleGestureEnded();
             }
         });
         mScaleDetector.setQuickScaleEnabled(false);
