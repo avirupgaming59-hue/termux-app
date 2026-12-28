@@ -541,7 +541,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!mActivity.isVisible()) return;
         TerminalSession session = mActivity.getCurrentSession();
         if (session != null && session.getEmulator() != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
+            int[] colors = session.getEmulator().mColors.mCurrentColors;
+            // Terminal palette background colors belong to the extra-keys toolbar only.
+            mActivity.updateTerminalToolbarColors(
+                colors[TextStyle.COLOR_INDEX_BACKGROUND],
+                colors[TextStyle.COLOR_INDEX_FOREGROUND],
+                colors[TextStyle.COLOR_INDEX_CURSOR]
+            );
         }
     }
 
