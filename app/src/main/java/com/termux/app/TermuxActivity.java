@@ -318,6 +318,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        // Re-read user appearance/preferences after returning from Settings, a file picker,
+        // or another secondary screen; do not recreate the main terminal Activity.
+        if (!mIsOnResumeAfterOnCreate)
+            reloadActivityStyling(false);
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
 
