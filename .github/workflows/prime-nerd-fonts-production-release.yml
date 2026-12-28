@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-termux-ui-recovery-v0-118-27-code140-release-only
+  group: termux-app-ui-settings-recovery-v0-118-27-code140-release-only
   cancel-in-progress: false
 
 jobs:
@@ -35,9 +35,9 @@ jobs:
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
       TERMUX_APP_VERSION_NAME: "0.118.27"
-      TERMUX_APK_VERSION_TAG: "0.118.27-apt-android-7-normal-termux"
+      TERMUX_APK_VERSION_TAG: "0.118.27-apt-android-7-ui-settings-recovery"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.27-normal-termux.1"
+      RELEASE_TAG: "v0.118.27-ui-settings-recovery.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-normal-termux_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-ui-settings-recovery_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -131,8 +131,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-normal-termux_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.27-Normal-Termux-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-ui-settings-recovery_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -197,9 +197,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.27-normal-termux-signed
+          name: termux-0.118.27-ui-settings-recovery-signed
           path: |
-            dist/Termux-0.118.27-Normal-Termux-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -224,7 +224,7 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.27 — Normal Termux + Bootstrap Update
+          ## Termux 0.118.27 — Termux UI & Settings Recovery
 
           This release completes the on-demand Nerd Fonts, Google Fonts and Developer Fonts installer and adds app-side Android security hardening. The generated Neon palette has been removed; standard Termux colors are restored by default.
 
@@ -279,7 +279,7 @@ jobs:
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.27-Normal-Termux-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -290,7 +290,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.27 — Normal Termux + Bootstrap Update (signed)" \
+            --title "Termux 0.118.27 — Termux UI & Settings Recovery (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
