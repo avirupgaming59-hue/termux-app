@@ -322,6 +322,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        // Re-read appearance/preferences after returning from Settings or a file picker.
+        // This keeps fonts, colors and extra-key layout synchronized without recreating the Activity.
+        if (!mIsOnResumeAfterOnCreate)
+            reloadActivityStyling(false);
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
 

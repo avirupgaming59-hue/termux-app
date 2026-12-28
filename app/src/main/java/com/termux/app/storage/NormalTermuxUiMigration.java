@@ -5,12 +5,9 @@ import android.content.SharedPreferences;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-import java.io.File;
-
 /**
- * One-time migration from the custom Neon build back to normal Termux UI defaults.
- * Existing terminal settings are preserved; only the old Neon feature is disabled
- * and the standard extra-keys toolbar is restored once for affected installations.
+ * One-time migration from the customized release to the standard Termux toolbar.
+ * Existing user settings and private terminal-background files are intentionally preserved.
  */
 public final class NormalTermuxUiMigration {
 
@@ -26,20 +23,9 @@ public final class NormalTermuxUiMigration {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
         if (!state.getBoolean(KEY_TOOLBAR_RESTORED, false)) {
-            // Repair installs that carried a hidden-toolbar setting from the customized release.
-            // Users can toggle the toolbar normally after this one-time migration.
+            // Restore the standard bottom toolbar on upgrade. Users can toggle it afterwards.
             preferences.setShowTerminalToolbar(true);
             state.edit().putBoolean(KEY_TOOLBAR_RESTORED, true).commit();
-        }
-
-        File neonEnabledMarker = new File(
-            new File(context.getApplicationContext().getFilesDir(), "terminal-background"),
-            "enabled"
-        );
-        if (neonEnabledMarker.exists()) {
-            // Keep private image files untouched, but never apply their generated palette.
-            //noinspection ResultOfMethodCallIgnored
-            neonEnabledMarker.delete();
         }
     }
 }

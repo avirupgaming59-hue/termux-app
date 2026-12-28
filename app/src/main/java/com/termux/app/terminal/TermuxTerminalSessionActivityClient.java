@@ -21,6 +21,7 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.app.TermuxActivity;
+import com.termux.app.TerminalBackgroundManager;
 import com.termux.app.storage.TerminalWallpaperController;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
@@ -69,7 +70,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when mActivity.onStart() is called
      */
     public void onStart() {
-        if (mWallpaperController != null) mWallpaperController.onStart();
+        if (mWallpaperController != null) {
+            if (TerminalBackgroundManager.isEnabled(mActivity)) mWallpaperController.onStop();
+            else mWallpaperController.onStart();
+        }
         // The service has connected, but data may have changed since we were last in the foreground.
         // Get the session stored in shared preferences stored by {@link #onStop} if its valid,
         // otherwise get the last session currently running.
@@ -494,14 +498,26 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             File colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE;
             File fontFile = TermuxConstants.TERMUX_FONT_FILE;
 
-            // Standard Termux palette, optionally overridden by the user's colors.properties.
-            // Generated Neon palettes are never loaded or injected.
             final Properties props = new Properties();
             if (colorsFile.isFile()) {
                 try (InputStream in = new FileInputStream(colorsFile)) {
                     props.load(in);
                 }
             }
+
+            boolean imageBackgroundEnabled = TerminalBackgroundManager.isEnabled(mActivity);
+            if (imageBackgroundEnabled) {
+                File generatedPalette = TerminalBackgroundManager.getPaletteFile(mActivity);
+                try (InputStream in = new FileInputStream(generatedPalette)) {
+                    props.load(in);
+                } catch (Exception paletteError) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Unable to load generated image palette", paletteError);
+                    imageBackgroundEnabled = false;
+                }
+            }
+            mActivity.getTerminalView().setBackgroundImageFile(
+                imageBackgroundEnabled ? TerminalBackgroundManager.getImageFile(mActivity) : null
+            );
 
             TerminalColors.COLOR_SCHEME.updateWith(props);
             TerminalSession session = mActivity.getCurrentSession();
@@ -510,10 +526,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
             updateBackgroundColor();
 
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ?
-                Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
+            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
             mActivity.getTerminalView().setTypeface(newTypeface);
-            if (mWallpaperController != null && mActivity.isVisible()) mWallpaperController.reload();
+            if (mWallpaperController != null) {
+                if (imageBackgroundEnabled) mWallpaperController.onStop();
+                else if (mActivity.isVisible()) mWallpaperController.onStart();
+            }
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
