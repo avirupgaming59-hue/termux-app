@@ -278,6 +278,26 @@ public final class TerminalRow {
         }
     }
 
+    /** Remove a Kitty image placement from this row without changing ordinary text. */
+    public void removeTerminalBitmapNumber(int bitmapNum) {
+        boolean changed = false;
+        for (int column = 0; column < mColumns; column++) {
+            long style = mStyle[column];
+            if (TextStyle.isTerminalBitmap(style) && TextStyle.getTerminalBitmapNum(style) == bitmapNum) {
+                setChar(column, ' ', TextStyle.NORMAL);
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        mHasTerminalBitmap = false;
+        for (int column = 0; column < mColumns; column++) {
+            if (TextStyle.isTerminalBitmap(mStyle[column])) {
+                mHasTerminalBitmap = true;
+                break;
+            }
+        }
+    }
+
     boolean isBlank() {
         for (int charIndex = 0, charLen = getSpaceUsed(); charIndex < charLen; charIndex++)
             if (mText[charIndex] != ' ') return false;

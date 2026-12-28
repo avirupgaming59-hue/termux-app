@@ -1,6 +1,8 @@
 package com.termux.terminal;
 
 import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.HashMap;
@@ -49,6 +51,10 @@ public final class TerminalBuffer {
 
     /** The time since last garbage collection for all the {@link TerminalBitmap} that are loaded in the terminal. */
     private long mTerminalBitmapsLastGC;
+    /** Maps Kitty protocol image IDs to internal rendered bitmap placements. */
+    private final HashMap<Long, HashSet<Integer>> mKittyImagePlacements = new HashMap<>();
+    private static final int KITTY_MAX_BITMAPS_PER_BUFFER = 8;
+    private static final int KITTY_MAX_PLACEMENTS_PER_IMAGE = 8;
 
     /**
      * The bitmap number start for {@link #mTerminalBitmaps} keys.
@@ -718,6 +724,84 @@ public final class TerminalBuffer {
     }
 
 
+    /**
+     * Add a Kitty PNG placement. Returns {internal bitmap number, rows to scroll, columns to advance}.
+     */
+    public synchronized int[] addKittyTerminalBitmapForImage(byte[] image, int x, int y,
+            int cellW, int cellH, int width, int height, boolean preserveAspectRatio, long imageId) {
+        if (mTerminalBitmaps.size() >= KITTY_MAX_BITMAPS_PER_BUFFER) return new int[] {-1, 0, 0};
+        HashSet<Integer> placements = mKittyImagePlacements.get(imageId);
+        if (placements != null && placements.size() >= KITTY_MAX_PLACEMENTS_PER_IMAGE)
+            return new int[] {-1, 0, 0};
+        int bitmapNum = getFreeTerminalBitmapNum();
+        if (bitmapNum < TERMINAL_BITMAP__NUM_START) return new int[] {-1, 0, 0};
+        TerminalBitmap terminalBitmap = TerminalBitmap.build(this, bitmapNum, image, x, y,
+            cellW, cellH, width, height, preserveAspectRatio);
+        if (terminalBitmap == null || terminalBitmap.getBitmap() == null)
+            return new int[] {-1, 0, 0};
+        mTerminalBitmaps.put(bitmapNum, terminalBitmap);
+        if (placements == null) {
+            placements = new HashSet<>();
+            mKittyImagePlacements.put(imageId, placements);
+        }
+        placements.add(bitmapNum);
+        doTerminalBitmapsGC(30000);
+        return new int[] {bitmapNum, terminalBitmap.mScrollLines, terminalBitmap.mCursorDelta[1]};
+    }
+
+    /** Delete all placements for one Kitty image from this buffer and its scrollback. */
+    public synchronized void deleteKittyImage(long imageId) {
+        HashSet<Integer> placements = mKittyImagePlacements.remove(imageId);
+        if (placements == null) return;
+        for (Integer bitmapNum : placements) removeKittyBitmapCells(bitmapNum, false);
+    }
+
+    /** Delete Kitty placements on the visible screen, or the entire buffer if visibleOnly is false. */
+    public synchronized void deleteAllKittyImagePlacements(boolean visibleOnly) {
+        HashSet<Integer> numbers = new HashSet<>();
+        for (HashSet<Integer> placements : mKittyImagePlacements.values()) numbers.addAll(placements);
+        for (Integer bitmapNum : numbers) removeKittyBitmapCells(bitmapNum, visibleOnly);
+    }
+
+    private void removeKittyBitmapCells(int bitmapNum, boolean visibleOnly) {
+        if (visibleOnly) {
+            for (int row = 0; row < mScreenRows; row++) {
+                TerminalRow line = mLines[externalToInternalRow(row)];
+                if (line != null) line.removeTerminalBitmapNumber(bitmapNum);
+            }
+        } else {
+            for (TerminalRow line : mLines) {
+                if (line != null) line.removeTerminalBitmapNumber(bitmapNum);
+            }
+        }
+        boolean referenced = false;
+        for (TerminalRow line : mLines) {
+            if (line == null || !line.mHasTerminalBitmap) continue;
+            for (int column = 0; column < mColumns; column++) {
+                long style = line.getStyle(column);
+                if (TextStyle.isTerminalBitmap(style) &&
+                    TextStyle.getTerminalBitmapNum(style) == bitmapNum) {
+                    referenced = true;
+                    break;
+                }
+            }
+            if (referenced) break;
+        }
+        if (!referenced) {
+            mTerminalBitmaps.remove(bitmapNum);
+            forgetKittyPlacementNumber(bitmapNum);
+        }
+    }
+
+    private void forgetKittyPlacementNumber(int bitmapNum) {
+        Iterator<Map.Entry<Long, HashSet<Integer>>> iterator = mKittyImagePlacements.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<Long, HashSet<Integer>> entry = iterator.next();
+            entry.getValue().remove(bitmapNum);
+            if (entry.getValue().isEmpty()) iterator.remove();
+        }
+    }
+
     /** Remove bitmaps that are completely scrolled out. */
     public synchronized void removeScrolledOutTerminalBitmaps(int row) {
         Set<Integer> bitmapsToRemove = new HashSet<>();
@@ -745,6 +829,7 @@ public final class TerminalBuffer {
 
         for(Integer bitmapStyle : bitmapsToRemove) {
             mTerminalBitmaps.remove(bitmapStyle);
+            forgetKittyPlacementNumber(bitmapStyle);
         }
     }
 
@@ -771,6 +856,7 @@ public final class TerminalBuffer {
         for (Integer bitmapNum: bitmapNums) {
             if (!bitmapsToKeep.contains(bitmapNum)) {
                 mTerminalBitmaps.remove(bitmapNum);
+                forgetKittyPlacementNumber(bitmapNum);
             }
         }
 

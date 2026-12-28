@@ -1,0 +1,401 @@
+package com.termux.app.storage;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
+import android.provider.DocumentsContract;
+
+import com.termux.shared.termux.TermuxConstants;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+/** Safe local shared-storage workspace support. HOME and PREFIX are never moved. */
+public final class SdCardStorageManager {
+    private static final String PREFS_NAME = "termux_sd_storage";
+    private static final String PREF_WORKSPACE = "workspace_path";
+    private static final String PREF_TREE_URI = "tree_uri";
+    private static final String INIT_SCRIPT_NAME = ".termux-sd-workspace.sh";
+    private static final String BEGIN_MARKER = "# BEGIN TERMUX SD WORKSPACE ENGINE";
+    private static final String END_MARKER = "# END TERMUX SD WORKSPACE ENGINE";
+    private static final String[] DIRECTORIES = {
+        "Linux", "Projects", "OpenSource", "GitHub", "Downloads", "Builds",
+        "Backups", "Archives", "ISO", "RootFS-Archives", "Documents"
+    };
+
+    private SdCardStorageManager() {}
+
+    public static String getWorkspacePath(Context context) {
+        return preferences(context).getString(PREF_WORKSPACE, null);
+    }
+
+    public static Uri getTreeUri(Context context) {
+        String value = preferences(context).getString(PREF_TREE_URI, null);
+        return value == null ? null : Uri.parse(value);
+    }
+
+    /** Select, map, test and activate a removable SD-card directory. */
+    public static File activate(Context context, Uri treeUri, int grantFlags) throws IOException {
+        if (treeUri == null) throw new IOException("No SD-card folder was selected.");
+        File workspace = resolveWorkspaceTreeToFile(context, treeUri);
+        String canonicalWorkspace = workspace.getCanonicalPath();
+        String existingWorkspace = getWorkspacePath(context);
+        if (existingWorkspace != null) {
+            if (new File(existingWorkspace).getCanonicalPath().equals(canonicalWorkspace) &&
+                treeUri.equals(getTreeUri(context)) && verifyConfiguredWorkspace(context))
+                return workspace;
+            throw new IOException("An SD-card workspace is already configured. Disable it before selecting a different folder.");
+        }
+        ensureWritableDirectory(workspace);
+        createWorkspaceDirectories(workspace);
+        verifyWriteAccess(workspace);
+
+        try {
+            int flags = grantFlags &
+                (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (flags == 0)
+                throw new IOException("Android did not grant read/write access to the selected folder.");
+            context.getContentResolver().takePersistableUriPermission(treeUri, flags);
+        } catch (SecurityException | UnsupportedOperationException e) {
+            throw new IOException("Android did not allow persistent access to the selected folder.", e);
+        }
+
+        try {
+            writeShellInitScript(workspace);
+            installShellStartupIntegration(workspace);
+        } catch (IOException e) {
+            try {
+                removeShellStartupIntegration();
+            } catch (IOException ignored) {
+                // Preserve the original error; startup markers are guarded against malformed edits.
+            }
+            File initScript = new File(workspace, INIT_SCRIPT_NAME);
+            if (initScript.exists()) initScript.delete();
+            try {
+                context.getContentResolver().releasePersistableUriPermission(treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // Permission may already have been revoked.
+            }
+            throw e;
+        }
+        preferences(context).edit()
+            .putString(PREF_WORKSPACE, workspace.getCanonicalPath())
+            .putString(PREF_TREE_URI, treeUri.toString())
+            .apply();
+        WeeklyDriveBackupScheduler.scheduleIfReady(context);
+        return workspace;
+    }
+
+    public static boolean verifyConfiguredWorkspace(Context context) {
+        String path = getWorkspacePath(context);
+        if (path == null) return false;
+        try {
+            File workspace = new File(path);
+            if (!workspace.isDirectory()) return false;
+            verifyWriteAccess(workspace);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Remove only the startup hook and saved permission. SD-card data is retained. */
+    public static void deactivate(Context context) throws IOException {
+        String path = getWorkspacePath(context);
+        if (path != null) {
+            File workspace = new File(path).getCanonicalFile();
+            removeShellStartupIntegration();
+            File script = new File(workspace, INIT_SCRIPT_NAME);
+            if (script.exists()) {
+                String content = readText(script);
+                if (!content.startsWith("# Generated by Termux SD Card Storage Engine."))
+                    throw new IOException("The reserved SD workspace startup-script file was modified; it was left untouched.");
+                if (!script.delete())
+                    throw new IOException("Could not remove the SD workspace startup script.");
+            }
+        }
+
+        Uri treeUri = getTreeUri(context);
+        if (treeUri != null) {
+            try {
+                context.getContentResolver().releasePersistableUriPermission(treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // Permission may already have been revoked.
+            }
+        }
+        preferences(context).edit().clear().apply();
+        WeeklyDriveBackupScheduler.scheduleIfReady(context);
+    }
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    private static File resolveWorkspaceTreeToFile(Context context, Uri treeUri) throws IOException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+            throw new IOException("Direct shared-storage mapping requires Android 11 or newer.");
+
+        final String documentId;
+        try {
+            documentId = DocumentsContract.getTreeDocumentId(treeUri);
+        } catch (RuntimeException e) {
+            throw new IOException("Android returned an invalid folder reference.", e);
+        }
+
+        int separator = documentId.indexOf(':');
+        if (separator <= 0)
+            throw new IOException("Choose a local phone-storage or removable SD-card folder. Cloud providers cannot be mounted as shell paths.");
+
+        String volumeId = documentId.substring(0, separator);
+        String relativePath = normalizeRelativePath(documentId.substring(separator + 1));
+        StorageManager storageManager =
+            (StorageManager) context.getSystemService(Context.STORAGE_SERVICE);
+        if (storageManager == null) throw new IOException("Android storage manager is unavailable.");
+
+        File volumeRoot = null;
+        if ("primary".equalsIgnoreCase(volumeId)) {
+            volumeRoot = Environment.getExternalStorageDirectory();
+        } else {
+            for (StorageVolume volume : storageManager.getStorageVolumes()) {
+                String uuid = volume.getUuid();
+                if (volume.isRemovable() && uuid != null && uuid.equalsIgnoreCase(volumeId)) {
+                    volumeRoot = volume.getDirectory();
+                    break;
+                }
+            }
+        }
+
+        if (volumeRoot == null || !volumeRoot.isDirectory())
+            throw new IOException("The selected phone or SD-card storage volume is not mounted.");
+
+        File canonicalRoot = volumeRoot.getCanonicalFile();
+        File selected = relativePath.length() == 0 ? canonicalRoot :
+            new File(canonicalRoot, relativePath).getCanonicalFile();
+        String rootPath = canonicalRoot.getPath();
+        String selectedPath = selected.getPath();
+        if (!selectedPath.equals(rootPath) &&
+            !selectedPath.startsWith(rootPath + File.separator))
+            throw new IOException("The selected folder resolves outside its storage volume.");
+        return selected;
+    }
+
+    static String normalizeRelativePath(String path) throws IOException {
+        if (path == null || path.length() == 0) return "";
+        if (path.startsWith("/") || path.indexOf('\\') >= 0)
+            throw new IOException("Invalid SD-card folder path.");
+
+        String[] parts = path.split("/");
+        StringBuilder normalized = new StringBuilder();
+        for (String part : parts) {
+            if (part.length() == 0) continue;
+            if (".".equals(part) || "..".equals(part))
+                throw new IOException("The selected folder contains an unsafe path component.");
+            if (normalized.length() > 0) normalized.append(File.separator);
+            normalized.append(part);
+        }
+        return normalized.toString();
+    }
+
+    static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private static void ensureWritableDirectory(File directory) throws IOException {
+        if (!directory.exists() && !directory.mkdirs())
+            throw new IOException("Could not create the selected SD-card directory.");
+        if (!directory.isDirectory() || !directory.canRead() || !directory.canWrite())
+            throw new IOException("Termux cannot read and write the selected SD-card directory.");
+    }
+
+    private static void createWorkspaceDirectories(File workspace) throws IOException {
+        for (String name : DIRECTORIES) {
+            File directory = new File(workspace, name);
+            if (!directory.exists() && !directory.mkdirs())
+                throw new IOException("Could not create SD-card folder: " + name);
+            if (!directory.isDirectory())
+                throw new IOException("A non-directory item already exists at: " + name);
+        }
+    }
+
+    private static void verifyWriteAccess(File workspace) throws IOException {
+        File testFile = new File(workspace, ".termux-sd-write-test-" + System.nanoTime());
+        byte[] expected = "termux-sd-storage-ok".getBytes(StandardCharsets.UTF_8);
+        try {
+            try (FileOutputStream output = new FileOutputStream(testFile)) {
+                output.write(expected);
+                output.getFD().sync();
+            }
+            byte[] actual = new byte[expected.length];
+            try (FileInputStream input = new FileInputStream(testFile)) {
+                int offset = 0;
+                while (offset < actual.length) {
+                    int count = input.read(actual, offset, actual.length - offset);
+                    if (count < 0) break;
+                    offset += count;
+                }
+                if (offset != expected.length)
+                    throw new IOException("SD-card read-back test returned incomplete data.");
+            }
+            for (int i = 0; i < expected.length; i++) {
+                if (actual[i] != expected[i])
+                    throw new IOException("SD-card read-back verification failed.");
+            }
+        } finally {
+            if (testFile.exists() && !testFile.delete()) testFile.deleteOnExit();
+        }
+    }
+
+    private static void writeShellInitScript(File workspace) throws IOException {
+        StringBuilder script = new StringBuilder();
+        script.append("# Generated by Termux SD Card Storage Engine. Do not edit manually.\n");
+        addExport(script, "TERMUX_SD_WORKSPACE", workspace.getCanonicalPath());
+        addExport(script, "WORKSPACE", workspace.getCanonicalPath());
+        addExport(script, "PROJECTS", new File(workspace, "Projects").getPath());
+        addExport(script, "LINUX_FILES", new File(workspace, "Linux").getPath());
+        addExport(script, "OPENSOURCE", new File(workspace, "OpenSource").getPath());
+        addExport(script, "GITHUB", new File(workspace, "GitHub").getPath());
+        addExport(script, "DOWNLOADS", new File(workspace, "Downloads").getPath());
+        addExport(script, "BUILDS", new File(workspace, "Builds").getPath());
+        addExport(script, "BACKUPS", new File(workspace, "Backups").getPath());
+        addExport(script, "ISO", new File(workspace, "ISO").getPath());
+        addExport(script, "ROOTFS_ARCHIVES", new File(workspace, "RootFS-Archives").getPath());
+        appendCdFunction(script, "cproj", "PROJECTS");
+        appendCdFunction(script, "clinux", "LINUX_FILES");
+        appendCdFunction(script, "csource", "OPENSOURCE");
+        appendCdFunction(script, "cgithub", "GITHUB");
+        appendCdFunction(script, "cdownloads", "DOWNLOADS");
+        appendCdFunction(script, "cbuilds", "BUILDS");
+        appendCdFunction(script, "ciso", "ISO");
+        appendCdFunction(script, "crootfs", "ROOTFS_ARCHIVES");
+        script.append("cd ").append((char) 34).append("$WORKSPACE").append((char) 34)
+            .append(" 2>/dev/null || true").append('\n');
+
+        File initScript = new File(workspace, INIT_SCRIPT_NAME);
+        if (initScript.exists()) {
+            String existing = readText(initScript);
+            if (!existing.startsWith("# Generated by Termux SD Card Storage Engine."))
+                throw new IOException("A file already exists at the reserved SD workspace startup-script name.");
+        }
+        try (FileOutputStream output = new FileOutputStream(initScript, false)) {
+            output.write(script.toString().getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+    }
+
+    private static void addExport(StringBuilder script, String name, String value) {
+        script.append("export ").append(name).append("=").append(shellQuote(value)).append('\n');
+    }
+
+    private static void appendCdFunction(StringBuilder script, String functionName, String variable) {
+        script.append(functionName).append("() { cd ").append((char) 34)
+            .append("$").append(variable).append((char) 34).append("; }").append('\n');
+    }
+
+    private static void installShellStartupIntegration(File workspace) throws IOException {
+        String scriptPath = shellQuote(new File(workspace, INIT_SCRIPT_NAME).getCanonicalPath());
+        String block = "\n" + BEGIN_MARKER + "\n[ -r " + scriptPath + " ] && . " + scriptPath +
+            "\n" + END_MARKER + "\n";
+        String[] startupFiles = {".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile"};
+        File home = TermuxConstants.TERMUX_HOME_DIR;
+        if (!home.exists() && !home.mkdirs())
+            throw new IOException("Could not access the internal Termux home directory.");
+
+        // Prepare every update before replacing files, so a preflight failure cannot leave
+        // only part of the startup configuration changed.
+        String[] updatedContents = new String[startupFiles.length];
+        for (int i = 0; i < startupFiles.length; i++) {
+            File file = new File(home, startupFiles[i]);
+            String current = file.isFile() ? readText(file) : "";
+            String cleaned = removeMarkedBlocks(current);
+            if (current.contains(BEGIN_MARKER) && cleaned.equals(current))
+                throw new IOException("An incomplete SD workspace marker exists in " + startupFiles[i] + ".");
+            StringBuilder updated = new StringBuilder(cleaned);
+            if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n')
+                updated.append('\n');
+            updated.append(block);
+            updatedContents[i] = updated.toString();
+        }
+
+        for (int i = 0; i < startupFiles.length; i++)
+            writeTextAtomically(new File(home, startupFiles[i]), updatedContents[i]);
+    }
+
+    private static void writeTextAtomically(File destination, String content) throws IOException {
+        File parent = destination.getParentFile();
+        File temporary = new File(parent, destination.getName() + ".sd-workspace.tmp");
+        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+            output.write(content.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
+        if (!temporary.renameTo(destination)) {
+            if (temporary.exists()) temporary.delete();
+            throw new IOException("Could not safely update shell startup file: " + destination.getName());
+        }
+    }
+
+    private static void removeShellStartupIntegration() throws IOException {
+        String[] startupFiles = {".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile"};
+        File home = TermuxConstants.TERMUX_HOME_DIR;
+        for (String name : startupFiles) {
+            File file = new File(home, name);
+            if (!file.isFile()) continue;
+            String text = readText(file);
+            String cleaned = removeMarkedBlocks(text);
+            if (text.contains(BEGIN_MARKER) && cleaned.equals(text))
+                throw new IOException("Cannot safely remove a damaged SD workspace marker from " + name + ".");
+            if (!cleaned.equals(text))
+                writeTextAtomically(file, cleaned);
+        }
+    }
+
+    private static String removeMarkedBlocks(String value) {
+        if (!value.contains(BEGIN_MARKER) && !value.contains(END_MARKER))
+            return value;
+        String[] lines = value.split("\n", -1);
+        StringBuilder result = new StringBuilder();
+        boolean removing = false;
+        for (String line : lines) {
+            if (BEGIN_MARKER.equals(line)) {
+                if (removing) return value;
+                removing = true;
+                continue;
+            }
+            if (END_MARKER.equals(line)) {
+                if (!removing) return value;
+                removing = false;
+                continue;
+            }
+            if (!removing) result.append(line).append("\n");
+        }
+        // Leave the user's original file untouched if the markers are unbalanced.
+        if (removing) return value;
+        return result.toString();
+    }
+
+    private static String readText(File file) throws IOException {
+        if (file.length() > 1024 * 1024)
+            throw new IOException("Refusing to edit an unusually large startup file: " + file.getName());
+        byte[] bytes = new byte[(int) file.length()];
+        try (FileInputStream input = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < bytes.length) {
+                int count = input.read(bytes, offset, bytes.length - offset);
+                if (count < 0) break;
+                offset += count;
+            }
+            if (offset != bytes.length)
+                throw new IOException("Could not read startup file: " + file.getName());
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+}

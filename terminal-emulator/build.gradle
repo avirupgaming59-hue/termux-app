@@ -42,6 +42,12 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            systemProperty "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2/"
+            systemProperty "robolectric.dependency.repo.id", "google-maven-central"
+        }
     }
 
     publishing {
@@ -62,6 +68,7 @@ tasks.withType(Test) {
 dependencies {
     implementation "androidx.annotation:annotation:1.9.0"
     testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.10"
 }
 
 task sourceJar(type: Jar) {

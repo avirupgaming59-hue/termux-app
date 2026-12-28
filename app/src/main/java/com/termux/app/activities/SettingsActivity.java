@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
 
@@ -59,6 +60,38 @@ public class SettingsActivity extends AppCompatActivity {
             if (context == null) return;
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+
+            Preference sdCardStoragePreference = findPreference("sd_card_storage");
+            if (sdCardStoragePreference != null) {
+                sdCardStoragePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), SdCardStorageActivity.class));
+                    return true;
+                });
+            }
+
+            Preference fileManagerPreference = findPreference("file_manager");
+            if (fileManagerPreference != null) {
+                fileManagerPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), TermuxFileManagerActivity.class));
+                    return true;
+                });
+            }
+
+            Preference appearancePreference = findPreference("terminal_appearance");
+            if (appearancePreference != null) {
+                appearancePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), TerminalAppearanceActivity.class));
+                    return true;
+                });
+            }
+
+            Preference drivePreference = findPreference("drive_workspace");
+            if (drivePreference != null) {
+                drivePreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), DriveWorkspaceActivity.class));
+                    return true;
+                });
+            }
 
             new Thread() {
                 @Override
