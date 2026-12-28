@@ -54,6 +54,28 @@
         android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar"
         tools:targetApi="q">
 
+        <activity android:name=".app.activities.SdCardStorageActivity" android:exported="false" />
+        <activity android:name=".app.activities.TermuxFileManagerActivity" android:exported="false" />
+        <activity android:name=".app.activities.TerminalAppearanceActivity" android:exported="false" />
+        <activity android:name=".app.activities.DriveWorkspaceActivity" android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.filemanager.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_manager_share_paths" />
+        </provider>
+
+        <activity
+            android:name=".app.activities.TermuxStylingActivity"
+            android:exported="false"
+            android:label="@string/termux_styling_title"
+            android:parentActivityName=".app.activities.SettingsActivity"
+            android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar" />
+
         <activity
             android:name=".app.TermuxActivity"
             android:exported="true"
@@ -201,6 +223,11 @@
         <service
             android:name=".app.TermuxService"
             android:exported="false" />
+
+        <service
+            android:name=".app.storage.WeeklyDriveBackupJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".app.RunCommandService"
