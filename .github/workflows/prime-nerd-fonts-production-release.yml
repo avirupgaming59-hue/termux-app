@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-normal-termux-v0-118-24-code139-release-only
+  group: termux-app-normal-termux-v0-118-26-code139-release-only
   cancel-in-progress: false
 
 jobs:
