@@ -132,9 +132,9 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         Button videoWallpaper = button(R.string.terminal_appearance_video_wallpaper, content);
         videoWallpaper.setOnClickListener(view -> chooseDocument(REQUEST_WALLPAPER_VIDEO, "video/*"));
 
-        wallpaperMode = addSpinner(content, "Wallpaper framing",
-            new String[] {"Show whole image (no black borders)", "Fill screen (center crop)"});
-        wallpaperMode.setSelection(TerminalWallpaperController.shouldShowWholeImage(this) ? 0 : 1);
+        wallpaperMode = addSpinner(content, "Wallpaper scaling",
+            new String[] {"Automatic: stretch small images / shrink large images — no crop"});
+        wallpaperMode.setSelection(0);
 
         wallpaperDimValue = new TextView(this);
         wallpaperDimValue.setPadding(0, dp(12), 0, dp(4));
@@ -238,8 +238,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 cursors[cursor.getSelectedItemPosition()], blink.isChecked(),
                 layouts[layout.getSelectedItemPosition()], styles[keyStyle.getSelectedItemPosition()],
                 name, banners[banner.getSelectedItemPosition()]);
-            TerminalWallpaperController.saveSettings(this, wallpaperDim.getProgress(),
-                wallpaperMode.getSelectedItemPosition() == 0);
+            TerminalWallpaperController.saveSettings(this, wallpaperDim.getProgress(), true);
             TerminalCustomizationManager.applyOptions(name,
                 prompts[promptStyle.getSelectedItemPosition()],
                 icons[promptIcon.getSelectedItemPosition()],
@@ -279,7 +278,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         profile.setProperty("dashboard", Boolean.toString(dashboard.isChecked()));
         profile.setProperty("wallpaperDim", Integer.toString(wallpaperDim.getProgress()));
         profile.setProperty("wallpaperShowWhole",
-            Boolean.toString(wallpaperMode.getSelectedItemPosition() == 0));
+            Boolean.toString(true));
         return profile;
     }
 
@@ -305,7 +304,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         blink.setChecked(Boolean.parseBoolean(profile.getProperty("blink", "false")));
         dashboard.setChecked(Boolean.parseBoolean(profile.getProperty("dashboard", "true")));
         wallpaperDim.setProgress(parseProfileInt(profile, "wallpaperDim", TerminalWallpaperController.DEFAULT_DIM_PERCENT));
-        wallpaperMode.setSelection(Boolean.parseBoolean(profile.getProperty("wallpaperShowWhole", "true")) ? 0 : 1);
+        wallpaperMode.setSelection(0);
 
         wallpaperDimValue.setText("Wallpaper dimming: " + wallpaperDim.getProgress() + "%");
     }
