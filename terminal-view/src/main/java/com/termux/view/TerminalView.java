@@ -7,7 +7,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -39,9 +38,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.Scroller;
 
-import java.io.File;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -134,17 +130,9 @@ public final class TerminalView extends View {
 
     private final boolean mAccessibilityEnabled;
 
-    private static final ExecutorService BACKGROUND_IMAGE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "TermuxBackgroundImage");
-        thread.setDaemon(true);
-        return thread;
-    });
-
-    private final Paint mBackgroundImagePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint mBackgroundImageShadePaint = new Paint();
-    private final Rect mBackgroundImageDestination = new Rect();
-    private Bitmap mBackgroundImage;
-    private int mBackgroundImageRequestId;
+    private final Paint mWallpaperPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint mWallpaperShadePaint = new Paint();
+    private final Rect mWallpaperDestination = new Rect();
     private Bitmap mWallpaperBitmap;
     private int mWallpaperDimPercent;
 
@@ -1052,12 +1040,6 @@ public final class TerminalView extends View {
     }
 
     /**
-     * Load a user-selected image from Termux's private files directory.
-     * The bitmap is decoded away from the UI thread and then drawn over the exact
-     * terminal viewport. Scaling to the destination rectangle stretches smaller
-     * images and reduces larger images without cropping or leaving side gutters.
-     */
-    /**
      * Install a legacy appearance wallpaper frame behind terminal text.
      * The image is always scaled to the exact viewport: no cropping or side gutters.
      * Ownership of the supplied bitmap is transferred to this view.
@@ -1074,96 +1056,26 @@ public final class TerminalView extends View {
         setWallpaperBitmap(bitmap, 0, true);
     }
 
-    public void setBackgroundImageFile(@Nullable File imageFile) {
-        final int requestId = ++mBackgroundImageRequestId;
-        if (imageFile == null || !imageFile.isFile()) {
-            Bitmap old = mBackgroundImage;
-            mBackgroundImage = null;
-            if (old != null && !old.isRecycled()) old.recycle();
-            invalidate();
-            return;
-        }
-
-        final String imagePath = imageFile.getAbsolutePath();
-        final int targetWidth = Math.max(1280, getWidth() * 2);
-        final int targetHeight = Math.max(2048, getHeight() * 2);
-
-        BACKGROUND_IMAGE_EXECUTOR.execute(() -> {
-            Bitmap decoded = null;
-            try {
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(imagePath, bounds);
-                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                    int sampleSize = 1;
-                    while (bounds.outWidth / sampleSize > targetWidth ||
-                        bounds.outHeight / sampleSize > targetHeight ||
-                        (long) (bounds.outWidth / sampleSize) * (bounds.outHeight / sampleSize) > 12000000L) {
-                        sampleSize *= 2;
-                    }
-
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inSampleSize = sampleSize;
-                    options.inPreferredConfig = Bitmap.Config.RGB_565;
-                    options.inDither = true;
-                    decoded = BitmapFactory.decodeFile(imagePath, options);
-                }
-            } catch (OutOfMemoryError ignored) {
-                decoded = null;
-            } catch (RuntimeException ignored) {
-                decoded = null;
-            }
-
-            final Bitmap result = decoded;
-            boolean posted = post(() -> {
-                if (requestId != mBackgroundImageRequestId) {
-                    if (result != null && !result.isRecycled()) result.recycle();
-                    return;
-                }
-
-                Bitmap previous = mBackgroundImage;
-                mBackgroundImage = result;
-                if (previous != null && previous != result && !previous.isRecycled()) previous.recycle();
-                invalidate();
-            });
-            if (!posted && result != null && !result.isRecycled()) result.recycle();
-        });
-    }
-
-    private void drawBackgroundImage(Canvas canvas) {
-        Bitmap neonImage = mBackgroundImage;
+    private void drawWallpaperBackground(Canvas canvas) {
+        Bitmap wallpaper = mWallpaperBitmap;
         int width = getWidth();
         int height = getHeight();
-        if (width <= 0 || height <= 0) return;
+        if (wallpaper == null || wallpaper.isRecycled() || width <= 0 || height <= 0) return;
 
-        // The image-driven Neon background takes priority over older appearance wallpapers.
-        if (neonImage != null && !neonImage.isRecycled()) {
-            mBackgroundImageDestination.set(0, 0, width, height);
-            canvas.drawBitmap(neonImage, null, mBackgroundImageDestination, mBackgroundImagePaint);
-            mBackgroundImageShadePaint.setColor(Color.argb(46, 5, 1, 18));
-            canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
-            return;
-        }
-
-        Bitmap wallpaper = mWallpaperBitmap;
-        if (wallpaper == null || wallpaper.isRecycled()) return;
-        // One deterministic mode: stretch small images and reduce large ones to exact
-        // viewport bounds. No center-crop and no unused side gutters.
-        mBackgroundImageDestination.set(0, 0, width, height);
-        canvas.drawBitmap(wallpaper, null, mBackgroundImageDestination, mBackgroundImagePaint);
+        mWallpaperDestination.set(0, 0, width, height);
+        canvas.drawBitmap(wallpaper, null, mWallpaperDestination, mWallpaperPaint);
         if (mWallpaperDimPercent > 0) {
-            mBackgroundImageShadePaint.setColor(Color.BLACK);
-            mBackgroundImageShadePaint.setAlpha(Math.round(mWallpaperDimPercent * 255f / 100f));
-            canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+            mWallpaperShadePaint.setColor(Color.BLACK);
+            mWallpaperShadePaint.setAlpha(Math.round(mWallpaperDimPercent * 255f / 100f));
+            canvas.drawRect(0, 0, width, height, mWallpaperShadePaint);
         }
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        drawBackgroundImage(canvas);
+        drawWallpaperBackground(canvas);
         if (mEmulator == null) {
-            if ((mBackgroundImage == null || mBackgroundImage.isRecycled()) &&
-                (mWallpaperBitmap == null || mWallpaperBitmap.isRecycled())) {
+            if (mWallpaperBitmap == null || mWallpaperBitmap.isRecycled()) {
                 canvas.drawColor(0XFF000000);
             }
         } else {

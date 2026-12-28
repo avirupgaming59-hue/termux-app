@@ -30,6 +30,7 @@ import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
+import com.termux.app.storage.NormalTermuxUiMigration;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
@@ -225,6 +226,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
 
+        // Restore the normal bottom extra-keys toolbar once and disable the old Neon palette.
+        NormalTermuxUiMigration.apply(this, mPreferences);
+
         // Restore the user's reinstall-safe appearance profile before the terminal session starts.
         try {
             if (TerminalAppearanceProfileBackupManager.restoreIfNeeded(this))
@@ -317,11 +321,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onResume");
 
         if (mIsInvalidState) return;
-
-        // Re-read user appearance/preferences after returning from Settings, a file picker,
-        // or another secondary screen; do not recreate the main terminal Activity.
-        if (!mIsOnResumeAfterOnCreate)
-            reloadActivityStyling(false);
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
@@ -845,33 +844,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void setExtraKeysView(ExtraKeysView extraKeysView) {
         mExtraKeysView = extraKeysView;
-    }
-
-    /**
-     * Apply palette colors to the extra-keys toolbar only, keeping the terminal
-     * viewport and its selected wallpaper untouched.
-     */
-    public void updateTerminalToolbarColors(int backgroundColor, int foregroundColor, int cursorColor) {
-        ViewPager terminalToolbar = getTerminalToolbarViewPager();
-        if (terminalToolbar != null) terminalToolbar.setBackgroundColor(backgroundColor);
-
-        if (mExtraKeysView == null) return;
-        mExtraKeysView.setBackgroundColor(backgroundColor);
-        int activeBackgroundColor = mExtraKeysView.getButtonActiveBackgroundColor();
-        mExtraKeysView.setButtonColors(foregroundColor, cursorColor, backgroundColor, activeBackgroundColor);
-        if (mTermuxTerminalExtraKeys != null) {
-            mExtraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
-        }
-    }
-
-    /** Apply the loaded palette when the toolbar is first created. */
-    public void updateTerminalToolbarColorsFromColorScheme() {
-        final int[] colors = com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors;
-        updateTerminalToolbarColors(
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND],
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND],
-            colors[com.termux.terminal.TextStyle.COLOR_INDEX_CURSOR]
-        );
     }
 
     public DrawerLayout getDrawer() {

@@ -179,7 +179,6 @@ public final class ExtraKeysView extends GridLayout {
 
     /** Defines whether text for the extra keys button should be all capitalized automatically. */
     protected boolean mButtonTextAllCaps = true;
-    private int mButtonWidthPx;
 
 
     /**
@@ -334,11 +333,6 @@ public final class ExtraKeysView extends GridLayout {
     }
 
 
-    /** Set a stable button width for the full single-row terminal toolbar. */
-    public void setButtonWidthDp(int widthDp) {
-        mButtonWidthPx = widthDp <= 0 ? 0 : Math.round(widthDp * getResources().getDisplayMetrics().density);
-    }
-
     /** Get {@link #mLongPressTimeout}. */
     public int getLongPressTimeout() {
         return mLongPressTimeout;
@@ -476,7 +470,7 @@ public final class ExtraKeysView extends GridLayout {
                 });
 
                 LayoutParams param = new GridLayout.LayoutParams();
-                param.width = mButtonWidthPx > 0 ? mButtonWidthPx : 0;
+                param.width = 0;
                 if(Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP) {
                    param.height = (int)(heightPx + 0.5);
                 } else {
