@@ -157,7 +157,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     public void setFontSize(int value) {
-        SharedPreferenceUtils.setIntStoredAsString(mSharedPreferences, TERMUX_APP.KEY_FONTSIZE, value, false);
+        int safeFontSize = DataUtils.clamp(value, MIN_FONTSIZE, MAX_FONTSIZE);
+        // Pinch zoom must survive immediate process death during terminal/package operations.
+        SharedPreferenceUtils.setIntStoredAsString(mSharedPreferences, TERMUX_APP.KEY_FONTSIZE, safeFontSize, true);
     }
 
     public void changeFontSize(boolean increase) {
