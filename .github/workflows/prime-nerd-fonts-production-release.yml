@@ -237,7 +237,7 @@ jobs:
           - CI verifies APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1, V2 and V3.
           - CI runs Android release lint and the production release build.
           - Physical-device testing is not performed by CI. Back up Termux data before installing.
-          EOFF
+          EOF
 
           RELEASE_APK="dist/Termux-0.118.35-Settings-Performance-Fix-universal-signed-v1-v2-v3.apk"
           RELEASE_TITLE="Termux 0.118.35 — Settings Performance Fix (signed)"
