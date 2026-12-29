@@ -334,7 +334,8 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         String[] importantNames = {
             "README.md", "README", "package.json", "requirements.txt", "pyproject.toml",
             "go.mod", "Cargo.toml", "composer.json", "Makefile", "install.sh",
-            "Dockerfile", "Procfile", "index.html"
+            "Dockerfile", "Procfile", "index.html", "LICENSE", "LICENSE.md",
+            "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "setup.py", "CMakeLists.txt"
         };
         for (String name : importantNames) {
             String match = findCandidatePath(paths, name);
@@ -354,7 +355,11 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         result.launchSummary = "";
 
         String packageJson = readFiles.findByName("package.json");
-        if (!packageJson.isEmpty()) {
+        if ("microsoft".equalsIgnoreCase(result.owner) &&
+            "vscode".equalsIgnoreCase(result.repo)) {
+            result.projectType = "vscode-web";
+            result.launchSummary = "https://vscode.dev/github/microsoft/vscode";
+        } else if (!packageJson.isEmpty()) {
             JSONObject package = new JSONObject(packageJson);
             JSONObject scripts = package.optJSONObject("scripts");
             result.projectType = "node";
@@ -388,6 +393,15 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             result.projectType = "rust";
             result.workingDirectory = parentDirectory(readFiles.pathByName("Cargo.toml"));
             result.launchSummary = "cargo run --release";
+        } else if (readFiles.hasName("setup.py")) {
+            result.projectType = "python";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("setup.py"));
+            result.mainFile = findPythonEntrypoint(paths, result.workingDirectory);
+            result.launchSummary = "pip install .";
+        } else if (readFiles.hasName("CMakeLists.txt")) {
+            result.projectType = "cmake";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("CMakeLists.txt"));
+            result.launchSummary = "cmake configure and build";
         } else if (readFiles.hasName("composer.json")) {
             result.projectType = "php";
             result.workingDirectory = parentDirectory(readFiles.pathByName("composer.json"));
@@ -415,6 +429,10 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             result.warnings.add("The repository contains install.sh. It may run arbitrary commands with the Termux user's permissions.");
         if (result.projectType.equals("node"))
             result.warnings.add("npm install may execute lifecycle scripts and install transitive packages.");
+        if (result.projectType.equals("vscode-web"))
+            result.warnings.add("The Microsoft VS Code repository is source code, not a ready-to-run local HTTP server. The official browser editor URL is provided; no local VS Code server is built.");
+        if (result.projectType.equals("cmake"))
+            result.warnings.add("Native compilation may need Android/ARM64-specific patches and dependencies.");
         if (result.projectType.equals("python"))
             result.warnings.add("Python dependencies may execute build hooks or install native code.");
         if (result.projectType.equals("go") || result.projectType.equals("rust"))
@@ -656,7 +674,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "  python)\n" +
             "    pkg install -y python\n" +
             "    python -m venv .venv\n" +
-            "    if [ -n \"$REQUIREMENTS\" ]; then .venv/bin/pip install -r \"$REQUIREMENTS\"; fi\n" +
+            "    if [ -n \"$REQUIREMENTS\" ]; then .venv/bin/pip install -r \"$REQUIREMENTS\"; elif [ -f pyproject.toml ] || [ -f setup.py ]; then .venv/bin/pip install .; fi\n" +
             "    if [ -n \"$MAIN_FILE\" ] && [ -f \"$MAIN_FILE\" ]; then exec .venv/bin/python \"$MAIN_FILE\"; fi\n" +
             "    echo \"Python dependencies installed. Review the README for the project entry point.\"\n" +
             "    ;;\n" +
@@ -671,6 +689,15 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "    pkg install -y rust\n" +
             "    cargo build --release\n" +
             "    exec cargo run --release\n" +
+            "    ;;\n" +
+            "  vscode-web)\n" +
+            "    echo \"VS Code for the Web: https://vscode.dev/github/microsoft/vscode\"\n" +
+            "    echo \"Copy that HTTPS URL into Chrome. The cloned repository remains at: $TARGET\"\n" +
+            "    ;;\n" +
+            "  cmake)\n" +
+            "    pkg install -y cmake clang\n" +
+            "    cmake -S . -B build\n" +
+            "    cmake --build build\n" +
             "    ;;\n" +
             "  php)\n" +
             "    pkg install -y php composer\n" +
