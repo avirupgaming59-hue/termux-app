@@ -123,6 +123,23 @@ public final class TerminalCustomizationManager {
         updatePowerlevelConfig(new File(home, ".p10k.zsh"), safeIcon, frameStyle);
     }
 
+    /**
+     * Remove only this app's marked prompt/MOTD blocks, preserving every unrelated
+     * line in the user's .bashrc and .zshrc. Generated dashboard assets are kept in
+     * the appearance backup and only the exact app-generated motd script is disabled.
+     */
+    public static void disableManagedPromptAndDashboard() throws IOException {
+        File home = TermuxConstants.TERMUX_HOME_DIR;
+        updateManagedBlock(new File(home, ".bashrc"), PROMPT_BEGIN, PROMPT_END, "");
+        updateManagedBlock(new File(home, ".zshrc"), PROMPT_BEGIN, PROMPT_END, "");
+        updateManagedBlock(new File(home, ".bashrc"), MOTD_BEGIN, MOTD_END, "");
+        updateManagedBlock(new File(home, ".zshrc"), MOTD_BEGIN, MOTD_END, "");
+
+        File motd = new File(new File(home, ".termux"), "motd.sh");
+        if (motd.isFile() && readUtf8(motd, 1024 * 1024).equals(buildDashboardScript()))
+            removeIfExists(motd);
+    }
+
     public static void importAsciiArt(Context context, Uri uri) throws IOException {
         String art = readDocument(context, uri, MAX_ART_BYTES);
         if (art.trim().isEmpty()) throw new IOException("The selected ASCII-art file is empty.");
