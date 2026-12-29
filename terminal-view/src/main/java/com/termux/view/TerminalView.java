@@ -1140,8 +1140,14 @@ public final class TerminalView extends View {
         if (neonImage != null && !neonImage.isRecycled()) {
             mBackgroundImageDestination.set(0, 0, width, height);
             canvas.drawBitmap(neonImage, null, mBackgroundImageDestination, mBackgroundImagePaint);
+            // Keep the existing subtle tint, then apply the user's dimming level to this background.
             mBackgroundImageShadePaint.setColor(Color.argb(46, 5, 1, 18));
             canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+            if (mWallpaperDimPercent > 0) {
+                mBackgroundImageShadePaint.setColor(Color.BLACK);
+                mBackgroundImageShadePaint.setAlpha(Math.round(mWallpaperDimPercent * 255f / 100f));
+                canvas.drawRect(0, 0, width, height, mBackgroundImageShadePaint);
+            }
             return;
         }
 
