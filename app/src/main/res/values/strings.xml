@@ -599,4 +599,27 @@
 
 <string name="termux_styling_source_notice">Theme catalog: termux/termux-styling (GPL-3.0-only). Supported imports include color properties, TrueType/OpenType fonts and images decoded by Android (such as JPEG, PNG and WebP). Imported files are stored in private app storage.</string>
 
+
+    <string name="ai_clis_title">CLIs</string>
+    <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
+    <string name="ai_clis_notice">AI developer CLIs run inside one shared Debian environment created with PRoot. No root access is required. The first installation downloads Debian and its packages, so an internet connection and enough free storage are required. Each button installs or updates only the selected tool, then opens its terminal interface in ~/projects.</string>
+
+    <string name="ai_cli_opencode_title">OpenCode</string>
+    <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
+    <string name="ai_cli_opencode_details">After the first launch, connect a model provider from inside OpenCode. The CLI itself does not include free AI model access.</string>
+
+    <string name="ai_cli_claude_title">Claude Code</string>
+    <string name="ai_cli_claude_summary">Anthropic's coding agent for working with projects from the terminal.</string>
+    <string name="ai_cli_claude_details">Requires an Anthropic sign-in and an eligible account or plan. Official Linux requirements specify at least 4 GB RAM; performance on lower-memory phones is not supported.</string>
+
+    <string name="ai_cli_antigravity_title">Antigravity</string>
+    <string name="ai_cli_antigravity_summary">Google Antigravity command-line coding agent (agy).</string>
+    <string name="ai_cli_antigravity_details">The first launch opens interactive setup. Complete the requested configuration and Google sign-in in the terminal.</string>
+
+    <string name="ai_cli_install_update_launch">Install / Update &amp; Launch</string>
+    <string name="ai_cli_install_confirm_title">Install %1$s?</string>
+    <string name="ai_cli_install_confirm_message">The app will open Termux, install or update the selected CLI in the shared Debian PRoot environment, and then launch it. This downloads packages from the official project installer. Continue?</string>
+    <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
+    <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
+
 </resources>
