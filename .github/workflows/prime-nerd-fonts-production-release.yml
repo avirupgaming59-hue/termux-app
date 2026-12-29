@@ -255,8 +255,8 @@ jobs:
           - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
 
           ### Original Termux terminal
-          - Removes the generated Neon palette and image-driven terminal background.
-          - Restores the standard Termux default color scheme and preserves the user's own colors.properties file.
+          - Deactivates the app-generated Neon palette and automatic image background during a one-time migration; existing wallpaper and palette files are retained, not deleted.
+          - Restores stock Termux colors only when the active colors.properties exactly matches the app-generated Neon palette; manually edited/custom color schemes are left untouched.
           - Restores the standard bottom extra-keys/text-input toolbar and natural key sizing; the toolbar is enabled on upgrade and remains user-toggleable.
           - The official Termux terminal layout, drawer, Activity theme and navigation remain unchanged. Optional manually imported wallpapers remain available in Terminal Appearance.
 
@@ -269,13 +269,11 @@ jobs:
           - Bundles the official Termux apt.android-7 Bootstrap archive release bootstrap-2026.12.27-r1 with verified SHA-256 checksums for supported ABIs.
           - The Android 11 ARM64 device uses the aarch64 archive.
 
-          ### Native AI CLIs and storage limits
-          - Antigem agent catalog entries: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity.
-          - OpenCode is installed natively from the Termux package repository; no Debian, PRoot, Linux rootfs or separate Node.js is installed.
-          - Before installation, the complete Termux package plan is simulated. The combined download and installed-size estimates must be no more than 200 MiB; if the estimate cannot be parsed or exceeds the limit, installation stops without installing.
-          - Codex and DeepSeek Harness are listed but disabled because their packaged installation requirements exceed the 200 MiB limit and their under-18 terms require parent/guardian consent. Claude Code and Antigravity remain disabled because their providers require users to be 18 or older.
-          - OpenCode project files are written directly into the configured SD workspace when available. No files are copied or transferred between internal storage and SD by the CLI manager.
-          - A manager-owned previous Debian rootfs is removed only when its exact installer marker is present. No contents are migrated or copied; unrelated distributions and unmarked rootfs directories are left untouched.
+          ### AI CLI
+          - OpenCode is the only AI CLI shown in Settings. It installs natively from Termux packages; no Debian, PRoot, Linux rootfs or separate Node.js is installed.
+          - Before installation, the complete Termux runtime package plan is simulated. Its combined download and installed-size estimates must be no more than 200 MiB; if the estimate cannot be parsed or exceeds the limit, installation stops.
+          - OpenCode project files are created directly in the configured SD workspace when available. No files are copied or transferred between internal storage and SD by the CLI manager.
+          - A manager-created legacy Debian root is removed only when its exact installer marker is present; no data is copied, and unrelated distributions or unmarked rootfs directories are left untouched.
 
           ### Stock Termux terminal appearance and compact toolbar
           - The terminal now defaults to a single clean eight-key row: ESC, CTRL, ALT, -, HOME, UP, DOWN, END.
@@ -286,8 +284,8 @@ jobs:
 
           ### GitHub Repo Installer
           - A public GitHub URL triggers a read-only scan of the repository tree, README and recognized manifests before Install now / Save now actions appear.
-          - Save now stores the repository reference privately with no expiry or delete control.
-          - Install now clones into Termux projects and installs only supported Termux-native requirements. The package-manager plan for Git/runtime packages must fit within 200 MiB; otherwise runtime installation stops.
+          - Save now stores the repository reference privately with no expiry or in-app delete control. It persists across app updates, but Android app-data clearing or uninstalling the app removes private data.
+          - Install now clones into Termux projects and installs only supported Termux-native runtime packages. The Git/runtime package-manager plan must fit within 200 MiB; npm/Python project dependency sets are repository-defined and are not covered by that runtime-package estimate.
           - npm lifecycle scripts and repository install.sh, Docker, Makefile, Cargo, and other Linux-only build scripts are not auto-executed. A detected npm dev/start/serve entry point runs only after the user selects Install now. A local web server URL is printed for opening in Chrome.
           - Unsupported or private repositories are not falsely reported as installed; source-only repositories are cloned for manual review.
 
