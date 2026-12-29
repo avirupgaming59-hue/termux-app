@@ -531,12 +531,12 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         return best;
     }
 
-    private static JSONObject getJson(String address) throws IOException {
+    private static JSONObject getJson(String address) throws org.json.JSONException, IOException {
         return new JSONObject(httpGet(address, MAX_API_RESPONSE_BYTES));
     }
 
     private static String getRepositoryFile(RepoCoordinates coordinates,
-                                            String branch, String path) throws IOException {
+                                            String branch, String path) throws org.json.JSONException, IOException {
         StringBuilder encodedPath = new StringBuilder();
         String[] segments = path.split("/");
         for (String segment : segments) {
