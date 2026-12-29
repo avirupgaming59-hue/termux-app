@@ -33,4 +33,63 @@ public class FileReceiverActivityTest {
         }
     }
 
+
+    @Test
+    public void receivedAttachmentCannotEscapeDownloadsDirectory() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("termux-received").toFile();
+        try {
+            for (String unsafe : new String[] {"../.bashrc", "nested/file.txt", "..\\\\private"}) {
+                try {
+                    FileReceiverActivity.createUniqueReceivedFile(root, unsafe);
+                    Assert.fail("Path-like attachment names must be rejected: " + unsafe);
+                } catch (java.io.IOException expected) {
+                    Assert.assertTrue(expected.getMessage().contains("file name") ||
+                        expected.getMessage().contains("path"));
+                }
+            }
+        } finally {
+            root.delete();
+        }
+    }
+
+    @Test
+    public void receivedAttachmentDoesNotOverwriteExistingFile() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("termux-received-duplicate").toFile();
+        try {
+            java.io.File original = new java.io.File(root, "report.txt");
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {
+                output.write("keep".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+
+            java.io.File received = FileReceiverActivity.createUniqueReceivedFile(root, "report.txt");
+            Assert.assertEquals("report (1).txt", received.getName());
+            Assert.assertTrue(received.isFile());
+            Assert.assertEquals("keep", new String(java.nio.file.Files.readAllBytes(original.toPath()),
+                java.nio.charset.StandardCharsets.UTF_8));
+        } finally {
+            for (java.io.File child : root.listFiles()) child.delete();
+            root.delete();
+        }
+    }
+
+    @Test
+    public void receivedAttachmentRejectsExistingSymbolicLink() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("termux-received-link").toFile();
+        java.io.File outside = java.nio.file.Files.createTempFile("termux-received-outside", ".txt").toFile();
+        try {
+            java.nio.file.Files.createSymbolicLink(new java.io.File(root, "report.txt").toPath(),
+                outside.toPath());
+            try {
+                FileReceiverActivity.createUniqueReceivedFile(root, "report.txt");
+                Assert.fail("A symbolic-link destination must not be followed.");
+            } catch (java.io.IOException expected) {
+                Assert.assertTrue(expected.getMessage().contains("symbolic"));
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(new java.io.File(root, "report.txt").toPath());
+            root.delete();
+            outside.delete();
+        }
+    }
+
 }

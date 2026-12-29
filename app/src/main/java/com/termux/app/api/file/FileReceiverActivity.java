@@ -198,30 +198,82 @@ public class FileReceiverActivity extends AppCompatActivity {
             });
     }
 
+    /**
+     * Resolve an attachment name to a new file directly inside the receive directory.
+     * Incoming content-provider names and Intent titles are untrusted input.
+     */
+    static File createUniqueReceivedFile(File receiveDirectory, String attachmentFileName)
+        throws IOException {
+        if (receiveDirectory == null || !receiveDirectory.isDirectory())
+            throw new IOException("The receive directory is unavailable.");
+        if (attachmentFileName == null)
+            throw new IOException("File name cannot be null or empty.");
+
+        String name = attachmentFileName.trim();
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name) ||
+            name.indexOf('/') >= 0 || name.indexOf('\\\\') >= 0)
+            throw new IOException("The received file name must be a single file name, not a path.");
+        for (int i = 0; i < name.length(); i++) {
+            if (Character.isISOControl(name.charAt(i)))
+                throw new IOException("The received file name contains unsupported control characters.");
+        }
+        if (name.getBytes(StandardCharsets.UTF_8).length > 180)
+            throw new IOException("The received file name is too long.");
+
+        File canonicalDirectory = receiveDirectory.getCanonicalFile();
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 && dot < name.length() - 1 ? name.substring(0, dot) : name;
+        String extension = stem.equals(name) ? "" : name.substring(dot);
+
+        for (int suffix = 0; suffix < 10000; suffix++) {
+            String candidateName = suffix == 0 ? name : stem + " (" + suffix + ")" + extension;
+            File candidate = new File(canonicalDirectory, candidateName).getAbsoluteFile();
+            File canonicalCandidate = candidate.getCanonicalFile();
+            if (!canonicalDirectory.equals(canonicalCandidate.getParentFile()))
+                throw new IOException("The received file path escapes the downloads directory.");
+
+            if (candidate.exists()) {
+                // Never follow a pre-existing link supplied or created in the receive folder.
+                if (!candidate.equals(canonicalCandidate))
+                    throw new IOException("A symbolic-link destination is not allowed.");
+                continue;
+            }
+            if (candidate.createNewFile()) return candidate;
+            if (!candidate.exists())
+                throw new IOException("Could not safely create the received file.");
+        }
+        throw new IOException("Too many files with the same name exist in the downloads directory.");
+    }
+
     public File saveStreamWithName(InputStream in, String attachmentFileName) {
         File receiveDir = new File(TERMUX_RECEIVEDIR);
 
-        if (DataUtils.isNullOrEmpty(attachmentFileName)) {
-            showErrorDialogAndQuit("File name cannot be null or empty");
+        if (in == null) {
+            showErrorDialogAndQuit("The shared file could not be opened.");
             return null;
         }
 
         if (!receiveDir.isDirectory() && !receiveDir.mkdirs()) {
             showErrorDialogAndQuit("Cannot create directory: " + receiveDir.getAbsolutePath());
+            try { in.close(); } catch (IOException ignored) {}
             return null;
         }
 
+        File outFile = null;
         try {
-            final File outFile = new File(receiveDir, attachmentFileName);
-            try (FileOutputStream f = new FileOutputStream(outFile)) {
+            outFile = createUniqueReceivedFile(receiveDir, attachmentFileName);
+            try (InputStream input = in; FileOutputStream output = new FileOutputStream(outFile, false)) {
                 byte[] buffer = new byte[4096];
                 int readBytes;
-                while ((readBytes = in.read(buffer)) > 0) {
-                    f.write(buffer, 0, readBytes);
+                while ((readBytes = input.read(buffer)) != -1) {
+                    if (readBytes > 0) output.write(buffer, 0, readBytes);
                 }
+                output.getFD().sync();
             }
             return outFile;
         } catch (IOException e) {
+            if (outFile != null && outFile.exists() && !outFile.delete())
+                Logger.logError(LOG_TAG, "Could not remove an incomplete received file: " + outFile);
             showErrorDialogAndQuit("Error saving file:\n\n" + e);
             Logger.logStackTraceWithMessage(LOG_TAG, "Error saving file", e);
             return null;
