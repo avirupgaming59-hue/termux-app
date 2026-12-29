@@ -244,7 +244,9 @@ public final class DriveWorkspaceManager {
         List<DocumentFile> result = new ArrayList<>();
         if (backups == null) return result;
         if (!backups.isDirectory()) throw new IOException("Drive backup location is invalid.");
-        for (DocumentFile child : backups.listFiles()) if (child.isDirectory()) result.add(child);
+        DocumentFile[] children = backups.listFiles();
+        if (children == null) throw new IOException("Drive could not list the backup folders.");
+        for (DocumentFile child : children) if (child.isDirectory()) result.add(child);
         result.sort((a, b) -> safeName(b).compareToIgnoreCase(safeName(a)));
         return result;
     }
@@ -266,7 +268,11 @@ public final class DriveWorkspaceManager {
 
     private static void restoreTree(Context context, DocumentFile source, File root,
                                     File destination, int[] restored) throws IOException {
-        for (DocumentFile child : source.listFiles()) {
+        ensureNotInterrupted();
+        DocumentFile[] children = source.listFiles();
+        if (children == null) throw new IOException("Drive could not list the selected snapshot.");
+        for (DocumentFile child : children) {
+            ensureNotInterrupted();
             String name = child.getName();
             TermuxFileManagerStorage.validateName(name);
             File target = TermuxFileManagerStorage.uniqueChild(root, destination, name);
@@ -291,7 +297,11 @@ public final class DriveWorkspaceManager {
     private static void copy(InputStream input, OutputStream output) throws IOException {
         byte[] buffer = new byte[BUFFER_SIZE];
         int count;
-        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        while ((count = input.read(buffer)) != -1) {
+            ensureNotInterrupted();
+            output.write(buffer, 0, count);
+        }
+        ensureNotInterrupted();
         output.flush();
     }
 

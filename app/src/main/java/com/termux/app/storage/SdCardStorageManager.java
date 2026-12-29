@@ -45,6 +45,7 @@ public final class SdCardStorageManager {
     /** Select, map, test and activate a removable SD-card directory. */
     public static File activate(Context context, Uri treeUri, int grantFlags) throws IOException {
         if (treeUri == null) throw new IOException("No SD-card folder was selected.");
+        int flags = requireReadWriteGrantFlags(grantFlags);
         File workspace = resolveWorkspaceTreeToFile(context, treeUri);
         String canonicalWorkspace = workspace.getCanonicalPath();
         String existingWorkspace = getWorkspacePath(context);
@@ -59,10 +60,6 @@ public final class SdCardStorageManager {
         verifyWriteAccess(workspace);
 
         try {
-            int flags = grantFlags &
-                (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            if (flags == 0)
-                throw new IOException("Android did not grant read/write access to the selected folder.");
             context.getContentResolver().takePersistableUriPermission(treeUri, flags);
         } catch (SecurityException | UnsupportedOperationException e) {
             throw new IOException("Android did not allow persistent access to the selected folder.", e);
@@ -93,6 +90,15 @@ public final class SdCardStorageManager {
             .apply();
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
         return workspace;
+    }
+
+    static int requireReadWriteGrantFlags(int grantFlags) throws IOException {
+        int required = Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        int granted = grantFlags & required;
+        if (granted != required)
+            throw new IOException("Android must grant both read and write access to the selected SD-card folder.");
+        return granted;
     }
 
     public static boolean verifyConfiguredWorkspace(Context context) {

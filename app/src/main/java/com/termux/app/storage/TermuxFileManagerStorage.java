@@ -186,12 +186,27 @@ public final class TermuxFileManagerStorage {
 
         String sourcePath = safeSource.getCanonicalPath();
         String destinationPath = safeDestinationDirectory.getCanonicalPath();
-        if (safeSource.isDirectory() && destinationPath.startsWith(sourcePath + File.separator)) {
+        if (safeSource.isDirectory() &&
+            (destinationPath.equals(sourcePath) ||
+                destinationPath.startsWith(sourcePath + File.separator))) {
             throw new IOException("A folder cannot be copied into itself or one of its descendants.");
         }
 
         File destination = uniqueChild(destinationRoot, safeDestinationDirectory, safeSource.getName());
-        copyTree(sourceRoot, safeSource, destinationRoot, destination);
+        try {
+            copyTree(sourceRoot, safeSource, destinationRoot, destination);
+        } catch (IOException | RuntimeException error) {
+            // Remove an incomplete destination so failed copies never leave a misleading
+            // half-project behind. The source is not touched until a full copy has succeeded.
+            if (destination.exists()) {
+                try {
+                    deleteTree(destinationRoot, destination);
+                } catch (IOException cleanupError) {
+                    error.addSuppressed(cleanupError);
+                }
+            }
+            throw error;
+        }
         if (move) deleteTree(sourceRoot, safeSource);
     }
 

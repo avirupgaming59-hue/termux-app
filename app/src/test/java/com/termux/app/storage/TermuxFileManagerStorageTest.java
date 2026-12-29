@@ -117,4 +117,73 @@ public class TermuxFileManagerStorageTest {
             destinationRoot.delete();
         }
     }
+
+    @Test
+    public void directoryCannotBeCopiedIntoItself() throws Exception {
+        File root = Files.createTempDirectory("termux-file-self-copy").toFile();
+        try {
+            File source = new File(root, "Projects");
+            Assert.assertTrue(source.mkdir());
+            File item = new File(source, "readme.txt");
+            try (FileOutputStream out = new FileOutputStream(item)) {
+                out.write("keep".getBytes(StandardCharsets.UTF_8));
+            }
+
+            try {
+                TermuxFileManagerStorage.copy(root, source, root, source, false);
+                Assert.fail("Copying a folder into itself must be rejected.");
+            } catch (java.io.IOException expected) {
+                Assert.assertTrue(expected.getMessage().contains("itself"));
+            }
+            Assert.assertEquals(1, source.listFiles().length);
+            Assert.assertEquals("keep", TermuxFileManagerStorage.readUtf8Text(root, item));
+        } finally {
+            deleteTestTree(root);
+        }
+    }
+
+    @Test
+    public void failedDirectoryCopyRemovesItsPartialDestination() throws Exception {
+        File sourceRoot = Files.createTempDirectory("termux-file-copy-source").toFile();
+        File destinationRoot = Files.createTempDirectory("termux-file-copy-destination").toFile();
+        File outsideRoot = Files.createTempDirectory("termux-file-copy-outside").toFile();
+        try {
+            File source = new File(sourceRoot, "Project");
+            Assert.assertTrue(source.mkdir());
+            try (FileOutputStream out = new FileOutputStream(new File(source, "first.txt"))) {
+                out.write("first".getBytes(StandardCharsets.UTF_8));
+            }
+            File outsideFile = new File(outsideRoot, "private.txt");
+            try (FileOutputStream out = new FileOutputStream(outsideFile)) {
+                out.write("outside".getBytes(StandardCharsets.UTF_8));
+            }
+            Files.createSymbolicLink(new File(source, "escape").toPath(), outsideFile.toPath());
+
+            try {
+                TermuxFileManagerStorage.copy(sourceRoot, source, destinationRoot, destinationRoot, false);
+                Assert.fail("A symbolic link in a source tree must abort the copy.");
+            } catch (java.io.IOException expected) {
+                Assert.assertTrue(expected.getMessage().contains("Symbolic links") ||
+                    expected.getMessage().contains("outside"));
+            }
+
+            Assert.assertFalse(new File(destinationRoot, "Project").exists());
+            Assert.assertEquals("outside", new String(Files.readAllBytes(outsideFile.toPath()),
+                StandardCharsets.UTF_8));
+        } finally {
+            deleteTestTree(sourceRoot);
+            deleteTestTree(destinationRoot);
+            deleteTestTree(outsideRoot);
+        }
+    }
+
+    private static void deleteTestTree(File file) throws java.io.IOException {
+        if (file == null || (!file.exists() && !Files.isSymbolicLink(file.toPath()))) return;
+        if (file.isDirectory() && !Files.isSymbolicLink(file.toPath())) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteTestTree(child);
+        }
+        Files.deleteIfExists(file.toPath());
+    }
+
 }

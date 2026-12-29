@@ -1,5 +1,7 @@
 package com.termux.app.storage;
 
+import android.content.Intent;
+
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -49,4 +51,34 @@ public class SdCardStorageManagerTest {
         String expected = "'/storage/card/user'" + (char) 92 + "''s home'";
         Assert.assertEquals(expected, SdCardStorageManager.shellQuote("/storage/card/user's home"));
     }
+
+    @Test
+    public void readWriteGrantRequiresBothPersistablePermissions() throws Exception {
+        int expected = Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        Assert.assertEquals(expected, SdCardStorageManager.requireReadWriteGrantFlags(expected));
+        Assert.assertEquals(expected, SdCardStorageManager.requireReadWriteGrantFlags(
+            expected | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
+    }
+
+    @Test
+    public void readOnlySdCardGrantIsRejected() throws Exception {
+        try {
+            SdCardStorageManager.requireReadWriteGrantFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Assert.fail("Read-only access must not activate a read/write workspace.");
+        } catch (IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("both read and write"));
+        }
+    }
+
+    @Test
+    public void writeOnlySdCardGrantIsRejected() throws Exception {
+        try {
+            SdCardStorageManager.requireReadWriteGrantFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            Assert.fail("Write-only access must not activate a read/write workspace.");
+        } catch (IOException expected) {
+            Assert.assertTrue(expected.getMessage().contains("both read and write"));
+        }
+    }
+
 }
