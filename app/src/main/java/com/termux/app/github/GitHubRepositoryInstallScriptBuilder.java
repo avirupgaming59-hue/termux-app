@@ -37,7 +37,7 @@ public final class GitHubRepositoryInstallScriptBuilder {
             "PYTHON_ENTRY=" + shellQuote(entryPoint) + "\n" +
             "REQUIREMENTS_FILE=" + requirements + "\n" +
             "SERVER_PORT=" + port + "\n" +
-            "to_bytes() { awk -v spec=\"$1\" 'BEGIN { n=split(spec,a,\" \"); if(n<2) exit 1; gsub(/,/, "", a[1]); v=a[1]+0; u=a[2]; if(u==\"B\")f=1; else if(u==\"kB\"||u==\"KB\")f=1000; else if(u==\"MB\")f=1000000; else if(u==\"GB\")f=1000000000; else if(u==\"KiB\")f=1024; else if(u==\"MiB\")f=1048576; else if(u==\"GiB\")f=1073741824; else exit 1; printf \"%.0f\",v*f }'; }\n" +
+            "to_bytes() { awk -v spec=\"$1\" 'BEGIN { n=split(spec,a,\" \"); if(n<2) exit 1; gsub(/,/, \\"\\", a[1]); v=a[1]+0; u=a[2]; if(u==\"B\")f=1; else if(u==\"kB\"||u==\"KB\")f=1000; else if(u==\"MB\")f=1000000; else if(u==\"GB\")f=1000000000; else if(u==\"KiB\")f=1024; else if(u==\"MiB\")f=1048576; else if(u==\"GiB\")f=1073741824; else exit 1; printf \"%.0f\",v*f }'; }\n" +
             "ensure_packages() {\n" +
             "  local missing=()\n" +
             "  command -v git >/dev/null 2>&1 || missing+=(git)\n" +
