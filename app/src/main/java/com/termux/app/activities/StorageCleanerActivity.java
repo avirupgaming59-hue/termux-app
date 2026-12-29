@@ -50,7 +50,7 @@ public final class StorageCleanerActivity extends AppCompatActivity {
         enabledSwitch.setChecked(StorageCleanerScheduler.isEnabled(this));
         enabledSwitch.setOnCheckedChangeListener((button, enabled) -> {
             StorageCleanerScheduler.setEnabled(this, enabled);
-            runButton.setEnabled(true);
+            runButton.setEnabled(enabled);
             refreshStatus();
             Toast.makeText(this, enabled ? R.string.storage_cleaner_enabled :
                 R.string.storage_cleaner_disabled, Toast.LENGTH_LONG).show();
@@ -67,6 +67,7 @@ public final class StorageCleanerActivity extends AppCompatActivity {
         runButton = new Button(this);
         runButton.setText(R.string.storage_cleaner_run_now);
         runButton.setOnClickListener(view -> runNow());
+        runButton.setEnabled(StorageCleanerScheduler.isEnabled(this));
         content.addView(runButton, params());
 
         setContentView(scroll);
@@ -74,6 +75,7 @@ public final class StorageCleanerActivity extends AppCompatActivity {
     }
 
     private void runNow() {
+        if (!StorageCleanerScheduler.isEnabled(this)) return;
         runButton.setEnabled(false);
         status.setText(R.string.storage_cleaner_running);
         executor.execute(() -> {
@@ -90,7 +92,7 @@ public final class StorageCleanerActivity extends AppCompatActivity {
             final String finalSummary = summary;
             runOnUiThread(() -> {
                 status.setText(finalSummary);
-                runButton.setEnabled(true);
+                runButton.setEnabled(StorageCleanerScheduler.isEnabled(StorageCleanerActivity.this));
             });
         });
     }
