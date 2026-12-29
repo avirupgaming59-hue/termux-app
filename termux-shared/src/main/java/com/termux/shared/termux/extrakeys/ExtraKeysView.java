@@ -416,8 +416,6 @@ public final class ExtraKeysView extends GridLayout {
                 // Remove MaterialButton's width insets/minimums and keep labels on one line.
                 button.setMinWidth(0);
                 button.setMinimumWidth(0);
-                button.setInsetLeft(0);
-                button.setInsetRight(0);
                 button.setSingleLine(true);
                 button.setMaxLines(1);
                 button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
