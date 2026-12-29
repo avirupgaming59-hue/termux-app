@@ -117,8 +117,8 @@ public final class GitHubRepositoryAnalyzer {
             }
             port = detectPort(readme, packageText,
                 containsAny(fullName, "code-server", "openvscode", "vscode-web") ? 8080 : 3000);
-            if (hasLock && !startScript.isEmpty()) type = "NODE_WEB";
-            else if (hasLock) type = "NODE_PACKAGE";
+            if (!startScript.isEmpty()) type = "NODE_WEB";
+            else type = "NODE_PACKAGE";
         } else if (!requirementsPath.isEmpty() || !pyprojectPath.isEmpty()) {
             type = "PYTHON";
         } else if (!htmlPath.isEmpty() || readme.toLowerCase(Locale.ROOT).contains("http.server")) {
