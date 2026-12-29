@@ -275,15 +275,15 @@ public final class SdCardStorageManager {
         File cacheRoot = new File(workspace, "Termux-Cache");
         String cachePath = cacheRoot.getCanonicalPath();
         script.append("if [ -d ").append(shellQuote(cachePath)).append(" ] && [ -w ")
-            .append(shellQuote(cachePath)).append(" ]; then\\n");
+            .append(shellQuote(cachePath)).append(" ]; then\n");
         script.append("  export XDG_CACHE_HOME=")
-            .append(shellQuote(new File(cacheRoot, "xdg").getCanonicalPath())).append('\\n');
+            .append(shellQuote(new File(cacheRoot, "xdg").getCanonicalPath())).append('\n');
         script.append("  export npm_config_cache=")
-            .append(shellQuote(new File(cacheRoot, "npm").getCanonicalPath())).append('\\n');
-        script.append("  export NPM_CONFIG_CACHE=\\\"$npm_config_cache\\\"\\n");
+            .append(shellQuote(new File(cacheRoot, "npm").getCanonicalPath())).append('\n');
+        script.append("  export NPM_CONFIG_CACHE=\"$npm_config_cache\"\n");
         script.append("  export BUN_INSTALL_CACHE_DIR=")
-            .append(shellQuote(new File(cacheRoot, "bun").getCanonicalPath())).append('\\n');
-        script.append("fi\\n");
+            .append(shellQuote(new File(cacheRoot, "bun").getCanonicalPath())).append('\n');
+        script.append("fi\n");
         appendCdFunction(script, "cproj", "PROJECTS");
         appendCdFunction(script, "clinux", "LINUX_FILES");
         appendCdFunction(script, "csource", "OPENSOURCE");
