@@ -637,26 +637,9 @@
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
     <string name="ai_cli_opencode_details">Installed natively with pkg, using only its declared Termux dependencies. Before installation, the package manager\'s installed-size and download estimates are checked together; if the total exceeds 200 MiB or cannot be measured, the installer stops without installing. No Debian, PRoot, separate Node.js, or SD cache redirection is used. Project files are created directly in the selected SD workspace; settings and credentials stay internal. Use only an AI provider whose terms permit your age.</string>
 
-    <string name="ai_cli_claude_title">Claude Code</string>
-    <string name="ai_cli_claude_summary">Anthropic\'s coding agent for working with projects from the terminal.</string>
-    <string name="ai_cli_claude_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
-
-    <string name="ai_cli_antigravity_title">Antigravity</string>
-    <string name="ai_cli_antigravity_summary">Google Antigravity command-line coding agent (agy).</string>
-    <string name="ai_cli_antigravity_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
-
     <string name="ai_cli_install_update_launch">Install / Update &amp; Launch</string>
-    <string name="ai_cli_unavailable_under_18">Unavailable under 18</string>
     <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
     <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
-    <string name="ai_cli_codex_title">Codex</string>
-    <string name="ai_cli_codex_summary">OpenAI Codex command-line coding agent.</string>
-    <string name="ai_cli_codex_details">Antigem includes Codex. Its ARM64 release binary is larger than this build\'s 200 MiB add-on limit, and under-18 use requires parent or guardian permission. Its Install control is disabled in this build.</string>
-    <string name="ai_cli_dsh_title">DeepSeek Harness</string>
-    <string name="ai_cli_dsh_summary">DeepSeek Harness (dsh) multi-provider coding agent.</string>
-    <string name="ai_cli_dsh_details">Antigem includes DeepSeek Harness, but its Android install is about 700 MiB and can need about 1.5 GiB temporarily. This exceeds the storage limit; under-18 use also requires parent or guardian consent. Its Install control is disabled.</string>
-    <string name="ai_cli_requires_parental_consent">Guardian consent required</string>
-    <string name="ai_cli_over_storage_limit">Exceeds 200 MiB limit</string>
 
     <string name="storage_cleaner_title">Storage Cleaner</string>
     <string name="storage_cleaner_summary">Optional daily scan of known cache folders, with same-storage backup before cleanup</string>
