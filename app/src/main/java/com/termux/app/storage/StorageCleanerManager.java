@@ -22,10 +22,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.TimeZone;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
@@ -58,14 +56,14 @@ public final class StorageCleanerManager {
         File internalBackup = new File(home, ".termux-storage-cleaner/backups");
         long cutoff = System.currentTimeMillis() - MINIMUM_UNUSED_AGE_MS;
 
-        cleanCacheRoot(home, new File(home, ".cache"), internalBackup, cutoff, result, openFiles);
-        cleanCacheRoot(home, new File(home, ".npm/_cacache"), internalBackup, cutoff, result, openFiles);
-        cleanCacheRoot(home, new File(home, ".bun/install/cache"), internalBackup, cutoff, result, openFiles);
+        cleanCacheRoot(context, home, new File(home, ".cache"), internalBackup, cutoff, result, openFiles);
+        cleanCacheRoot(context, home, new File(home, ".npm/_cacache"), internalBackup, cutoff, result, openFiles);
+        cleanCacheRoot(context, home, new File(home, ".bun/install/cache"), internalBackup, cutoff, result, openFiles);
 
         if (prefix != null) {
             File aptArchives = new File(prefix, "var/cache/apt/archives");
             File prefixBackup = new File(prefix, "var/cache/termux-storage-cleaner/backups");
-            cleanAptArchiveCache(prefix, aptArchives, prefixBackup, cutoff, result, openFiles);
+            cleanAptArchiveCache(context, prefix, aptArchives, prefixBackup, cutoff, result, openFiles);
         }
 
         String workspacePath = SdCardStorageManager.getWorkspacePath(context);
@@ -73,15 +71,16 @@ public final class StorageCleanerManager {
             File workspace = new File(workspacePath).getCanonicalFile();
             File oldManagedCache = new File(workspace, "Termux-Cache");
             File sdBackup = new File(workspace, "Backups/StorageCleaner");
-            cleanCacheRoot(workspace, oldManagedCache, sdBackup, cutoff, result, openFiles);
+            cleanCacheRoot(context, workspace, oldManagedCache, sdBackup, cutoff, result, openFiles);
         }
 
         return result;
     }
 
-    private static void cleanAptArchiveCache(File volumeRoot, File cacheRoot, File backupDir,
-                                             long cutoff, Result result, Set<String> openFiles)
-        throws IOException {
+    private static void cleanAptArchiveCache(Context context, File volumeRoot, File cacheRoot,
+                                             File backupDir, long cutoff, Result result,
+                                             Set<String> openFiles) throws IOException {
+        ensureEnabled(context);
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
         List<Candidate> candidates = new ArrayList<>();
         File[] files = cacheRoot.listFiles();
@@ -99,22 +98,24 @@ public final class StorageCleanerManager {
             candidates.add(candidate);
             bytes += candidate.size;
         }
-        backupThenDelete(volumeRoot, cacheRoot, backupDir, candidates, result);
+        backupThenDelete(context, volumeRoot, cacheRoot, backupDir, candidates, result);
     }
 
-    private static void cleanCacheRoot(File volumeRoot, File cacheRoot, File backupDir,
-                                       long cutoff, Result result, Set<String> openFiles)
-        throws IOException {
+    private static void cleanCacheRoot(Context context, File volumeRoot, File cacheRoot,
+                                       File backupDir, long cutoff, Result result,
+                                       Set<String> openFiles) throws IOException {
+        ensureEnabled(context);
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
         List<Candidate> candidates = new ArrayList<>();
         long[] bytes = {0L};
-        collectCacheFiles(volumeRoot, cacheRoot, cacheRoot, cutoff, candidates, bytes, openFiles);
-        backupThenDelete(volumeRoot, cacheRoot, backupDir, candidates, result);
+        collectCacheFiles(context, volumeRoot, cacheRoot, cacheRoot, cutoff, candidates, bytes, openFiles);
+        backupThenDelete(context, volumeRoot, cacheRoot, backupDir, candidates, result);
     }
 
-    private static void collectCacheFiles(File volumeRoot, File cacheRoot, File current,
-                                          long cutoff, List<Candidate> candidates,
+    private static void collectCacheFiles(Context context, File volumeRoot, File cacheRoot,
+                                          File current, long cutoff, List<Candidate> candidates,
                                           long[] bytes, Set<String> openFiles) throws IOException {
+        ensureEnabled(context);
         if (candidates.size() >= MAX_FILES_PER_CACHE ||
             bytes[0] >= MAX_SOURCE_BYTES_PER_CACHE || isSymlink(current)) return;
         ensureInside(volumeRoot, current);
@@ -125,7 +126,7 @@ public final class StorageCleanerManager {
             for (File child : children) {
                 if (candidates.size() >= MAX_FILES_PER_CACHE ||
                     bytes[0] >= MAX_SOURCE_BYTES_PER_CACHE) break;
-                collectCacheFiles(volumeRoot, cacheRoot, child, cutoff, candidates, bytes, openFiles);
+                collectCacheFiles(context, volumeRoot, cacheRoot, child, cutoff, candidates, bytes, openFiles);
             }
             return;
         }
@@ -165,9 +166,10 @@ public final class StorageCleanerManager {
         return new Candidate(file, relative, size, file.lastModified());
     }
 
-    private static void backupThenDelete(File volumeRoot, File cacheRoot, File backupDir,
-                                          List<Candidate> candidates, Result result)
+    private static void backupThenDelete(Context context, File volumeRoot, File cacheRoot,
+                                          File backupDir, List<Candidate> candidates, Result result)
         throws IOException {
+        ensureEnabled(context);
         if (candidates.isEmpty()) return;
         ensureDirectory(volumeRoot, backupDir);
         if (directorySize(backupDir) >= MAX_BACKUP_BYTES_PER_VOLUME) {
@@ -194,7 +196,7 @@ public final class StorageCleanerManager {
         }
 
         try {
-            writeVerifiedArchive(temporary, cacheRoot, candidates);
+            writeVerifiedArchive(context, temporary, cacheRoot, candidates);
             if (!temporary.renameTo(archive))
                 throw new IOException("Could not finalize the cache backup archive.");
             if (archive.length() == 0L ||
@@ -209,6 +211,7 @@ public final class StorageCleanerManager {
             Set<String> openAfterBackup = collectOpenFilePaths();
             List<Candidate> deleted = new ArrayList<>();
             for (Candidate candidate : candidates) {
+                ensureEnabled(context);
                 if (openAfterBackup.contains(candidate.file.getCanonicalPath())) continue;
                 if (!isSameUnchangedFile(candidate)) continue;
                 if (!sha256(candidate.file).equals(candidate.sha256)) continue;
@@ -232,13 +235,14 @@ public final class StorageCleanerManager {
         }
     }
 
-    private static void writeVerifiedArchive(File archive, File cacheRoot,
+    private static void writeVerifiedArchive(Context context, File archive, File cacheRoot,
                                               List<Candidate> candidates) throws IOException {
         try (FileOutputStream raw = new FileOutputStream(archive, false);
              ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(raw))) {
             zip.setLevel(9);
             byte[] buffer = new byte[BUFFER_SIZE];
             for (Candidate candidate : candidates) {
+                ensureEnabled(context);
                 if (!isSameUnchangedFile(candidate))
                     throw new IOException("A cache file changed during backup; no files were deleted.");
                 ZipEntry entry = new ZipEntry(candidate.relativePath.replace(File.separatorChar, '/'));
@@ -350,6 +354,11 @@ public final class StorageCleanerManager {
             }
         }
         return openPaths;
+    }
+
+    private static void ensureEnabled(Context context) throws IOException {
+        if (!StorageCleanerScheduler.isEnabled(context))
+            throw new IOException("Storage Cleaner was switched OFF; cleanup stopped.");
     }
 
     private static StructStat stat(File file) {
