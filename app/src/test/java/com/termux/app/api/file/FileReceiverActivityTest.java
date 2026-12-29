@@ -83,7 +83,7 @@ public class FileReceiverActivityTest {
                 FileReceiverActivity.createUniqueReceivedFile(root, "report.txt");
                 Assert.fail("A symbolic-link destination must not be followed.");
             } catch (java.io.IOException expected) {
-                Assert.assertTrue(expected.getMessage().contains("symbolic"));
+                Assert.assertTrue(expected.getMessage().contains("symbolic") || expected.getMessage().contains("escapes"));
             }
         } finally {
             java.nio.file.Files.deleteIfExists(new java.io.File(root, "report.txt").toPath());

@@ -272,6 +272,11 @@ public class FileReceiverActivity extends AppCompatActivity {
             }
             return outFile;
         } catch (IOException e) {
+            try {
+                in.close();
+            } catch (IOException closeError) {
+                e.addSuppressed(closeError);
+            }
             if (outFile != null && outFile.exists() && !outFile.delete())
                 Logger.logError(LOG_TAG, "Could not remove an incomplete received file: " + outFile);
             showErrorDialogAndQuit("Error saving file:\n\n" + e);
