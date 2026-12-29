@@ -130,7 +130,7 @@ public final class GitHubRepositoryAnalyzer {
             type = "SOURCE_ONLY";
         }
 
-        boolean hasManualInstaller = !installScriptPath.isEmpty();
+        boolean hasManualInstaller = hasFileNamed(relevant.keySet(), "install.sh");
         boolean treeTruncated = treeResponse.optBoolean("truncated", false) ||
             entries.length() > MAX_TREE_ENTRIES;
 
@@ -188,6 +188,13 @@ public final class GitHubRepositoryAnalyzer {
             for (String path : paths) if (candidate.equals(path)) return candidate;
         }
         return "";
+    }
+
+    private static boolean hasFileNamed(java.util.Set<String> files, String name) {
+        for (String path : files) {
+            if (name.equalsIgnoreCase(path.substring(path.lastIndexOf('/') + 1))) return true;
+        }
+        return false;
     }
 
     private static boolean hasNpmLockFile(java.util.Set<String> files) {
