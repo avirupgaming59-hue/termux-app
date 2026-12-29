@@ -33,10 +33,14 @@ public final class TerminalBackgroundManager {
     }
 
     public static boolean isEnabled(Context context) {
-        // A previous migration in 0.118.26 removed the marker but left the user's image
-        // and palette files intact. Treat that complete pair as an enabled background so
-        // an upgrade can recover the user's saved appearance instead of losing it.
-        return getImageFile(context).isFile() && getPaletteFile(context).isFile();
+        // The explicit marker is required. Old Neon image/palette files remain preserved,
+        // but are not silently re-enabled on an app update.
+        return getEnabledFile(context).isFile() && getImageFile(context).isFile();
+    }
+
+    /** Whether a saved user image exists, even when the visual layer is currently disabled. */
+    public static boolean hasBackgroundAssets(Context context) {
+        return getImageFile(context).isFile();
     }
 
     public static void setEnabled(Context context, boolean enabled) throws IOException {
