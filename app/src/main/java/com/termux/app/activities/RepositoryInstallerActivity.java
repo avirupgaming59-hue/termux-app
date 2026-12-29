@@ -601,7 +601,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "set -Eeuo pipefail\n" +
             "REPO_URL=\"$1\"; BRANCH=\"$2\"; NAME=\"$3\"; TYPE=\"$4\"\n" +
             "START_SCRIPT=\"$5\"; PORT=\"$6\"; MAIN_FILE=\"$7\"; REQUIREMENTS=\"$8\"\n" +
-            "HAS_INSTALLER=\"$9\"; PROJECT_ROOT=\"\10\"\n" +
+            "HAS_INSTALLER=\"$9\"; PROJECT_ROOT=\"${10}\"\n" +
             "TARGET=\"$PROJECT_ROOT/$NAME\"\n" +
             "mkdir -p \"$PROJECT_ROOT\"\n" +
             "if [ -e \"$TARGET\" ]; then\n" +
