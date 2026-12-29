@@ -228,6 +228,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Restore the normal bottom extra-keys toolbar once and disable the old Neon palette.
         NormalTermuxUiMigration.apply(this, mPreferences);
+        // The migration may have changed extra-keys in termux.properties; reload it
+        // before the first terminal toolbar is created.
+        reloadProperties();
 
         // Restore the user's reinstall-safe appearance profile before the terminal session starts.
         try {
