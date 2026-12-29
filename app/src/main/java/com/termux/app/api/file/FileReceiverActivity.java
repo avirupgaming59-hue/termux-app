@@ -211,7 +211,7 @@ public class FileReceiverActivity extends AppCompatActivity {
 
         String name = attachmentFileName.trim();
         if (name.isEmpty() || ".".equals(name) || "..".equals(name) ||
-            name.indexOf('/') >= 0 || name.indexOf('\\\\') >= 0)
+            name.indexOf('/') >= 0 || name.indexOf('\\') >= 0)
             throw new IOException("The received file name must be a single file name, not a path.");
         for (int i = 0; i < name.length(); i++) {
             if (Character.isISOControl(name.charAt(i)))
