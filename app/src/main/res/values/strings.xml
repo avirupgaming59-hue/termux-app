@@ -603,7 +603,7 @@
     <string name="ai_clis_title">CLIs</string>
     <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
     <string name="ai_clis_ai_category_title">AI</string>
-    <string name="ai_clis_notice">OpenCode runs natively in Termux from its package repository. No Debian, PRoot, or separate Node.js installation is used. Termux installs only the package and its declared runtime dependencies. When a verified SD-card workspace is configured, OpenCode projects and supported caches use it; executable packages, configuration and credentials remain in private internal storage.</string>
+    <string name="ai_clis_notice">OpenCode runs natively in Termux from its package repository. No Debian, PRoot, or separate Node.js installation is used. Termux installs OpenCode and only its declared dependencies (Bun, libc++ and ripgrep). Keep about 200 MiB free for installation or upgrade; actual usage depends on dependencies already present and cache use. When a verified SD-card workspace is configured, OpenCode projects and supported caches use it; executable packages, configuration and credentials remain in private internal storage.</string>
 
     <string name="ai_cli_opencode_title">OpenCode</string>
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
