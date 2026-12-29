@@ -27,7 +27,7 @@ jobs:
 
       - name: Download the original CI APK artifact
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/first-apk"
@@ -39,7 +39,7 @@ jobs:
 
       - name: Download the current signed APK artifact
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/current-apk"
@@ -68,7 +68,7 @@ jobs:
         with:
           name: termux-bootstrap-power-benchmark-report
           path: |
-            \${{ runner.temp }}/bootstrap-report/bootstrap-benchmark.json
-            \${{ runner.temp }}/bootstrap-report/summary.md
+            ${{ runner.temp }}/bootstrap-report/bootstrap-benchmark.json
+            ${{ runner.temp }}/bootstrap-report/summary.md
           if-no-files-found: warn
           retention-days: 30
