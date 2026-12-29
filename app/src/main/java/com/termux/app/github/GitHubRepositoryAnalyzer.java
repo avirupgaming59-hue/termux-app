@@ -105,6 +105,7 @@ public final class GitHubRepositoryAnalyzer {
         String startScript = "";
         int port = 3000;
         boolean hasLock = hasNpmLock;
+        boolean hasAlternativeLock = hasAlternativeNodeLock(relevant.keySet());
         String packageText = packagePath.isEmpty() ? "" : textFiles.get(packagePath);
 
         if (!packagePath.isEmpty()) {
@@ -118,8 +119,10 @@ public final class GitHubRepositoryAnalyzer {
             }
             port = detectPort(readme, packageText,
                 containsAny(fullName, "code-server", "openvscode", "vscode-web") ? 8080 : 3000);
-            if (!startScript.isEmpty()) type = "NODE_WEB";
-            else type = "NODE_PACKAGE";
+            if (!hasAlternativeLock) {
+                if (!startScript.isEmpty()) type = "NODE_WEB";
+                else type = "NODE_PACKAGE";
+            }
         } else if (!requirementsPath.isEmpty()) {
             type = "PYTHON";
         } else if (!htmlPath.isEmpty() || readme.toLowerCase(Locale.ROOT).contains("http.server")) {
@@ -193,6 +196,14 @@ public final class GitHubRepositoryAnalyzer {
     private static boolean hasFileNamed(java.util.Set<String> files, String name) {
         for (String path : files) {
             if (name.equalsIgnoreCase(path.substring(path.lastIndexOf('/') + 1))) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasAlternativeNodeLock(java.util.Set<String> files) {
+        for (String path : files) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if ("yarn.lock".equals(name) || "pnpm-lock.yaml".equals(name)) return true;
         }
         return false;
     }
