@@ -18,7 +18,7 @@ import com.termux.app.security.TermuxPathSecurity;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.Collections;
+import java.util.Locale;
 import java.util.LinkedList;
 
 /**
@@ -183,18 +183,24 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
     @Override
     public Cursor querySearchDocuments(String rootId, String query, String[] projection) throws FileNotFoundException {
         final MatrixCursor result = new MatrixCursor(projection != null ? projection : DEFAULT_DOCUMENT_PROJECTION);
-        final File parent = getFileForDocId(rootId);
+        if (query == null || query.trim().isEmpty()) return result;
 
-        // This example implementation searches file names for the query and doesn't rank search
-        // results, so we can stop as soon as we find a sufficient number of matches.  Other
-        // implementations might rank results and use other data about files, rather than the file
-        // name, to produce a match.
+        final File parent = getFileForDocId(rootId);
+        final String normalizedQuery = query.trim().toLowerCase(Locale.ROOT);
+
+        // SAF search must not traverse an unbounded HOME tree (for example node_modules or
+        // extracted archives) or retain an unbounded number of pending File objects.
+        final int MAX_SEARCH_RESULTS = 50;
+        final int MAX_SEARCH_VISITED_NODES = 10000;
+        final int MAX_PENDING_NODES = 10000;
         final LinkedList<File> pending = new LinkedList<>();
         pending.add(parent);
+        int visitedNodes = 0;
 
-        final int MAX_SEARCH_RESULTS = 50;
-        while (!pending.isEmpty() && result.getCount() < MAX_SEARCH_RESULTS) {
+        while (!pending.isEmpty() && result.getCount() < MAX_SEARCH_RESULTS &&
+            visitedNodes < MAX_SEARCH_VISITED_NODES) {
             final File file = pending.removeFirst();
+            visitedNodes++;
             // Avoid directories outside the $HOME directory linked with symlinks (to avoid e.g. search
             // through the whole SD card).
             boolean isInsideHome;
@@ -207,8 +213,13 @@ public class TermuxDocumentsProvider extends DocumentsProvider {
             if (isInsideHome) {
                 if (file.isDirectory()) {
                     File[] children = file.listFiles();
-                    if (children != null) Collections.addAll(pending, children);
-                } else if (file.getName().toLowerCase().contains(query)) {
+                    if (children != null) {
+                        for (File child : children) {
+                            if (pending.size() >= MAX_PENDING_NODES) break;
+                            pending.addLast(child);
+                        }
+                    }
+                } else if (file.getName().toLowerCase(Locale.ROOT).contains(normalizedQuery)) {
                     includeFile(result, null, file);
                 }
             }
