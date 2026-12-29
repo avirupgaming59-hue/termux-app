@@ -41,7 +41,7 @@ public class TerminalAppearanceManagerTest {
 
     @Test
     public void allAppearanceKeyLayoutsUseOneScrollableRow() throws Exception {
-        String[] layouts = {"single", "compact", "navigation"};
+        String[] layouts = {"single", "compact", "navigation", "balanced"};
         for (String layout : layouts) {
             com.termux.shared.termux.extrakeys.ExtraKeysInfo info =
                 new com.termux.shared.termux.extrakeys.ExtraKeysInfo(
