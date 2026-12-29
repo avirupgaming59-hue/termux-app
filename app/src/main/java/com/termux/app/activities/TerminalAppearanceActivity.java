@@ -294,7 +294,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         String savedKeys = profile.getProperty("keys");
         // Older releases saved the oversized one-row layout as "single".
         // Prefer the balanced two-row layout after upgrade; "single" remains selectable.
-        if ("single".equals(savedKeys)) savedKeys = "balanced";
+        if ("single".equals(savedKeys)) savedKeys = "compact-eight";
         selectSpinner(layout, savedKeys,
             new String[] {"compact-eight", "balanced", "compact", "navigation", "single"});
         String savedKeyStyle = profile.getProperty("keyStyle");
