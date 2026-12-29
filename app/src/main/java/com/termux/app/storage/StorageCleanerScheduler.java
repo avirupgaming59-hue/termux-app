@@ -52,6 +52,7 @@ public final class StorageCleanerScheduler {
                 new ComponentName(app, StorageCleanerJobService.class))
             .setPersisted(true)
             .setPeriodic(PERIOD_MILLIS, FLEX_MILLIS)
+            .setRequiresDeviceIdle(true)
             .setRequiresBatteryNotLow(true)
             .build();
         scheduler.schedule(job);
