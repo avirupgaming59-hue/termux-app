@@ -600,35 +600,46 @@
 <string name="termux_styling_source_notice">Theme catalog: termux/termux-styling (GPL-3.0-only). Supported imports include color properties, TrueType/OpenType fonts and images decoded by Android (such as JPEG, PNG and WebP). Imported files are stored in private app storage.</string>
 
 
+    <string name="repo_installer_title">GitHub Repository Installer</string>
+    <string name="repo_installer_summary">Inspect a public GitHub repository, install it in Termux, or save it for later.</string>
+    <string name="repo_installer_notice">Paste a public GitHub repository URL. The app reads its file tree, README and key package manifests before proceeding. Install now clones the source directly into the selected workspace or ~/projects and installs detected dependencies. Save now keeps the URL in Termux private storage. Installation may execute third-party package hooks or repository scripts, access the network and use storage. Review the repository owner, licence and source before confirming.</string>
+    <string name="repo_installer_url_hint">https://github.com/owner/repository</string>
+    <string name="repo_installer_install_now">Install now</string>
+    <string name="repo_installer_save_now">Save now</string>
+    <string name="repo_installer_saved_title">Saved repositories</string>
+    <string name="repo_installer_saved_empty">No saved repositories yet. Saved URLs stay in Termux private HOME; there is no in-app delete button.</string>
+    <string name="repo_installer_saved_read_error">Could not read saved repositories: %1$s</string>
+    <string name="repo_installer_inspecting">Reading repository tree, README and package manifests…</string>
+    <string name="repo_installer_invalid_url">Invalid GitHub URL: %1$s</string>
+    <string name="repo_installer_inspection_failed">Repository inspection failed: %1$s</string>
+    <string name="repo_installer_confirm_title">Review repository before installation</string>
+    <string name="repo_installer_review_repo">Repository: %1$s</string>
+    <string name="repo_installer_review_type">Detected project type: %1$s</string>
+    <string name="repo_installer_review_license">Licence: %1$s</string>
+    <string name="repo_installer_review_key_files">Key files read: %1$d</string>
+
+    <string name="repo_installer_review_branch">Default branch: %1$s</string>
+    <string name="repo_installer_review_files">Repository file entries: %1$d</string>
+    <string name="repo_installer_review_launch">Detected launch command: %1$s</string>
+    <string name="repo_installer_review_port">Expected local HTTP port: %1$s</string>
+    <string name="repo_installer_restriction_warning">Restriction and safety notice: this is third-party source code. Dependency installers, build hooks and install scripts may run code with Termux user permissions. They can use network and storage, and may not work on Android/ARM64. Make sure the licence and usage terms permit your intended use. Continue only when you trust this repository.</string>
+    <string name="repo_installer_restricted_service">This repository identifies a service with an under-18 eligibility restriction. It cannot be installed through this account.</string>
+    <string name="repo_installer_confirm_install">Install now</string>
+    <string name="repo_installer_saved_message">Saved %1$s in Termux private storage.</string>
+    <string name="repo_installer_launch_failed">Could not launch repository installation: %1$s</string>
+
     <string name="ai_clis_title">CLIs</string>
     <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
     <string name="ai_clis_ai_category_title">AI</string>
-    <string name="ai_clis_notice">Antigem lists five agents: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity. This Termux build offers only native Termux packages that pass the 200 MiB installation-plan limit and the applicable age/guardian requirements. It never installs a Debian or other Linux environment. OpenCode projects are written directly to the selected SD workspace when available; no files are copied between storage locations.</string>
+    <string name="ai_clis_notice">OpenCode is installed as a native Termux package. No Debian, PRoot or full Linux environment is installed.</string>
 
     <string name="ai_cli_opencode_title">OpenCode</string>
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
     <string name="ai_cli_opencode_details">Installed natively with pkg, using only its declared Termux dependencies. Before installation, the package manager\'s installed-size and download estimates are checked together; if the total exceeds 200 MiB or cannot be measured, the installer stops without installing. No Debian, PRoot, separate Node.js, or SD cache redirection is used. Project files are created directly in the selected SD workspace; settings and credentials stay internal. Use only an AI provider whose terms permit your age.</string>
 
-    <string name="ai_cli_claude_title">Claude Code</string>
-    <string name="ai_cli_claude_summary">Anthropic\'s coding agent for working with projects from the terminal.</string>
-    <string name="ai_cli_claude_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
-
-    <string name="ai_cli_antigravity_title">Antigravity</string>
-    <string name="ai_cli_antigravity_summary">Google Antigravity command-line coding agent (agy).</string>
-    <string name="ai_cli_antigravity_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
-
     <string name="ai_cli_install_update_launch">Install / Update &amp; Launch</string>
-    <string name="ai_cli_unavailable_under_18">Unavailable under 18</string>
     <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
     <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
-    <string name="ai_cli_codex_title">Codex</string>
-    <string name="ai_cli_codex_summary">OpenAI Codex command-line coding agent.</string>
-    <string name="ai_cli_codex_details">Antigem includes Codex. Its ARM64 release binary is larger than this build\'s 200 MiB add-on limit, and under-18 use requires parent or guardian permission. Its Install control is disabled in this build.</string>
-    <string name="ai_cli_dsh_title">DeepSeek Harness</string>
-    <string name="ai_cli_dsh_summary">DeepSeek Harness (dsh) multi-provider coding agent.</string>
-    <string name="ai_cli_dsh_details">Antigem includes DeepSeek Harness, but its Android install is about 700 MiB and can need about 1.5 GiB temporarily. This exceeds the storage limit; under-18 use also requires parent or guardian consent. Its Install control is disabled.</string>
-    <string name="ai_cli_requires_parental_consent">Guardian consent required</string>
-    <string name="ai_cli_over_storage_limit">Exceeds 200 MiB limit</string>
 
     <string name="storage_cleaner_title">Storage Cleaner</string>
     <string name="storage_cleaner_summary">Optional daily scan of known cache folders, with same-storage backup before cleanup</string>

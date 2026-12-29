@@ -73,7 +73,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         cursor = addSpinner(content, R.string.terminal_appearance_cursor,
             new String[] {"Block", "Bar", "Underline"});
         layout = addSpinner(content, R.string.terminal_appearance_extra_keys,
-            new String[] {"Balanced terminal keys (two rows)", "Compact (one row)",
+            new String[] {"Balanced terminal keys (8 keys, one row)", "Compact (one row)",
                 "Navigation (one row)", "Full terminal keys (one row)"});
         layout.setSelection(0);
         keyStyle = addSpinner(content, R.string.terminal_appearance_key_style,

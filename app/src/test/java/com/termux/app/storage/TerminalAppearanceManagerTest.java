@@ -41,7 +41,7 @@ public class TerminalAppearanceManagerTest {
 
     @Test
     public void allAppearanceKeyLayoutsUseOneScrollableRow() throws Exception {
-        String[] layouts = {"single", "compact", "navigation"};
+        String[] layouts = {"single", "compact", "navigation", "balanced"};
         for (String layout : layouts) {
             com.termux.shared.termux.extrakeys.ExtraKeysInfo info =
                 new com.termux.shared.termux.extrakeys.ExtraKeysInfo(
@@ -50,6 +50,21 @@ public class TerminalAppearanceManagerTest {
             Assert.assertEquals(layout, 1, info.getMatrix().length);
         }
         Assert.assertTrue(TerminalAppearanceManager.extraKeys("single").contains("F12"));
+    }
+
+    @Test
+    public void balancedToolbarHasExactlyEightReadableKeysInOneRow() throws Exception {
+        String layout = TerminalAppearanceManager.extraKeys("balanced");
+        com.termux.shared.termux.extrakeys.ExtraKeysInfo info =
+            new com.termux.shared.termux.extrakeys.ExtraKeysInfo(
+                layout, "default",
+                com.termux.shared.termux.extrakeys.ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+
+        Assert.assertEquals(1, info.getMatrix().length);
+        Assert.assertEquals(8, info.getMatrix()[0].length);
+        String[] labels = {"ESC", "CTRL", "ALT", "−", "HOME", "↑", "↓", "END"};
+        for (int i = 0; i < labels.length; i++)
+            Assert.assertEquals(labels[i], info.getMatrix()[0][i].getDisplay());
     }
 
     @Test

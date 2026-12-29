@@ -132,6 +132,12 @@
             android:label="@string/storage_cleaner_title" />
         
         <activity
+            android:name=".app.activities.RepositoryInstallerActivity"
+            android:exported="false"
+            android:label="@string/repo_installer_title"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+
+        <activity
             android:name=".app.activities.AiCliManagerActivity"
             android:exported="false"
             android:label="@string/ai_clis_title"

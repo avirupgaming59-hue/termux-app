@@ -121,6 +121,14 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 });
             }
 
+            Preference repositoryInstallerPreference = findPreference("repo_installer");
+            if (repositoryInstallerPreference != null) {
+                repositoryInstallerPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), RepositoryInstallerActivity.class));
+                    return true;
+                });
+            }
+
             Preference aiClisPreference = findPreference("ai_clis");
             if (aiClisPreference != null) {
                 aiClisPreference.setOnPreferenceClickListener(preference -> {

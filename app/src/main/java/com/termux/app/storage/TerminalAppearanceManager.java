@@ -270,7 +270,10 @@ public final class TerminalAppearanceManager {
 
     static String extraKeys(String layout) {
         if ("balanced".equals(layout))
-            return "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP], [LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER]]";
+            return "[[{key: ESC, display: 'ESC'}, {key: CTRL, display: 'CTRL'}, " +
+                "{key: ALT, display: 'ALT'}, {key: '-', display: '−', popup: '|'}, " +
+                "{key: HOME, display: 'HOME'}, {key: UP, display: '↑'}, " +
+                "{key: DOWN, display: '↓'}, {key: END, display: 'END'}]]";
         if ("compact".equals(layout))
             return "[[ESC, TAB, CTRL, ALT, LEFT, DOWN, UP, RIGHT, KEYBOARD]]";
         if ("navigation".equals(layout))
@@ -284,25 +287,54 @@ public final class TerminalAppearanceManager {
      */
     public static boolean migrateLegacyFullKeysToBalanced() throws IOException {
         File propertiesFile = new File(getConfigDirectory(), "termux.properties");
-        if (!propertiesFile.isFile()) return false;
+        String original = propertiesFile.isFile() ? readUtf8(propertiesFile, 1024 * 1024) : "";
 
-        String original = readUtf8(propertiesFile, 1024 * 1024);
-        String legacy = "extra-keys = " + extraKeys("single");
+        String legacyFullRow = "extra-keys = " + extraKeys("single");
+        String previousTwoRow = "extra-keys = " +
+            "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP], " +
+            "[LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER]]";
+        String previousEightKeyRow = "extra-keys = " +
+            "[[ESC, CTRL, ALT, {key: '-', popup: '|'}, HOME, UP, DOWN, END]]";
+        String legacyDefault = "extra-keys = " +
+            "[['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','PGUP'], " +
+            "['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]";
         String balanced = "extra-keys = " + extraKeys("balanced");
+
         String[] lines = original.split("\\n", -1);
         StringBuilder updated = new StringBuilder();
         boolean changed = false;
+        boolean foundActiveKeys = false;
 
         for (int i = 0; i < lines.length; i++) {
             if (i == lines.length - 1 && lines[i].isEmpty()) break;
             String line = lines[i];
-            if (line.trim().equals(legacy)) {
-                updated.append(balanced);
-                changed = true;
+            String trimmed = line.trim();
+
+            if (!trimmed.startsWith("#") && trimmed.matches("extra-keys\\s*=.*")) {
+                foundActiveKeys = true;
+                if (trimmed.equals(legacyFullRow) ||
+                    trimmed.equals(previousTwoRow) ||
+                    trimmed.equals(previousEightKeyRow) ||
+                    trimmed.equals(legacyDefault)) {
+                    updated.append(balanced);
+                    changed = true;
+                } else {
+                    // Preserve any custom user-defined key layout exactly as it is.
+                    updated.append(line);
+                }
             } else {
                 updated.append(line);
             }
             if (i < lines.length - 1) updated.append((char) 10);
+        }
+
+        // No explicit extra-keys property means Termux's built-in two-row default is active.
+        // Add the eight-key row while preserving all other properties and comments.
+        if (!foundActiveKeys) {
+            if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n')
+                updated.append('\n');
+            updated.append(balanced).append('\n');
+            changed = true;
         }
 
         if (changed) writeAtomically(propertiesFile, updated.toString());
