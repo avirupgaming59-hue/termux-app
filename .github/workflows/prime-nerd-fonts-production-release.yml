@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-extra-keys-toolbar-fix-v0-118-30-code144
+  group: termux-app-default-extra-keys-v0-118-32-code145
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.31"
-      TERMUX_APK_VERSION_TAG: "0.118.31-apt-android-7-extra-keys-toolbar-fix"
+      TERMUX_APP_VERSION_NAME: "0.118.32"
+      TERMUX_APK_VERSION_TAG: "0.118.32-apt-android-7-default-extra-keys"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.31-extra-keys-toolbar-fix.1"
+      RELEASE_TAG: "v0.118.32-default-extra-keys.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.31-apt-android-7-extra-keys-toolbar-fix_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.32-apt-android-7-default-extra-keys_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -92,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='144' versionName='0.118.31'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='145' versionName='0.118.32'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
@@ -131,8 +131,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.31-apt-android-7-extra-keys-toolbar-fix_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.31-Termux-Extra-Keys-Toolbar-Fix-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.32-apt-android-7-default-extra-keys_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.32-Termux-Default-Extra-Keys-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -158,7 +158,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='144' versionName='0.118.31'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='145' versionName='0.118.32'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
@@ -173,8 +173,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.31
-          Version code: 144
+          Version: 0.118.32
+          Version code: 145
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -197,9 +197,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.31-extra-keys-toolbar-fix-signed
+          name: termux-0.118.32-default-extra-keys-signed
           path: |
-            dist/Termux-0.118.31-Termux-Extra-Keys-Toolbar-Fix-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.32-Termux-Default-Extra-Keys-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -224,7 +224,7 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.31 — Extra Keys Toolbar Fix
+          ## Termux 0.118.32 — Default Extra Keys
 
           This release completes the on-demand Nerd Fonts, Google Fonts and Developer Fonts installer and adds app-side Android security hardening. The generated Neon palette has been removed; standard Termux colors are restored by default.
 
@@ -251,7 +251,7 @@ jobs:
           - Terminal Appearance editor with themes, colors.properties import, cursor, extra keys, font selection, prompt presets, display name, ASCII art and dashboard.
           - Reinstall-safe appearance profile backup and restore.
           - In-app Styling catalog for themes and fonts.
-          - Persistent pinch zoom and the configurable single-row extra-key toolbar; configured non-function keys are retained, F1-F12 are removed and all four directional arrows are guaranteed.
+          - Persistent pinch zoom and a complete single-row Termux default extra-key toolbar with 14 standard keys, preserved custom keys and F1-F12 removed.
           - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
 
           ### Original Termux terminal
@@ -274,12 +274,12 @@ jobs:
           - Fixes the "No such service ComponentInfo{com.termux/com.termux.app.storage.WeeklyDriveBackupJobService}" error when selecting a Drive folder or scheduling the seven-day backup.
           - Existing Drive folder selection, permission grants, snapshot creation, SHA-256 verification and weekly scheduling logic are unchanged.
 
-          ### Single-row terminal extra-key toolbar
-          - Flattens the configured extra-key rows into one horizontal toolbar while preserving the user's configured non-function keys and their order.
+          ### Complete single-row Termux default toolbar
+          - Displays all 14 keys from the repository's standard Termux default configuration in one horizontal row: ESC, /, − (swipe up for |), HOME, ↑, END, PGUP, TAB, CTRL, ALT, ←, ↓, → and PGDN.
+          - Preserves configured custom keys after the 14 standard keys and avoids duplicating standard keys, including documented aliases.
           - Removes F1-F12 toolbar buttons, including function-key entries represented as advanced key objects.
-          - Guarantees LEFT, DOWN, UP and RIGHT navigation keys without adding duplicates; existing configured arrow buttons are preserved.
-          - Enforces single-line key labels and zero minimum button widths so ESC and other labels remain readable without wrapping or overlapping.
-          - Does not change terminal colors, color schemes, user wallpaper, fonts or other appearance settings.
+          - Reduces button text size slightly and removes horizontal button insets/minimum widths so labels remain on one line without overlapping neighbouring keys.
+          - Does not change terminal colors, color schemes, user wallpaper, fonts, themes or other appearance settings.
 
           ### GitHub Repository Installer
           - Added as a separate item inside the existing Settings screen, not inside CLIs.
@@ -308,7 +308,7 @@ jobs:
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.31-Termux-Extra-Keys-Toolbar-Fix-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.32-Termux-Default-Extra-Keys-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -319,7 +319,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.31 — Extra Keys Toolbar Fix (signed)" \
+            --title "Termux 0.118.32 — Default Extra Keys (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

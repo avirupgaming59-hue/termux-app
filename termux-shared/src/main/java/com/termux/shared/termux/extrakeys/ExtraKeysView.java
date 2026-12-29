@@ -412,12 +412,15 @@ public final class ExtraKeysView extends GridLayout {
                 button.setText(buttonInfo.getDisplay());
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
-                // Toolbar cells share the available width. Do not let the default button
-                // minimum width force neighbouring keys to overlap or wrap labels like ESC.
+                // The full 14-key Termux default must fit in one row on phone screens.
+                // Remove MaterialButton's width insets/minimums and keep labels on one line.
                 button.setMinWidth(0);
                 button.setMinimumWidth(0);
+                button.setInsetLeft(0);
+                button.setInsetRight(0);
                 button.setSingleLine(true);
                 button.setMaxLines(1);
+                button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {

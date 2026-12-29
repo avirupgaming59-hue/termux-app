@@ -91,23 +91,54 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
      */
     static String normalizeSingleToolbarRow(String configuredKeys) throws JSONException {
         JSONArray configuredRows = new JSONArray(configuredKeys);
-        JSONArray row = new JSONArray();
+        JSONArray configured = new JSONArray();
+
+        // Flatten the configured rows and remove function-key buttons.
         for (int rowIndex = 0; rowIndex < configuredRows.length(); rowIndex++) {
             JSONArray currentRow = configuredRows.getJSONArray(rowIndex);
             for (int column = 0; column < currentRow.length(); column++) {
                 Object item = currentRow.get(column);
-                if (!isFunctionKey(item)) row.put(item);
+                if (!isFunctionKey(item)) configured.put(item);
             }
         }
 
-        String[] directionalKeys = {"LEFT", "DOWN", "UP", "RIGHT"};
-        for (String key : directionalKeys) {
-            if (!containsToolbarKey(row, key)) row.put(key);
-        }
+        // Match the standard Termux extra-keys default, in its documented order.
+        // The '-' key keeps its standard swipe-up popup for '|'.
+        Object[] defaultButtons = {
+            "ESC",
+            "/",
+            new JSONObject().put("key", "-").put("popup", "|"),
+            "HOME",
+            "UP",
+            "END",
+            "PGUP",
+            "TAB",
+            "CTRL",
+            "ALT",
+            "LEFT",
+            "DOWN",
+            "RIGHT",
+            "PGDN"
+        };
 
         JSONArray singleRow = new JSONArray();
-        singleRow.put(row);
-        return singleRow.toString();
+        for (Object defaultButton : defaultButtons) {
+            String key = getToolbarKey(defaultButton);
+            int existingIndex = findToolbarKey(configured, key);
+            singleRow.put(existingIndex >= 0 ? configured.get(existingIndex) : defaultButton);
+        }
+
+        // Keep user-defined extra keys after the standard Termux keys.
+        // Standard keys are emitted only once, even if the saved layout repeats them.
+        for (int i = 0; i < configured.length(); i++) {
+            Object item = configured.get(i);
+            String key = getToolbarKey(item);
+            if (key == null || !isDefaultToolbarKey(key)) singleRow.put(item);
+        }
+
+        JSONArray result = new JSONArray();
+        result.put(singleRow);
+        return result.toString();
     }
 
     private static boolean isFunctionKey(Object item) {
@@ -121,20 +152,50 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         return null;
     }
 
-    private static boolean containsToolbarKey(JSONArray row, String key) throws JSONException {
+    private static int findToolbarKey(JSONArray row, String key) throws JSONException {
         for (int i = 0; i < row.length(); i++) {
             String existingKey = getToolbarKey(row.get(i));
-            if (existingKey == null) continue;
-            if (key.equalsIgnoreCase(existingKey)) return true;
-            // Recognize Termux's documented short aliases so arrows are not duplicated.
-            if ("LEFT".equals(key) && "LT".equalsIgnoreCase(existingKey)) return true;
-            if ("RIGHT".equals(key) && "RT".equalsIgnoreCase(existingKey)) return true;
-            if ("DOWN".equals(key) && "DN".equalsIgnoreCase(existingKey)) return true;
+            if (existingKey != null && sameToolbarKey(existingKey, key)) return i;
+        }
+        return -1;
+    }
+
+    private static boolean isDefaultToolbarKey(String key) {
+        String[] defaultKeys = {
+            "ESC", "/", "-", "HOME", "UP", "END", "PGUP",
+            "TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "PGDN"
+        };
+        for (String defaultKey : defaultKeys) {
+            if (sameToolbarKey(key, defaultKey)) return true;
         }
         return false;
     }
 
-    @SuppressLint("RtlHardcoded")
+    private static boolean sameToolbarKey(String first, String second) {
+        return canonicalToolbarKey(first).equals(canonicalToolbarKey(second));
+    }
+
+    private static String canonicalToolbarKey(String key) {
+        String value = key.toUpperCase(java.util.Locale.ROOT);
+        switch (value) {
+            case "ESCAPE": return "ESC";
+            case "CONTROL": return "CTRL";
+            case "LT": return "LEFT";
+            case "RT": return "RIGHT";
+            case "DN": return "DOWN";
+            case "PAGEUP":
+            case "PAGE_UP":
+            case "PAGE UP":
+            case "PAGE-UP": return "PGUP";
+            case "PAGEDOWN":
+            case "PAGE_DOWN":
+            case "PAGE DOWN":
+            case "PAGE-DOWN": return "PGDN";
+            default: return value;
+        }
+    }
+
+        @SuppressLint("RtlHardcoded")
     @Override
     public void onTerminalExtraKeyButtonClick(View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean fnDown) {
         if ("KEYBOARD".equals(key)) {
