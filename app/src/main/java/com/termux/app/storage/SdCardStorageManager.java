@@ -135,7 +135,6 @@ public final class SdCardStorageManager {
         }
         preferences(context).edit().clear().apply();
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
-        SdCardCacheOffloadScheduler.scheduleIfReady(context);
     }
 
     private static SharedPreferences preferences(Context context) {
