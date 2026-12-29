@@ -55,6 +55,14 @@ public final class AiCliManagerActivity extends AppCompatActivity {
         intro.setTextSize(14);
         content.addView(intro, matchWrap());
 
+        TextView aiCategory = new TextView(this);
+        aiCategory.setText(R.string.ai_clis_ai_category_title);
+        aiCategory.setTextSize(16);
+        aiCategory.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams categoryParams = matchWrap();
+        categoryParams.topMargin = dp(18);
+        content.addView(aiCategory, categoryParams);
+
         addTool(content, R.string.ai_cli_opencode_title, R.string.ai_cli_opencode_summary,
             R.string.ai_cli_opencode_details, TOOL_IDS[0]);
         addTool(content, R.string.ai_cli_claude_title, R.string.ai_cli_claude_summary,
