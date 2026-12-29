@@ -602,6 +602,7 @@
 
     <string name="ai_clis_title">CLIs</string>
     <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
+    <string name="ai_clis_ai_category_title">AI</string>
     <string name="ai_clis_notice">AI developer CLIs run inside one shared Debian environment created with PRoot. No root access is required. The first installation downloads Debian and its packages, so an internet connection and enough free storage are required. Each button installs or updates only the selected tool, then opens its terminal interface in ~/projects.</string>
 
     <string name="ai_cli_opencode_title">OpenCode</string>
