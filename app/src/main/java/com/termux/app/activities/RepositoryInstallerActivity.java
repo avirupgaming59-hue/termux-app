@@ -344,7 +344,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
 
         result.readme = readFiles.findByName("README.md");
         if (result.readme.isEmpty()) result.readme = readFiles.findByName("README");
-        result.hasInstallerScript = !readFiles.findByName("install.sh").isEmpty();
+        result.hasInstallerScript = paths.contains("install.sh");
         result.projectType = "generic";
         result.startScript = "";
         result.mainFile = "";
@@ -421,9 +421,11 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         String text = source == null ? "" : source.toLowerCase(Locale.ROOT);
         return text.contains("@anthropic-ai/claude-code") ||
             text.contains("anthropics/claude-code") ||
+            text.contains("claude code") ||
             text.contains("google-antigravity") ||
             text.contains("google/antigravity") ||
-            text.contains("antigravity-cli");
+            text.contains("antigravity-cli") ||
+            text.contains("antigravity");
     }
 
     private static String selectStartScript(JSONObject scripts) {
@@ -460,6 +462,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         for (String path : paths) {
             if (!path.equals(fileName) && !path.endsWith("/" + fileName)) continue;
             if (!SAFE_PROJECT_FILE.matcher(path).matches()) continue;
+            if (path.equals(fileName)) return path;
             if (best == null || path.length() < best.length()) best = path;
         }
         return best;
