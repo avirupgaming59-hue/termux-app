@@ -241,6 +241,12 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Required by WeeklyDriveBackupScheduler's persisted seven-day JobScheduler task. -->
+        <service
+            android:name=".app.storage.WeeklyDriveBackupJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".app.TermuxService"
             android:exported="false"
