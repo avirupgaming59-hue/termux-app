@@ -311,7 +311,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         result.repo = coordinates.repo;
         result.fullName = repository.optString("full_name",
             coordinates.owner + "/" + coordinates.repo);
-        result.repoSlug = sanitizeSlug(coordinates.repo);
+        result.repoSlug = sanitizeSlug(coordinates.owner + "-" + coordinates.repo);
         result.canonicalUrl = "https://github.com/" + coordinates.owner + "/" +
             coordinates.repo + ".git";
         result.defaultBranch = repository.optString("default_branch", "main");
@@ -675,14 +675,21 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "HAS_INSTALLER=\"$9\"; PROJECT_ROOT=\"${10}\"; WORKDIR=\"${11}\"\n" +
             "TARGET=\"$PROJECT_ROOT/$NAME\"\n" +
             "mkdir -p \"$PROJECT_ROOT\"\n" +
-            "if [ -e \"$TARGET\" ]; then\n" +
-            "  echo \"Project folder already exists: $TARGET\"\n" +
-            "  echo \"Nothing was overwritten. Rename or move that folder first if you need a fresh clone.\"\n" +
+            "if [ -e \"$TARGET\" ] && [ ! -d \"$TARGET/.git\" ]; then\n" +
+            "  echo \"A non-Git folder already exists at $TARGET; it was not changed.\"\n" +
             "  exit 3\n" +
             "fi\n" +
             "pkg update -y\n" +
             "pkg install -y git\n" +
-            "git clone --depth 1 --branch \"$BRANCH\" -- \"$REPO_URL\" \"$TARGET\"\n" +
+            "if [ -d \"$TARGET/.git\" ]; then\n" +
+            "  REMOTE=\"$(git -C \"$TARGET\" remote get-url origin 2>/dev/null || true)\"\n" +
+            "  REMOTE_CLEAN=\"$(printf '%s' \"$REMOTE\" | sed 's/\\.git$//')\"\n" +
+            "  REPO_CLEAN=\"$(printf '%s' \"$REPO_URL\" | sed 's/\\.git$//')\"\n" +
+            "  if [ \"$REMOTE_CLEAN\" != \"$REPO_CLEAN\" ]; then echo \"Existing project belongs to another GitHub remote; it was not changed.\"; exit 3; fi\n" +
+            "  git -C \"$TARGET\" pull --ff-only origin \"$BRANCH\"\n" +
+            "else\n" +
+            "  git clone --depth 1 --branch \"$BRANCH\" -- \"$REPO_URL\" \"$TARGET\"\n" +
+            "fi\n" +
             "cd \"$TARGET\"\n" +
             "if [ -n \"$WORKDIR\" ]; then cd \"$WORKDIR\"; fi\n" +
             "case \"$TYPE\" in\n" +
