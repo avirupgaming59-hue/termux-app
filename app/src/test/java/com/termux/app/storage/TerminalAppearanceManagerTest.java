@@ -53,6 +53,21 @@ public class TerminalAppearanceManagerTest {
     }
 
     @Test
+    public void balancedToolbarHasExactlyEightReadableKeysInOneRow() throws Exception {
+        String layout = TerminalAppearanceManager.extraKeys("balanced");
+        com.termux.shared.termux.extrakeys.ExtraKeysInfo info =
+            new com.termux.shared.termux.extrakeys.ExtraKeysInfo(
+                layout, "default",
+                com.termux.shared.termux.extrakeys.ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+
+        Assert.assertEquals(1, info.getMatrix().length);
+        Assert.assertEquals(8, info.getMatrix()[0].length);
+        String[] labels = {"ESC", "CTRL", "ALT", "−", "HOME", "↑", "↓", "END"};
+        for (int i = 0; i < labels.length; i++)
+            Assert.assertEquals(labels[i], info.getMatrix()[0][i].getDisplay());
+    }
+
+    @Test
     public void wallpaperDimPercentIsClamped() {
         Assert.assertEquals(0, TerminalWallpaperController.clampDimPercent(-5));
         Assert.assertEquals(60, TerminalWallpaperController.clampDimPercent(60));
