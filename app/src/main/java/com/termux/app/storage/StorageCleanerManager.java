@@ -61,7 +61,8 @@ public final class StorageCleanerManager {
 
         if (prefix != null) {
             File aptArchives = new File(prefix, "var/cache/apt/archives");
-            cleanAptArchiveCache(prefix, aptArchives, internalBackup, cutoff, result);
+            File prefixBackup = new File(prefix, "var/cache/termux-storage-cleaner/backups");
+            cleanAptArchiveCache(prefix, aptArchives, prefixBackup, cutoff, result);
         }
 
         String workspacePath = SdCardStorageManager.getWorkspacePath(context);
@@ -72,7 +73,6 @@ public final class StorageCleanerManager {
             cleanCacheRoot(workspace, oldManagedCache, sdBackup, cutoff, result);
         }
 
-        result.backupBytes = result.backupBytes;
         return result;
     }
 
@@ -201,6 +201,7 @@ public final class StorageCleanerManager {
             List<Candidate> deleted = new ArrayList<>();
             for (Candidate candidate : candidates) {
                 if (!isSameUnchangedFile(candidate)) continue;
+                if (!sha256(candidate.file).equals(candidate.sha256)) continue;
                 if (candidate.file.delete()) {
                     deleted.add(candidate);
                     result.bytesFreed += candidate.size;
@@ -232,6 +233,7 @@ public final class StorageCleanerManager {
                     throw new IOException("A cache file changed during backup; no files were deleted.");
                 ZipEntry entry = new ZipEntry(candidate.relativePath.replace(File.separatorChar, '/'));
                 entry.setTime(candidate.modified);
+                candidate.sha256 = sha256(candidate.file);
                 zip.putNextEntry(entry);
                 try (BufferedInputStream input = new BufferedInputStream(
                         new FileInputStream(candidate.file))) {
@@ -239,6 +241,8 @@ public final class StorageCleanerManager {
                     while ((read = input.read(buffer)) != -1) zip.write(buffer, 0, read);
                 }
                 zip.closeEntry();
+                if (!sha256(candidate.file).equals(candidate.sha256))
+                    throw new IOException("A cache file changed while its backup was being written.");
             }
             zip.finish();
             zip.flush();
@@ -265,9 +269,11 @@ public final class StorageCleanerManager {
                 ZipEntry entry = zip.getEntry(entryName);
                 if (entry == null || entry.getSize() != candidate.size)
                     throw new IOException("Cache backup is missing a file: " + entryName);
-                String actual = sha256(zip.getInputStream(entry), buffer);
-                String expected = sha256(candidate.file);
-                if (!actual.equals(expected))
+                String actual;
+                try (java.io.InputStream input = zip.getInputStream(entry)) {
+                    actual = sha256(input, buffer);
+                }
+                if (candidate.sha256 == null || !actual.equals(candidate.sha256))
                     throw new IOException("Cache backup verification failed: " + entryName);
             }
         }
@@ -381,6 +387,7 @@ public final class StorageCleanerManager {
         final String relativePath;
         final long size;
         final long modified;
+        String sha256;
 
         Candidate(File file, String relativePath, long size, long modified) {
             this.file = file;
