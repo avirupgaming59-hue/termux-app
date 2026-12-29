@@ -251,7 +251,7 @@ jobs:
           - Terminal Appearance editor with themes, colors.properties import, cursor, extra keys, font selection, prompt presets, display name, ASCII art and dashboard.
           - Reinstall-safe appearance profile backup and restore.
           - In-app Styling catalog for themes and fonts.
-          - Persistent pinch zoom and single-row 44dp extra-key toolbar.
+          - Persistent pinch zoom and the readable single-row eight-key toolbar (ESC, CTRL, ALT, minus, HOME, up, down, END); only known generated/default layouts migrate, custom key layouts remain intact.
           - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
 
           ### Original Termux terminal
