@@ -373,8 +373,8 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             result.projectType = "vscode-web";
             result.launchSummary = "https://vscode.dev/github/microsoft/vscode";
         } else if (!packageJson.isEmpty()) {
-            JSONObject package = new JSONObject(packageJson);
-            JSONObject scripts = package.optJSONObject("scripts");
+            JSONObject packageObject = new JSONObject(packageJson);
+            JSONObject scripts = packageObject.optJSONObject("scripts");
             result.projectType = "node";
             result.workingDirectory = parentDirectory(readFiles.pathByName("package.json"));
             if (scripts != null) {
