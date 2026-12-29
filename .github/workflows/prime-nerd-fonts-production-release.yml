@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-stability-fixes-v0-118-33-code146
+  group: termux-app-wallpaper-dimming-v0-118-34-code147
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.33"
-      TERMUX_APK_VERSION_TAG: "0.118.33-apt-android-7-stability-fixes"
+      TERMUX_APP_VERSION_NAME: "0.118.34"
+      TERMUX_APK_VERSION_TAG: "0.118.34-wallpaper-dimming-fix"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.33-stability-fixes.1"
+      RELEASE_TAG: "v0.118.34-wallpaper-dimming-fix.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.33-apt-android-7-stability-fixes_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.34-wallpaper-dimming-fix_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -92,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='146' versionName='0.118.33'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='147' versionName='0.118.34'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
@@ -131,8 +131,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.33-apt-android-7-stability-fixes_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.33-Termux-Stability-Fixes-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.34-wallpaper-dimming-fix_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.34-Wallpaper-Dimming-Fix-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -158,7 +158,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='146' versionName='0.118.33'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='147' versionName='0.118.34'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
@@ -173,8 +173,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.33
-          Version code: 146
+          Version: 0.118.34
+          Version code: 147
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -197,9 +197,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.33-stability-fixes-signed
+          name: termux-0.118.34-wallpaper-dimming-fix-signed
           path: |
-            dist/Termux-0.118.33-Termux-Stability-Fixes-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.34-Wallpaper-Dimming-Fix-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -219,98 +219,27 @@ jobs:
         run: |
           set -euo pipefail
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.33 — Default Extra Keys
+          ## Termux 0.118.34 — Wallpaper Dimming Fix
 
-          This release preserves the existing Termux feature set and applies verified reliability fixes to file-manager copy operations, removable-SD permissions and cancellable Drive backup/restore streams. It also makes production release publication safe to rerun without failing on an already-published tag.
+          This release fixes the Wallpaper dimming control in Terminal Appearance for the image-driven terminal background.
 
-          ### Verified reliability fixes
-          - File Manager now rejects copying a directory into itself (as well as into descendants), preventing recursive self-copy. Failed directory copies remove their partial destination while leaving source data untouched.
-          - SD-card workspace activation now checks for both persistent read and write grants before creating folders or changing workspace settings; read-only or write-only SAF grants are rejected cleanly.
-          - Drive backup/restore stream copies and recursive restores honour thread interruption, and SAF providers that cannot list a folder return a clear error instead of causing a null-pointer failure.
-          - Production release publishing is idempotent: rerunning the same workflow for an existing tag refreshes that release's signed APK and verification assets rather than failing solely because the tag already exists.
-          - Added regression tests for directory self-copy, rollback after a symlink/path validation failure, and incomplete SD-card permission grants.
+          ### Fixed
+          - The selected dimming percentage now applies a black overlay to the image-driven terminal background.
+          - The existing subtle background tint remains in place.
+          - The dimming range remains 0–80%; the existing still-image and video wallpaper rendering path is unchanged.
+          - The code change is limited to terminal background rendering. No settings controls, UI resources, toolbar, navigation, keyboard, storage, sessions, or bootstrap features were intentionally changed.
 
-          ### Font installer
-          - Fetches the current official Nerd Fonts release catalogue and the bundled, pinned Google Fonts / Developer Fonts catalogue.
-          - Supports valid terminal TTF and OTF faces. Direct fonts are limited to the exact source repositories and commits pinned in the bundled manifest.
-          - Validates Git blob digests for direct fonts and official release SHA-256 digests for Nerd Font archives.
-          - Validates SFNT table directories, offsets and bounds, glyph metrics, cmap/name records and outline table structure before replacing the current font.
-          - Limits ZIP entry count, selected font size and total expanded bytes to mitigate archive resource exhaustion.
-          - Preserves the installed font until the replacement has passed validation.
-
-          ### Android security
-          - Cleartext HTTP is disabled for the Android app process.
-          - Android 17+ receives ECH-enabled Network Security Configuration. ECH is opportunistic and only works when the networking library and remote server support it; the current HttpURLConnection font downloader does not claim ECH negotiation.
-          - Android Advanced Protection is queried where supported. When active, Google Fonts and Developer Fonts are hidden and only official SHA-256-verified Nerd Font archives are installable.
-          - Exported file and Storage Access Framework providers enforce canonical directory boundaries and reject traversal/symlink escapes.
-          - Android target SDK remains 28 pending a separately tested migration of legacy process, storage, service and plugin behavior.
-          - Existing Android 11 compatibility and the production signing identity are retained.
-
-          ### Restored terminal features
-          - Removable-SD workspace with validated paths and reversible setup. Termux HOME, PREFIX and installed packages remain in internal private storage.
-          - Private Termux file manager with create, import, edit, copy, move, rename, delete, share and ZIP export.
-          - SAF / Google Drive workspace snapshots with read-back SHA-256 verification and automatic full backup every seven days.
-          - Terminal Appearance editor with themes, colors.properties import, cursor, extra keys, font selection, prompt presets, display name, ASCII art and dashboard.
-          - Reinstall-safe appearance profile backup and restore.
-          - In-app Styling catalog for themes and fonts.
-          - Persistent pinch zoom and a complete single-row Termux default extra-key toolbar with 14 standard keys, preserved custom keys and F1-F12 removed.
-          - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
-
-          ### Original Termux terminal
-          - Removes the generated Neon palette and image-driven terminal background.
-          - Restores the standard Termux default color scheme and preserves the user's own colors.properties file.
-          - Restores the standard bottom extra-keys/text-input toolbar and natural key sizing; the toolbar is enabled on upgrade and remains user-toggleable.
-          - The official Termux terminal layout, drawer, Activity theme and navigation remain unchanged. Optional manually imported wallpapers remain available in Terminal Appearance.
-
-          ### Storage and archive hardening
-          - Bootstrap ZIP and symlink targets are canonicalized under the staging directory; absolute paths and traversal are rejected.
-          - Storage setup preserves existing ~/storage contents and existing user paths.
-          - Android notification intents are immutable; foreground-service types are declared for supported Android releases.
-
-          ### Bootstrap
-          - Bundles the official Termux apt.android-7 Bootstrap archive release bootstrap-2026.12.27-r1 with verified SHA-256 checksums for supported ABIs.
-          - The Android 11 ARM64 device uses the aarch64 archive.
-
-          ### Google Drive weekly backup service
-          - Register WeeklyDriveBackupJobService in AndroidManifest.xml with android.permission.BIND_JOB_SERVICE and exported=true.
-          - Fixes the "No such service ComponentInfo{com.termux/com.termux.app.storage.WeeklyDriveBackupJobService}" error when selecting a Drive folder or scheduling the seven-day backup.
-          - Existing Drive folder selection, permission grants, snapshot creation, SHA-256 verification and weekly scheduling logic are unchanged.
-
-          ### Complete single-row Termux default toolbar
-          - Displays all 14 keys from the repository's standard Termux default configuration in one horizontal row: ESC, /, − (swipe up for |), HOME, ↑, END, PGUP, TAB, CTRL, ALT, ←, ↓, → and PGDN.
-          - Preserves configured custom keys after the 14 standard keys and avoids duplicating standard keys, including documented aliases.
-          - Removes F1-F12 toolbar buttons, including function-key entries represented as advanced key objects.
-          - Reduces button text size slightly and removes horizontal button insets/minimum widths so labels remain on one line without overlapping neighbouring keys.
-          - Does not change terminal colors, color schemes, user wallpaper, fonts, themes or other appearance settings.
-
-          ### GitHub Repository Installer
-          - Added as a separate item inside the existing Settings screen, not inside CLIs.
-          - Accepts public GitHub repository URLs, reads the repository file tree and key README, licence, installer and package-manifest files, then shows project type, default branch, warnings and detected launch information.
-          - Install now clones directly into the configured workspace or ~/projects and installs dependencies for recognized Node.js, Python, Go, Rust, PHP, CMake, Makefile and static-web projects. No repository-size cap is applied by this installer.
-          - Save now stores the URL in Termux private HOME at ~/.termux/repo-installer/saved-repositories.txt. Saved entries remain visible after app restarts and updates; there is no in-app delete control.
-          - Before installation, a restriction and third-party-code warning is displayed and requires confirmation. Known under-18-restricted services are not installable through this account.
-          - Web projects keep their server running in the terminal and print a local HTTP URL for Chrome. The Microsoft VS Code source repository instead prints its official vscode.dev browser URL.
-          - The existing CLIs page contains only the native OpenCode entry; unsupported placeholder AI entries are removed.
-
-          ### Optional Storage Cleaner
-          - OFF by default with a Settings toggle and a manual scan button that stays disabled while OFF.
-          - When enabled, Android schedules a low-priority scan about every 24 hours and may defer it until idle and battery conditions permit.
-          - Only known cache directories and APT archive cache entries are inspected; projects, downloads, settings, credentials, installed binaries and arbitrary user files are not scanned or deleted.
-          - A candidate must be unchanged and not accessed for at least seven days, and must not appear in the visible process open-file table.
-          - Before deletion, the cleaner creates a same-volume compressed backup and verifies each file with SHA-256. It skips backups that cannot be verified or that do not reduce storage.
-          - No internal-storage/SD-card file transfer is performed. If the cleaner is switched OFF while running, subsequent cleanup stops.
-
-          ### Standard terminal colors
-          - Restores the standard Termux 16-color and 256-color palettes plus native 24-bit RGB SGR rendering.
-
-          ### Build and signing
-          The dedicated Unit Tests workflow runs unit tests for app-source changes. The production workflow runs Android lint, universal release build, APK metadata, archive integrity, ZIP alignment and V1/V2/V3 signature verification. The source revision used here passed the dedicated Unit Tests workflow. The current production signing certificate fingerprint is included in SIGNING-INFO.txt.
-
-          This release does not enable APK Signature Scheme v3.2 post-quantum signing. That requires new classical and ML-DSA signing keys plus a validated shared signing lineage while retaining the classical fallback key; the existing production key is deliberately preserved for update compatibility. Physical-device testing is not performed by CI. Back up Termux data before installing.
+          ### Compatibility and verification
+          - Package: com.termux; version: 0.118.34; versionCode: 147.
+          - Package variant: apt-android-7; universal APK.
+          - Existing production signing certificate is preserved for update compatibility.
+          - CI verifies APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1, V2 and V3.
+          - CI runs Android release lint and the production release build.
+          - Physical-device testing is not performed by CI. Back up Termux data before installing.
           EOF
 
-          RELEASE_APK="dist/Termux-0.118.33-Termux-Stability-Fixes-universal-signed-v1-v2-v3.apk"
-          RELEASE_TITLE="Termux 0.118.33 — Stability Fixes (signed)"
+          RELEASE_APK="dist/Termux-0.118.34-Wallpaper-Dimming-Fix-universal-signed-v1-v2-v3.apk"
+          RELEASE_TITLE="Termux 0.118.34 — Wallpaper Dimming Fix (signed)"
           RELEASE_ASSETS=(
             "$RELEASE_APK"
             dist/SHA256SUMS.txt
