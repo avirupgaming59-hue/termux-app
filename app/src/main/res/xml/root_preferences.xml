@@ -43,6 +43,12 @@
         app:persistent="false" />
 
     <Preference
+        app:key="repo_installer"
+        app:title="@string/repo_installer_title"
+        app:summary="@string/repo_installer_summary"
+        app:persistent="false" />
+
+    <Preference
         app:key="ai_clis"
         app:title="@string/ai_clis_title"
         app:summary="@string/ai_clis_summary"
