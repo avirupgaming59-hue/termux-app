@@ -60,7 +60,8 @@ public final class TerminalAppearanceManager {
             !"developer".equals(keys) && !"navigation".equals(keys))
             throw new IOException("Invalid extra-key layout.");
         if (!"default".equals(keyStyle) && !"arrows-only".equals(keyStyle) &&
-            !"arrows-all".equals(keyStyle) && !"all".equals(keyStyle) && !"none".equals(keyStyle))
+            !"arrows-all".equals(keyStyle) && !"all".equals(keyStyle) && !"none".equals(keyStyle) &&
+            !"compact-toolbar".equals(keyStyle))
             throw new IOException("Invalid extra-key style.");
         String safeName = validateDisplayName(displayName);
         if (!"box".equals(banner) && !"minimal".equals(banner) && !"cyber".equals(banner))
