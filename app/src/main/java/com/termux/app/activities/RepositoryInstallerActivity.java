@@ -434,8 +434,10 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             result.launchSummary = "bash install.sh";
         }
 
+        // Check every manifest, README, installer and build file that was read,
+        // not just the repository name, so a fork cannot hide a restricted CLI in install.sh.
         if (containsRestrictedCli(result.fullName + "\n" + result.description + "\n" +
-            result.readme + "\n" + packageJson))
+            result.readme + "\n" + readFiles.allText()))
             result.ageRestrictedService = true;
 
         if (result.hasInstallerScript)
@@ -906,6 +908,11 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         String findByName(String name) {
             String path = pathByName(name);
             return path.isEmpty() ? "" : files.get(path);
+        }
+        String allText() {
+            StringBuilder text = new StringBuilder();
+            for (String content : files.values()) text.append(content).append('\\n');
+            return text.toString();
         }
     }
 }
