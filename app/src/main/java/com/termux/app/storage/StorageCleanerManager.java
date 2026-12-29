@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -49,20 +51,21 @@ public final class StorageCleanerManager {
             throw new IOException("Automatic Storage Cleaner is OFF.");
 
         Result result = new Result();
+        Set<String> openFiles = collectOpenFilePaths();
         File home = TermuxConstants.TERMUX_HOME_DIR.getCanonicalFile();
         File prefix = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH)
             .getCanonicalFile().getParentFile();
         File internalBackup = new File(home, ".termux-storage-cleaner/backups");
         long cutoff = System.currentTimeMillis() - MINIMUM_UNUSED_AGE_MS;
 
-        cleanCacheRoot(home, new File(home, ".cache"), internalBackup, cutoff, result);
-        cleanCacheRoot(home, new File(home, ".npm/_cacache"), internalBackup, cutoff, result);
-        cleanCacheRoot(home, new File(home, ".bun/install/cache"), internalBackup, cutoff, result);
+        cleanCacheRoot(home, new File(home, ".cache"), internalBackup, cutoff, result, openFiles);
+        cleanCacheRoot(home, new File(home, ".npm/_cacache"), internalBackup, cutoff, result, openFiles);
+        cleanCacheRoot(home, new File(home, ".bun/install/cache"), internalBackup, cutoff, result, openFiles);
 
         if (prefix != null) {
             File aptArchives = new File(prefix, "var/cache/apt/archives");
             File prefixBackup = new File(prefix, "var/cache/termux-storage-cleaner/backups");
-            cleanAptArchiveCache(prefix, aptArchives, prefixBackup, cutoff, result);
+            cleanAptArchiveCache(prefix, aptArchives, prefixBackup, cutoff, result, openFiles);
         }
 
         String workspacePath = SdCardStorageManager.getWorkspacePath(context);
@@ -70,14 +73,15 @@ public final class StorageCleanerManager {
             File workspace = new File(workspacePath).getCanonicalFile();
             File oldManagedCache = new File(workspace, "Termux-Cache");
             File sdBackup = new File(workspace, "Backups/StorageCleaner");
-            cleanCacheRoot(workspace, oldManagedCache, sdBackup, cutoff, result);
+            cleanCacheRoot(workspace, oldManagedCache, sdBackup, cutoff, result, openFiles);
         }
 
         return result;
     }
 
     private static void cleanAptArchiveCache(File volumeRoot, File cacheRoot, File backupDir,
-                                             long cutoff, Result result) throws IOException {
+                                             long cutoff, Result result, Set<String> openFiles)
+        throws IOException {
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
         List<Candidate> candidates = new ArrayList<>();
         File[] files = cacheRoot.listFiles();
@@ -89,7 +93,7 @@ public final class StorageCleanerManager {
             if (!(name.endsWith(".deb") || name.endsWith(".deb.partial") ||
                 name.endsWith(".partial"))) continue;
             if (candidates.size() >= MAX_FILES_PER_CACHE) break;
-            Candidate candidate = candidateIfUnused(volumeRoot, cacheRoot, file, cutoff);
+            Candidate candidate = candidateIfUnused(volumeRoot, cacheRoot, file, cutoff, openFiles);
             if (candidate == null || candidate.size > MAX_FILE_BYTES ||
                 bytes + candidate.size > MAX_SOURCE_BYTES_PER_CACHE) continue;
             candidates.add(candidate);
@@ -99,17 +103,18 @@ public final class StorageCleanerManager {
     }
 
     private static void cleanCacheRoot(File volumeRoot, File cacheRoot, File backupDir,
-                                       long cutoff, Result result) throws IOException {
+                                       long cutoff, Result result, Set<String> openFiles)
+        throws IOException {
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
         List<Candidate> candidates = new ArrayList<>();
         long[] bytes = {0L};
-        collectCacheFiles(volumeRoot, cacheRoot, cacheRoot, cutoff, candidates, bytes);
+        collectCacheFiles(volumeRoot, cacheRoot, cacheRoot, cutoff, candidates, bytes, openFiles);
         backupThenDelete(volumeRoot, cacheRoot, backupDir, candidates, result);
     }
 
     private static void collectCacheFiles(File volumeRoot, File cacheRoot, File current,
                                           long cutoff, List<Candidate> candidates,
-                                          long[] bytes) throws IOException {
+                                          long[] bytes, Set<String> openFiles) throws IOException {
         if (candidates.size() >= MAX_FILES_PER_CACHE ||
             bytes[0] >= MAX_SOURCE_BYTES_PER_CACHE || isSymlink(current)) return;
         ensureInside(volumeRoot, current);
@@ -120,12 +125,12 @@ public final class StorageCleanerManager {
             for (File child : children) {
                 if (candidates.size() >= MAX_FILES_PER_CACHE ||
                     bytes[0] >= MAX_SOURCE_BYTES_PER_CACHE) break;
-                collectCacheFiles(volumeRoot, cacheRoot, child, cutoff, candidates, bytes);
+                collectCacheFiles(volumeRoot, cacheRoot, child, cutoff, candidates, bytes, openFiles);
             }
             return;
         }
 
-        Candidate candidate = candidateIfUnused(volumeRoot, cacheRoot, current, cutoff);
+        Candidate candidate = candidateIfUnused(volumeRoot, cacheRoot, current, cutoff, openFiles);
         if (candidate == null || candidate.size > MAX_FILE_BYTES ||
             bytes[0] + candidate.size > MAX_SOURCE_BYTES_PER_CACHE) return;
         candidates.add(candidate);
@@ -138,7 +143,7 @@ public final class StorageCleanerManager {
      * access time, the file is skipped rather than guessed to be unused.
      */
     private static Candidate candidateIfUnused(File volumeRoot, File cacheRoot, File file,
-                                                 long cutoff) throws IOException {
+                                                 long cutoff, Set<String> openFiles) throws IOException {
         if (isSymlink(file) || !file.isFile()) return null;
         ensureInside(volumeRoot, file);
         StructStat stat = stat(file);
@@ -153,6 +158,7 @@ public final class StorageCleanerManager {
 
         String rootPath = cacheRoot.getCanonicalPath();
         String filePath = file.getCanonicalPath();
+        if (openFiles.contains(filePath)) return null;
         if (!filePath.startsWith(rootPath + File.separator)) return null;
         String relative = filePath.substring(rootPath.length() + 1);
         if (relative.length() == 0) return null;
@@ -198,8 +204,12 @@ public final class StorageCleanerManager {
                 return;
             }
 
+            // Refresh the open-file list immediately before deletion so a cache opened while
+            // the backup was written is never removed.
+            Set<String> openAfterBackup = collectOpenFilePaths();
             List<Candidate> deleted = new ArrayList<>();
             for (Candidate candidate : candidates) {
+                if (openAfterBackup.contains(candidate.file.getCanonicalPath())) continue;
                 if (!isSameUnchangedFile(candidate)) continue;
                 if (!sha256(candidate.file).equals(candidate.sha256)) continue;
                 if (candidate.file.delete()) {
@@ -307,6 +317,39 @@ public final class StorageCleanerManager {
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new IOException("SHA-256 is unavailable.", impossible);
         }
+    }
+
+    /**
+     * Inspect readable process file descriptors. If /proc cannot be inspected at all,
+     * abort the cleanup rather than guessing that any cache file is unused.
+     */
+    private static Set<String> collectOpenFilePaths() throws IOException {
+        File proc = new File("/proc");
+        File[] processes = proc.listFiles((directory, name) -> name.matches("[0-9]+"));
+        if (processes == null)
+            throw new IOException("Cannot inspect the process table; no cache files were removed.");
+
+        Set<String> openPaths = new HashSet<>();
+        for (File process : processes) {
+            File fdDirectory = new File(process, "fd");
+            if (!fdDirectory.isDirectory() || !fdDirectory.canRead()) continue;
+            File[] descriptors = fdDirectory.listFiles();
+            if (descriptors == null) continue;
+            for (File descriptor : descriptors) {
+                try {
+                    String target = Os.readlink(descriptor.getAbsolutePath());
+                    if (target == null || !target.startsWith("/")) continue;
+                    try {
+                        openPaths.add(new File(target).getCanonicalPath());
+                    } catch (IOException ignored) {
+                        // Ignore a descriptor that disappears or changes while it is being inspected.
+                    }
+                } catch (ErrnoException ignored) {
+                    // The process closed this descriptor during inspection.
+                }
+            }
+        }
+        return openPaths;
     }
 
     private static StructStat stat(File file) {
