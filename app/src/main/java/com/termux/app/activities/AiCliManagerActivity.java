@@ -245,7 +245,7 @@ public final class AiCliManagerActivity extends AppCompatActivity {
             "TOOL=\"$1\"\n" +
             "export DEBIAN_FRONTEND=noninteractive\n" +
             "apt-get update\n" +
-            "apt-get install -y ca-certificates curl git bash unzip xz-utils libstdc++6\n" +
+            "apt-get install -y ca-certificates curl git bash tar unzip xz-utils ripgrep libstdc++6 libatomic1\n" +
             "mkdir -p \"$HOME/projects\" \"$HOME/.local/bin\" \"$HOME/.opencode/bin\"\n" +
             "install_official_script() {\n" +
             "  local url=\"$1\" temp_script\n" +
