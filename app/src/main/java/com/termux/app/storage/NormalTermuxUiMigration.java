@@ -38,7 +38,10 @@ public final class NormalTermuxUiMigration {
         if (!state.getBoolean(KEY_COMPACT_EIGHT_KEYS_MIGRATED, false)) {
             try {
                 TerminalAppearanceManager.applyCompactEightKeyToolbarDefault();
-                state.edit().putBoolean(KEY_COMPACT_EIGHT_KEYS_MIGRATED, true).commit();
+                state.edit()
+                    .putBoolean(KEY_COMPACT_EIGHT_KEYS_MIGRATED, true)
+                    .putBoolean(KEY_BALANCED_KEYS_MIGRATED, true)
+                    .commit();
             } catch (IOException error) {
                 Log.w("NormalTermuxUiMigration", "Could not apply the compact eight-key toolbar", error);
             }
