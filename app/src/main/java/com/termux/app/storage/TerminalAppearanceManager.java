@@ -270,12 +270,40 @@ public final class TerminalAppearanceManager {
 
     static String extraKeys(String layout) {
         if ("balanced".equals(layout))
-            return "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP], [LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER]]";
+            return "[[ESC, CTRL, ALT, {key: '-', popup: '|'}, HOME, UP, DOWN, END]]";
         if ("compact".equals(layout))
             return "[[ESC, TAB, CTRL, ALT, LEFT, DOWN, UP, RIGHT, KEYBOARD]]";
         if ("navigation".equals(layout))
             return "[[HOME, UP, END, PGUP, LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, TAB, ESC, CTRL, ALT, SHIFT, FN, PASTE, KEYBOARD, DRAWER]]";
         return "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP, LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER, SCROLL, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]]";
+    }
+
+    /**
+     * Replace only the exact legacy generated extra-key layout with the compact
+     * eight-key row. User-customized layouts and all unrelated properties remain intact.
+     */
+    public static boolean migrateLegacyFullKeysToBalanced() throws IOException {
+        File propertiesFile = new File(getConfigDirectory(), "termux.properties");
+        if (!propertiesFile.isFile()) return false;
+        String original = readUtf8(propertiesFile, 1024 * 1024);
+        String legacy = "extra-keys = " +
+            "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP, LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER, SCROLL, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]]";
+        String compact = "extra-keys = " + extraKeys("balanced");
+        String[] lines = original.split("\\n", -1);
+        StringBuilder updated = new StringBuilder();
+        boolean changed = false;
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
+            if (trimmed.equals(legacy) ||
+                trimmed.equals("extra-keys = " + "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP], [LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER]]")) {
+                lines[i] = compact;
+                changed = true;
+            }
+            if (i > 0) updated.append('\\n');
+            updated.append(lines[i]);
+        }
+        if (changed) writeAtomically(propertiesFile, updated.toString());
+        return changed;
     }
 
     /**
