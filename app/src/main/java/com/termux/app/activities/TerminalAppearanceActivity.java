@@ -73,8 +73,8 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         cursor = addSpinner(content, R.string.terminal_appearance_cursor,
             new String[] {"Block", "Bar", "Underline"});
         layout = addSpinner(content, R.string.terminal_appearance_extra_keys,
-            new String[] {"Balanced terminal keys (two rows)", "Compact (one row)",
-                "Navigation (one row)", "Full terminal keys (one row)"});
+            new String[] {"Compact 8-key toolbar (one row)", "Balanced terminal keys (two rows)",
+                "Compact (one row)", "Navigation (one row)", "Full terminal keys (one row)"});
         layout.setSelection(0);
         keyStyle = addSpinner(content, R.string.terminal_appearance_key_style,
             new String[] {"Default", "Arrows only", "Arrows all", "All symbols", "None"});
@@ -226,7 +226,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
     private void applySettings() {
         String[] themeIds = TerminalAppearanceManager.getThemeIds();
         String[] cursors = {"block", "bar", "underline"};
-        String[] layouts = {"balanced", "compact", "navigation", "single"};
+        String[] layouts = {"compact-eight", "balanced", "compact", "navigation", "single"};
         String[] styles = {"default", "arrows-only", "arrows-all", "all", "none"};
         String[] banners = {"box", "minimal", "cyber"};
         String[] prompts = {"classic", "minimal", "compact", "powerline"};
@@ -295,7 +295,8 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         // Older releases saved the oversized one-row layout as "single".
         // Prefer the balanced two-row layout after upgrade; "single" remains selectable.
         if ("single".equals(savedKeys)) savedKeys = "balanced";
-        selectSpinner(layout, savedKeys, new String[] {"balanced", "compact", "navigation", "single"});
+        selectSpinner(layout, savedKeys,
+            new String[] {"compact-eight", "balanced", "compact", "navigation", "single"});
         selectSpinner(keyStyle, profile.getProperty("keyStyle"),
             new String[] {"default", "arrows-only", "arrows-all", "all", "none"});
         selectSpinner(banner, profile.getProperty("banner"), new String[] {"box", "minimal", "cyber"});
