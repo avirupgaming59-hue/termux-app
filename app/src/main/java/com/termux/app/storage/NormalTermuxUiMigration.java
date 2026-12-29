@@ -17,6 +17,7 @@ public final class NormalTermuxUiMigration {
     private static final String PREFS_NAME = "termux_normal_ui_migration";
     private static final String KEY_TOOLBAR_RESTORED = "extra_keys_toolbar_restored_v1";
     private static final String KEY_BALANCED_KEYS_MIGRATED = "balanced_extra_keys_v1";
+    private static final String KEY_EIGHT_KEY_TOOLBAR_MIGRATED = "eight_key_toolbar_v2";
 
     private NormalTermuxUiMigration() {}
 
@@ -30,6 +31,17 @@ public final class NormalTermuxUiMigration {
             // Restore the standard bottom toolbar on upgrade. Users can toggle it afterwards.
             preferences.setShowTerminalToolbar(true);
             state.edit().putBoolean(KEY_TOOLBAR_RESTORED, true).commit();
+        }
+
+        if (!state.getBoolean(KEY_EIGHT_KEY_TOOLBAR_MIGRATED, false)) {
+            try {
+                // Replace only known legacy layouts or the built-in default.
+                // Custom extra-key configurations remain untouched.
+                TerminalAppearanceManager.migrateLegacyFullKeysToBalanced();
+                state.edit().putBoolean(KEY_EIGHT_KEY_TOOLBAR_MIGRATED, true).commit();
+            } catch (IOException error) {
+                Log.w("NormalTermuxUiMigration", "Could not apply the compact eight-key toolbar", error);
+            }
         }
 
         if (!state.getBoolean(KEY_BALANCED_KEYS_MIGRATED, false)) {
