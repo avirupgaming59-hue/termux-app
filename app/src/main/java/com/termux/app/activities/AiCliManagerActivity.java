@@ -261,17 +261,25 @@ public final class AiCliManagerActivity extends AppCompatActivity {
             "INSTALL_SPEC=\"$(printf '%s\\n' \"$PLAN\" | sed -nE 's/^After this operation, ([0-9.,]+ [A-Za-z]+) of additional disk space will be used.*/\\1/p' | tail -n 1)\"\n" +
             "DOWNLOAD_SPEC=\"$(printf '%s\\n' \"$PLAN\" | sed -nE 's/^Need to get .*\\/([0-9.,]+ [A-Za-z]+) of archives.*/\\1/p; s/^Need to get ([0-9.,]+ [A-Za-z]+) of archives.*/\\1/p' | tail -n 1)\"\n" +
             "to_bytes() { awk -v spec=\"$1\" 'BEGIN { n=split(spec,a,\" \"); if(n<2) exit 1; v=a[1]+0; u=a[2]; if(u==\"B\")f=1; else if(u==\"kB\"||u==\"KB\")f=1000; else if(u==\"MB\")f=1000000; else if(u==\"GB\")f=1000000000; else if(u==\"KiB\")f=1024; else if(u==\"MiB\")f=1048576; else if(u==\"GiB\")f=1073741824; else exit 1; printf \"%.0f\",v*f }'; }\n" +
-            "INSTALL_BYTES=\"$(to_bytes \"$INSTALL_SPEC\")\" || { echo \"Could not read the package's installed-size estimate. The 200 MiB limit cannot be verified, so installation was stopped.\"; exit 1; }\n" +
-            "if [ -z \"$DOWNLOAD_SPEC\" ]; then DOWNLOAD_BYTES=0; else DOWNLOAD_BYTES=\"$(to_bytes \"$DOWNLOAD_SPEC\")\" || { echo \"Could not read the package download-size estimate. Installation was stopped.\"; exit 1; }; fi\n" +
+            "SKIP_PACKAGE_CHANGE=0\n" +
+            "if [ -z \"$INSTALL_SPEC\" ] && command -v opencode >/dev/null 2>&1 && printf '%s\\n' \"$PLAN\" | grep -Eq '^0 upgraded, 0 newly installed, 0 to remove'; then\n" +
+            "  echo \"OpenCode is already installed and the package manager reports no package changes. Launching the existing installation.\"\n" +
+            "  INSTALL_BYTES=0; DOWNLOAD_BYTES=0; SKIP_PACKAGE_CHANGE=1\n" +
+            "else\n" +
+            "  INSTALL_BYTES=\"$(to_bytes \"$INSTALL_SPEC\")\" || { echo \"Could not read the package's installed-size estimate. The 200 MiB limit cannot be verified, so installation was stopped.\"; exit 1; }\n" +
+            "  if [ -z \"$DOWNLOAD_SPEC\" ]; then DOWNLOAD_BYTES=0; else DOWNLOAD_BYTES=\"$(to_bytes \"$DOWNLOAD_SPEC\")\" || { echo \"Could not read the package download-size estimate. Installation was stopped.\"; exit 1; }; fi\n" +
+            "fi\n" +
             "TOTAL_BYTES=$((INSTALL_BYTES + DOWNLOAD_BYTES))\n" +
             "MAX_BYTES=$((200 * 1024 * 1024))\n" +
             "if [ \"$TOTAL_BYTES\" -gt \"$MAX_BYTES\" ]; then echo \"OpenCode plan exceeds 200 MiB (installed + download estimate: $((TOTAL_BYTES / 1048576)) MiB). Nothing was installed.\"; exit 1; fi\n" +
             "FREE_KB=\"$(df -Pk \"$PREFIX\" | awk 'NR==2 {print $4}')\"\n" +
             "FREE_BYTES=$((FREE_KB * 1024))\n" +
             "if [ \"$FREE_BYTES\" -lt \"$((TOTAL_BYTES + 16 * 1024 * 1024))\" ]; then echo \"Not enough internal Termux storage for this package plan. Nothing was installed.\"; exit 1; fi\n" +
-            "echo \"[Termux AI CLIs] Package plan is within 200 MiB. Installing only OpenCode and its declared Termux dependencies...\"\n" +
-            "pkg install -y opencode\n" +
-            "apt clean\n" +
+            "if [ \"$SKIP_PACKAGE_CHANGE\" -eq 0 ]; then\n" +
+            "  echo \"[Termux AI CLIs] Package plan is within 200 MiB. Installing only OpenCode and its declared Termux dependencies...\"\n" +
+            "  pkg install -y opencode\n" +
+            "  apt clean\n" +
+            "fi\n" +
             "hash -r\n" +
             "export PATH=\"$PREFIX/bin:$PATH\"\n" +
             "command -v opencode >/dev/null 2>&1 || { echo \"OpenCode command was not installed. Check that the configured Termux package repository is available.\"; exit 1; }\n" +
