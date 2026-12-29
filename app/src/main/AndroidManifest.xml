@@ -126,6 +126,11 @@
         <activity
             android:name=".app.activities.TermuxStylingActivity"
             android:exported="false" />
+        <activity
+            android:name=".app.activities.AiCliManagerActivity"
+            android:exported="false"
+            android:label="@string/ai_clis_title"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
