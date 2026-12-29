@@ -205,6 +205,11 @@ public class ExtraKeysInfo {
                 return EXTRA_KEY_DISPLAY_MAPS.FULL_ISO_CHAR_DISPLAY;
             case "none":
                 return new ExtraKeysConstants.ExtraKeyDisplayMap();
+            case "compact-toolbar":
+                return new ExtraKeysConstants.ExtraKeyDisplayMap() {{
+                    put("UP", "↑");
+                    put("DOWN", "↓");
+                }};
             default:
                 return EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY;
         }
