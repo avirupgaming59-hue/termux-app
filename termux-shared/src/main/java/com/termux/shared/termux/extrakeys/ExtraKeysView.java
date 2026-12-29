@@ -412,6 +412,12 @@ public final class ExtraKeysView extends GridLayout {
                 button.setText(buttonInfo.getDisplay());
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
+                // Toolbar cells share the available width. Do not let the default button
+                // minimum width force neighbouring keys to overlap or wrap labels like ESC.
+                button.setMinWidth(0);
+                button.setMinimumWidth(0);
+                button.setSingleLine(true);
+                button.setMaxLines(1);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {

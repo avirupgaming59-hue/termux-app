@@ -85,19 +85,23 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         return mExtraKeysInfo;
     }
 
+    /**
+     * Keep the configured toolbar keys in one row, remove all function-key buttons and
+     * guarantee the four directional navigation keys without duplicating configured keys.
+     */
     static String normalizeSingleToolbarRow(String configuredKeys) throws JSONException {
         JSONArray configuredRows = new JSONArray(configuredKeys);
         JSONArray row = new JSONArray();
         for (int rowIndex = 0; rowIndex < configuredRows.length(); rowIndex++) {
             JSONArray currentRow = configuredRows.getJSONArray(rowIndex);
-            for (int column = 0; column < currentRow.length(); column++) row.put(currentRow.get(column));
+            for (int column = 0; column < currentRow.length(); column++) {
+                Object item = currentRow.get(column);
+                if (!isFunctionKey(item)) row.put(item);
+            }
         }
 
-        String[] additionalKeys = {
-            "SHIFT", "FN", "INS", "PASTE", "KEYBOARD", "DRAWER", "SCROLL",
-            "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
-        };
-        for (String key : additionalKeys) {
+        String[] directionalKeys = {"LEFT", "DOWN", "UP", "RIGHT"};
+        for (String key : directionalKeys) {
             if (!containsToolbarKey(row, key)) row.put(key);
         }
 
@@ -106,12 +110,26 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         return singleRow.toString();
     }
 
+    private static boolean isFunctionKey(Object item) {
+        String key = getToolbarKey(item);
+        return key != null && key.matches("(?i)F(?:[1-9]|1[0-2])");
+    }
+
+    private static String getToolbarKey(Object item) {
+        if (item instanceof String) return (String) item;
+        if (item instanceof JSONObject) return ((JSONObject) item).optString("key", null);
+        return null;
+    }
+
     private static boolean containsToolbarKey(JSONArray row, String key) throws JSONException {
         for (int i = 0; i < row.length(); i++) {
-            Object item = row.get(i);
-            if (item instanceof String && key.equals(item)) return true;
-            if (item instanceof JSONObject && key.equals(((JSONObject) item).optString("key", null)))
-                return true;
+            String existingKey = getToolbarKey(row.get(i));
+            if (existingKey == null) continue;
+            if (key.equalsIgnoreCase(existingKey)) return true;
+            // Recognize Termux's documented short aliases so arrows are not duplicated.
+            if ("LEFT".equals(key) && "LT".equalsIgnoreCase(existingKey)) return true;
+            if ("RIGHT".equals(key) && "RT".equalsIgnoreCase(existingKey)) return true;
+            if ("DOWN".equals(key) && "DN".equalsIgnoreCase(existingKey)) return true;
         }
         return false;
     }
