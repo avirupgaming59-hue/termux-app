@@ -80,6 +80,7 @@ public final class GitHubRepositoryAnalyzer {
         if (relevant.size() > 24)
             throw new IOException("This repository has too many setup manifests to inspect safely.");
 
+        boolean hasNpmLock = hasNpmLockFile(relevant.keySet());
         Map<String, String> textFiles = new LinkedHashMap<>();
         for (Map.Entry<String, BlobInfo> item : relevant.entrySet()) {
             BlobInfo blob = item.getValue();
@@ -103,7 +104,7 @@ public final class GitHubRepositoryAnalyzer {
         String packageName = "";
         String startScript = "";
         int port = 3000;
-        boolean hasLock = hasLockFile(textFiles);
+        boolean hasLock = hasNpmLock;
         String packageText = packagePath.isEmpty() ? "" : textFiles.get(packagePath);
 
         if (!packagePath.isEmpty()) {
@@ -187,6 +188,14 @@ public final class GitHubRepositoryAnalyzer {
             for (String path : paths) if (candidate.equals(path)) return candidate;
         }
         return "";
+    }
+
+    private static boolean hasNpmLockFile(java.util.Set<String> files) {
+        for (String path : files) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if ("package-lock.json".equals(name) || "npm-shrinkwrap.json".equals(name)) return true;
+        }
+        return false;
     }
 
     private static boolean hasLockFile(Map<String, String> files) {
