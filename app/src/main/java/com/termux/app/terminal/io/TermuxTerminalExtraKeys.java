@@ -111,7 +111,6 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         if (rows.length() != 1) return false;
         JSONArray row = rows.getJSONArray(0);
         if (row.length() != 8) return false;
-        String[] expected = {"ESC", "CTRL", "ALT", "HOME", "UP", "DOWN", "END"};
         if (!"ESC".equals(row.getString(0)) ||
             !"CTRL".equals(row.getString(1)) ||
             !"ALT".equals(row.getString(2)) ||
