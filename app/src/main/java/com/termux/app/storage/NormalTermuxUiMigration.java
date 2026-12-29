@@ -48,6 +48,7 @@ public final class NormalTermuxUiMigration {
             try {
                 // Disable only app-generated Neon layers. Image/palette assets and settings remain stored.
                 TerminalBackgroundManager.setEnabled(context, false);
+                TerminalWallpaperController.setWallpaperEnabled(context, false);
                 TerminalAppearanceManager.restoreOriginalNeonPaletteIfActive();
                 TerminalAppearanceManager.disableGeneratedWelcomeBanner();
                 TerminalCustomizationManager.disableManagedPromptAndDashboard();
