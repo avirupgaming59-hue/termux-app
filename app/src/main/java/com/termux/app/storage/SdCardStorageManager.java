@@ -28,7 +28,8 @@ public final class SdCardStorageManager {
     private static final String END_MARKER = "# END TERMUX SD WORKSPACE ENGINE";
     private static final String[] DIRECTORIES = {
         "Linux", "Projects", "OpenSource", "GitHub", "Downloads", "Builds",
-        "Backups", "Archives", "ISO", "RootFS-Archives", "Documents"
+        "Backups", "Archives", "ISO", "RootFS-Archives", "Documents",
+        "Termux-Cache/xdg", "Termux-Cache/npm", "Termux-Cache/bun"
     };
 
     private SdCardStorageManager() {}
@@ -92,6 +93,7 @@ public final class SdCardStorageManager {
             .putString(PREF_TREE_URI, treeUri.toString())
             .apply();
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
+        SdCardCacheOffloadScheduler.scheduleIfReady(context);
         return workspace;
     }
 
@@ -135,6 +137,7 @@ public final class SdCardStorageManager {
         }
         preferences(context).edit().clear().apply();
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
+        SdCardCacheOffloadScheduler.scheduleIfReady(context);
     }
 
     private static SharedPreferences preferences(Context context) {
@@ -269,6 +272,18 @@ public final class SdCardStorageManager {
         addExport(script, "BACKUPS", new File(workspace, "Backups").getPath());
         addExport(script, "ISO", new File(workspace, "ISO").getPath());
         addExport(script, "ROOTFS_ARCHIVES", new File(workspace, "RootFS-Archives").getPath());
+        File cacheRoot = new File(workspace, "Termux-Cache");
+        String cachePath = cacheRoot.getCanonicalPath();
+        script.append("if [ -d ").append(shellQuote(cachePath)).append(" ] && [ -w ")
+            .append(shellQuote(cachePath)).append(" ]; then\\n");
+        script.append("  export XDG_CACHE_HOME=")
+            .append(shellQuote(new File(cacheRoot, "xdg").getCanonicalPath())).append('\\n');
+        script.append("  export npm_config_cache=")
+            .append(shellQuote(new File(cacheRoot, "npm").getCanonicalPath())).append('\\n');
+        script.append("  export NPM_CONFIG_CACHE=\\\"$npm_config_cache\\\"\\n");
+        script.append("  export BUN_INSTALL_CACHE_DIR=")
+            .append(shellQuote(new File(cacheRoot, "bun").getCanonicalPath())).append('\\n');
+        script.append("fi\\n");
         appendCdFunction(script, "cproj", "PROJECTS");
         appendCdFunction(script, "clinux", "LINUX_FILES");
         appendCdFunction(script, "csource", "OPENSOURCE");
