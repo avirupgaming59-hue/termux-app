@@ -56,7 +56,12 @@ public final class GitHubRepositoryAnalyzer {
         String cloneUrl = metadata.optString("clone_url",
             "https://github.com/" + address.owner + "/" + address.repository + ".git");
 
-        JSONObject treeResponse = getJson(apiBase + "/git/trees/" + encodePath(branch) + "?recursive=1");
+        JSONObject branchCommit = getJson(apiBase + "/commits/" + encodePath(branch));
+        String commitSha = branchCommit.optString("sha", "");
+        if (!commitSha.matches("[0-9a-fA-F]{40}"))
+            throw new IOException("GitHub did not resolve the selected branch to a commit.");
+
+        JSONObject treeResponse = getJson(apiBase + "/git/trees/" + commitSha + "?recursive=1");
         JSONArray entries = treeResponse.optJSONArray("tree");
         if (entries == null) throw new IOException("GitHub did not return the repository file tree.");
 
