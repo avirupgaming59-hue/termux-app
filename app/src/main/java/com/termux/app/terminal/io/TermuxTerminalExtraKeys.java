@@ -87,6 +87,7 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
     static String normalizeSingleToolbarRow(String configuredKeys) throws JSONException {
         JSONArray configuredRows = new JSONArray(configuredKeys);
+        if (isCompactEightKeyRow(configuredRows)) return configuredRows.toString();
         JSONArray row = new JSONArray();
         for (int rowIndex = 0; rowIndex < configuredRows.length(); rowIndex++) {
             JSONArray currentRow = configuredRows.getJSONArray(rowIndex);
@@ -104,6 +105,23 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         JSONArray singleRow = new JSONArray();
         singleRow.put(row);
         return singleRow.toString();
+    }
+
+    private static boolean isCompactEightKeyRow(JSONArray rows) throws JSONException {
+        if (rows.length() != 1) return false;
+        JSONArray row = rows.getJSONArray(0);
+        if (row.length() != 8) return false;
+        String[] expected = {"ESC", "CTRL", "ALT", "HOME", "UP", "DOWN", "END"};
+        if (!"ESC".equals(row.getString(0)) ||
+            !"CTRL".equals(row.getString(1)) ||
+            !"ALT".equals(row.getString(2)) ||
+            !"HOME".equals(row.getString(4)) ||
+            !"UP".equals(row.getString(5)) ||
+            !"DOWN".equals(row.getString(6)) ||
+            !"END".equals(row.getString(7))) return false;
+        Object dash = row.get(3);
+        return dash instanceof JSONObject &&
+            "-".equals(((JSONObject) dash).optString("key", null));
     }
 
     private static boolean containsToolbarKey(JSONArray row, String key) throws JSONException {
