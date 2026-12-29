@@ -227,7 +227,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         String[] themeIds = TerminalAppearanceManager.getThemeIds();
         String[] cursors = {"block", "bar", "underline"};
         String[] layouts = {"compact-eight", "balanced", "compact", "navigation", "single"};
-        String[] styles = {"default", "arrows-only", "arrows-all", "all", "none"};
+        String[] styles = {"default", "arrows-only", "arrows-all", "all", "none", "compact-toolbar"};
         String[] banners = {"box", "minimal", "cyber"};
         String[] prompts = {"classic", "minimal", "compact", "powerline"};
         String[] icons = {"❯", "➜", "λ", "›", "❮", "▶", "$"};
@@ -297,8 +297,10 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         if ("single".equals(savedKeys)) savedKeys = "balanced";
         selectSpinner(layout, savedKeys,
             new String[] {"compact-eight", "balanced", "compact", "navigation", "single"});
-        selectSpinner(keyStyle, profile.getProperty("keyStyle"),
-            new String[] {"default", "arrows-only", "arrows-all", "all", "none"});
+        String savedKeyStyle = profile.getProperty("keyStyle");
+        if ("default".equals(savedKeyStyle)) savedKeyStyle = "compact-toolbar";
+        selectSpinner(keyStyle, savedKeyStyle,
+            new String[] {"default", "arrows-only", "arrows-all", "all", "none", "compact-toolbar"});
         selectSpinner(banner, profile.getProperty("banner"), new String[] {"box", "minimal", "cyber"});
         selectSpinner(promptStyle, profile.getProperty("promptStyle"),
             new String[] {"classic", "minimal", "compact", "powerline"});
