@@ -287,16 +287,18 @@ public final class SdCardStorageManager {
         addExport(script, "ROOTFS_ARCHIVES", new File(workspace, "RootFS-Archives").getPath());
         // Remove only cache variables created by older Termux builds. No files are moved.
         File cacheRoot = new File(workspace, "Termux-Cache");
-        String cacheBase = cacheRoot.getCanonicalPath() + File.separator;
+        String xdgCache = new File(cacheRoot, "xdg").getCanonicalPath();
+        String npmCache = new File(cacheRoot, "npm").getCanonicalPath();
+        String bunCache = new File(cacheRoot, "bun").getCanonicalPath();
         script.append("case \"$XDG_CACHE_HOME\" in ")
-            .append(shellQuote(new File(cacheBase, "xdg").getCanonicalPath() + File.separator))
-            .append("*) unset XDG_CACHE_HOME ;; esac\n");
+            .append(shellQuote(xdgCache)).append("|")
+            .append(shellQuote(xdgCache + File.separator)).append("*) unset XDG_CACHE_HOME ;; esac\n");
         script.append("case \"$npm_config_cache\" in ")
-            .append(shellQuote(new File(cacheBase, "npm").getCanonicalPath() + File.separator))
-            .append("*) unset npm_config_cache NPM_CONFIG_CACHE ;; esac\n");
+            .append(shellQuote(npmCache)).append("|")
+            .append(shellQuote(npmCache + File.separator)).append("*) unset npm_config_cache NPM_CONFIG_CACHE ;; esac\n");
         script.append("case \"$BUN_INSTALL_CACHE_DIR\" in ")
-            .append(shellQuote(new File(cacheBase, "bun").getCanonicalPath() + File.separator))
-            .append("*) unset BUN_INSTALL_CACHE_DIR ;; esac\n");
+            .append(shellQuote(bunCache)).append("|")
+            .append(shellQuote(bunCache + File.separator)).append("*) unset BUN_INSTALL_CACHE_DIR ;; esac\n");
         appendCdFunction(script, "cproj", "PROJECTS");
         appendCdFunction(script, "clinux", "LINUX_FILES");
         appendCdFunction(script, "csource", "OPENSOURCE");
