@@ -607,11 +607,11 @@
 
     <string name="ai_cli_opencode_title">OpenCode</string>
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
-    <string name="ai_cli_opencode_details">After the first launch, connect a model provider from inside OpenCode. The CLI itself does not include free AI model access.</string>
+    <string name="ai_cli_opencode_details">Connect a model provider from inside OpenCode. Some providers may offer free models; others require an API key, credits or a paid plan.</string>
 
     <string name="ai_cli_claude_title">Claude Code</string>
     <string name="ai_cli_claude_summary">Anthropic's coding agent for working with projects from the terminal.</string>
-    <string name="ai_cli_claude_details">Requires an Anthropic sign-in and an eligible account or plan. Official Linux requirements specify at least 4 GB RAM; performance on lower-memory phones is not supported.</string>
+    <string name="ai_cli_claude_details">Requires an Anthropic Pro, Max, Ultra, Team, Enterprise or Console account; the free claude.ai plan does not include Claude Code. Official Linux minimum: 4 GB RAM. Lower-memory devices are unsupported.</string>
 
     <string name="ai_cli_antigravity_title">Antigravity</string>
     <string name="ai_cli_antigravity_summary">Google Antigravity command-line coding agent (agy).</string>
