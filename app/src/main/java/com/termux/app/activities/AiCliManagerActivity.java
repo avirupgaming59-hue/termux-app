@@ -185,8 +185,12 @@ public final class AiCliManagerActivity extends AppCompatActivity {
         if (script.exists()) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                     new FileInputStream(script), StandardCharsets.UTF_8))) {
-                if (!SCRIPT_MARKER.equals(reader.readLine()))
+                String shebang = reader.readLine();
+                String marker = reader.readLine();
+                if (!"#!/data/data/com.termux/files/usr/bin/bash".equals(shebang) ||
+                    !SCRIPT_MARKER.equals(marker)) {
                     throw new IOException("The AI CLI launcher file exists but is not managed by this app; it was left untouched.");
+                }
             }
         }
 
