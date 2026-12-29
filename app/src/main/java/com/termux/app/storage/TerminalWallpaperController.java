@@ -25,6 +25,7 @@ public final class TerminalWallpaperController {
     private static final String WALLPAPER_PREFERENCES = "terminal_wallpaper_settings";
     private static final String KEY_DIM_PERCENT = "dim_percent";
     private static final String KEY_SHOW_WHOLE_IMAGE = "show_whole_image";
+    private static final String KEY_WALLPAPER_ENABLED = "wallpaper_enabled";
     public static final int MAX_DIM_PERCENT = 80;
     public static final int DEFAULT_DIM_PERCENT = 0;
     public static final boolean DEFAULT_SHOW_WHOLE_IMAGE = true;
@@ -41,6 +42,14 @@ public final class TerminalWallpaperController {
         return wallpaperPreferences(context).getBoolean(KEY_SHOW_WHOLE_IMAGE, DEFAULT_SHOW_WHOLE_IMAGE);
     }
 
+    public static boolean isWallpaperEnabled(Context context) {
+        return wallpaperPreferences(context).getBoolean(KEY_WALLPAPER_ENABLED, false);
+    }
+
+    public static void setWallpaperEnabled(Context context, boolean enabled) {
+        wallpaperPreferences(context).edit().putBoolean(KEY_WALLPAPER_ENABLED, enabled).apply();
+    }
+
     public static void saveSettings(Context context, int dimPercent, boolean showWholeImage) {
         wallpaperPreferences(context).edit()
             .putInt(KEY_DIM_PERCENT, clampDimPercent(dimPercent))
@@ -49,7 +58,11 @@ public final class TerminalWallpaperController {
     }
 
     public static void resetSettings(Context context) {
-        wallpaperPreferences(context).edit().remove(KEY_DIM_PERCENT).remove(KEY_SHOW_WHOLE_IMAGE).apply();
+        wallpaperPreferences(context).edit()
+            .remove(KEY_DIM_PERCENT)
+            .remove(KEY_SHOW_WHOLE_IMAGE)
+            .putBoolean(KEY_WALLPAPER_ENABLED, false)
+            .apply();
     }
 
     private static SharedPreferences wallpaperPreferences(Context context) {
@@ -85,6 +98,8 @@ public final class TerminalWallpaperController {
         final int dimPercent = getDimPercent(wallpaperView.getContext());
         final boolean showWholeImage = shouldShowWholeImage(wallpaperView.getContext());
         wallpaperView.setWallpaperBitmap(null, dimPercent, showWholeImage);
+
+        if (!isWallpaperEnabled(wallpaperView.getContext())) return;
 
         final int token = ++generation;
         final File config = new File(TermuxConstants.TERMUX_HOME_DIR, ".termux");
