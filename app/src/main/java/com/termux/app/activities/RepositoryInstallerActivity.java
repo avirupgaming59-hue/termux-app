@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.util.AtomicFile;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -209,12 +210,16 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         message.append(getString(R.string.repo_installer_review_repo, inspection.fullName));
         if (!inspection.description.isEmpty())
             message.append("\n\n").append(inspection.description);
+        message.append("\n").append(getString(R.string.repo_installer_review_license,
+            inspection.licenseName));
         message.append("\n\n").append(getString(R.string.repo_installer_review_type,
             inspection.projectType.toUpperCase(Locale.ROOT)));
         message.append("\n").append(getString(R.string.repo_installer_review_branch,
             inspection.defaultBranch));
         message.append("\n").append(getString(R.string.repo_installer_review_files,
             inspection.inspectedFiles));
+        message.append("\n").append(getString(R.string.repo_installer_review_key_files,
+            inspection.keyFilesRead));
         if (!inspection.launchSummary.isEmpty())
             message.append("\n").append(getString(R.string.repo_installer_review_launch,
                 inspection.launchSummary));
@@ -309,6 +314,9 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             coordinates.repo + ".git";
         result.defaultBranch = repository.optString("default_branch", "main");
         result.description = repository.optString("description", "");
+        JSONObject license = repository.optJSONObject("license");
+        result.licenseName = license == null ? "Not declared by GitHub" :
+            license.optString("name", "Not declared by GitHub");
         result.archived = repository.optBoolean("archived", false);
         if (result.archived)
             result.warnings.add("The repository is archived and may contain outdated dependencies.");
@@ -344,6 +352,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             readFiles.put(match, body);
         }
 
+        result.keyFilesRead = readFiles.size();
         result.readme = readFiles.findByName("README.md");
         if (result.readme.isEmpty()) result.readme = readFiles.findByName("README");
         result.hasInstallerScript = !readFiles.findByName("install.sh").isEmpty();
@@ -731,21 +740,19 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         File store = new File(directory, "saved-repositories.txt");
         LinkedHashSet<String> saved = new LinkedHashSet<>(readSavedUrls(store));
         saved.add(url);
-        File temporary = new File(directory, ".saved-repositories.tmp");
-        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+        AtomicFile atomic = new AtomicFile(store);
+        FileOutputStream output = atomic.startWrite();
+        boolean completed = false;
+        try {
             for (String item : saved) {
                 output.write(item.getBytes(StandardCharsets.UTF_8));
                 output.write('\n');
             }
             output.getFD().sync();
-        }
-        if (store.exists() && !store.delete()) {
-            temporary.delete();
-            throw new IOException("Could not update saved repositories.");
-        }
-        if (!temporary.renameTo(store)) {
-            temporary.delete();
-            throw new IOException("Could not save the repository list.");
+            atomic.finishWrite(output);
+            completed = true;
+        } finally {
+            if (!completed) atomic.failWrite(output);
         }
     }
 
@@ -862,6 +869,8 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         String launchSummary = "";
         String readme = "";
         int inspectedFiles;
+        int keyFilesRead;
+        String licenseName = "Not declared by GitHub";
         boolean archived;
         boolean hasInstallerScript;
         boolean ageRestrictedService;
@@ -873,6 +882,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             new java.util.LinkedHashMap<>();
 
         void put(String path, String content) { files.put(path, content); }
+        int size() { return files.size(); }
         boolean hasName(String name) { return !pathByName(name).isEmpty(); }
         String pathByName(String name) {
             for (String path : files.keySet())
