@@ -104,9 +104,14 @@ public final class TerminalAppearanceProfileBackupManager {
             profile.getProperty("displayName", ""));
         String theme = validChoice(profile, "themeId", TerminalAppearanceManager.getThemeIds(), "tokyo-night");
         String cursor = validChoice(profile, "cursor", new String[] {"block", "bar", "underline"}, "block");
-        String keys = validChoice(profile, "keys", new String[] {"single", "compact", "navigation"}, "single");
+        String keys = validChoice(profile, "keys",
+            new String[] {"compact-eight", "single", "compact", "navigation", "balanced"},
+            "compact-eight");
+        if ("single".equals(keys)) keys = "compact-eight";
         String keyStyle = validChoice(profile, "keyStyle",
-            new String[] {"default", "arrows-only", "arrows-all", "all", "none"}, "default");
+            new String[] {"default", "arrows-only", "arrows-all", "all", "none", "compact-toolbar"},
+            "compact-toolbar");
+        if ("default".equals(keyStyle)) keyStyle = "compact-toolbar";
         String banner = validChoice(profile, "banner", new String[] {"box", "minimal", "cyber"}, "box");
         String promptStyle = validChoice(profile, "promptStyle",
             new String[] {"classic", "minimal", "compact", "powerline"}, "classic");

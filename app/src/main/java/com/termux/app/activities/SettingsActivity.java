@@ -121,6 +121,14 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 });
             }
 
+            Preference githubRepoPreference = findPreference("github_repo_installer");
+            if (githubRepoPreference != null) {
+                githubRepoPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), GitHubRepoInstallerActivity.class));
+                    return true;
+                });
+            }
+
             Preference aiClisPreference = findPreference("ai_clis");
             if (aiClisPreference != null) {
                 aiClisPreference.setOnPreferenceClickListener(preference -> {

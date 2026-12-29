@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-native-ai-cli-safe-storage-v0-118-28-code141
+  group: termux-app-stock-terminal-github-repo-installer-v0-118-29-code142
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.28"
-      TERMUX_APK_VERSION_TAG: "0.118.28-apt-android-7-ai-cli-storage"
+      TERMUX_APP_VERSION_NAME: "0.118.29"
+      TERMUX_APK_VERSION_TAG: "0.118.29-apt-android-7-stock-terminal-repo-installer"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.28-ai-cli-storage.1"
+      RELEASE_TAG: "v0.118.29-terminal-repo.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.28-apt-android-7-ai-cli-storage_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.29-apt-android-7-stock-terminal-repo-installer_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -92,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='141' versionName='0.118.28'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='142' versionName='0.118.29'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
@@ -131,8 +131,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.28-apt-android-7-ai-cli-storage_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.29-apt-android-7-stock-terminal-repo-installer_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.29-Termux-Stock-Terminal-Repo-Installer-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -158,7 +158,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='141' versionName='0.118.28'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='142' versionName='0.118.29'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
@@ -173,8 +173,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.28
-          Version code: 141
+          Version: 0.118.29
+          Version code: 142
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -197,9 +197,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.28-ai-cli-safe-storage-signed
+          name: termux-0.118.29-stock-terminal-repo-installer-signed
           path: |
-            dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.29-Termux-Stock-Terminal-Repo-Installer-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -224,7 +224,7 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.28 — Native AI CLI & Safe Storage Cleaner
+          ## Termux 0.118.29 — Stock Terminal & GitHub Repo Installer
 
           This release completes the on-demand Nerd Fonts, Google Fonts and Developer Fonts installer and adds app-side Android security hardening. The generated Neon palette has been removed; standard Termux colors are restored by default.
 
@@ -255,8 +255,8 @@ jobs:
           - Bounded Kitty Graphics PNG query, chunked transmit, placement and delete support; transfer and memory limits are enforced.
 
           ### Original Termux terminal
-          - Removes the generated Neon palette and image-driven terminal background.
-          - Restores the standard Termux default color scheme and preserves the user's own colors.properties file.
+          - Deactivates the app-generated Neon palette and automatic image background during a one-time migration; existing wallpaper and palette files are retained, not deleted.
+          - Restores stock Termux colors only when the active colors.properties exactly matches the app-generated Neon palette; manually edited/custom color schemes are left untouched.
           - Restores the standard bottom extra-keys/text-input toolbar and natural key sizing; the toolbar is enabled on upgrade and remains user-toggleable.
           - The official Termux terminal layout, drawer, Activity theme and navigation remain unchanged. Optional manually imported wallpapers remain available in Terminal Appearance.
 
@@ -269,13 +269,25 @@ jobs:
           - Bundles the official Termux apt.android-7 Bootstrap archive release bootstrap-2026.12.27-r1 with verified SHA-256 checksums for supported ABIs.
           - The Android 11 ARM64 device uses the aarch64 archive.
 
-          ### Native AI CLIs and storage limits
-          - Antigem agent catalog entries: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity.
-          - OpenCode is installed natively from the Termux package repository; no Debian, PRoot, Linux rootfs or separate Node.js is installed.
-          - Before installation, the complete Termux package plan is simulated. The combined download and installed-size estimates must be no more than 200 MiB; if the estimate cannot be parsed or exceeds the limit, installation stops without installing.
-          - Codex and DeepSeek Harness are listed but disabled because their packaged installation requirements exceed the 200 MiB limit and their under-18 terms require parent/guardian consent. Claude Code and Antigravity remain disabled because their providers require users to be 18 or older.
-          - OpenCode project files are written directly into the configured SD workspace when available. No files are copied or transferred between internal storage and SD by the CLI manager.
-          - A manager-owned previous Debian rootfs is removed only when its exact installer marker is present. No contents are migrated or copied; unrelated distributions and unmarked rootfs directories are left untouched.
+          ### AI CLI
+          - OpenCode is the only AI CLI shown in Settings. It installs natively from Termux packages; no Debian, PRoot, Linux rootfs or separate Node.js is installed.
+          - Before installation, the complete Termux runtime package plan is simulated. Its combined download and installed-size estimates must be no more than 200 MiB; if the estimate cannot be parsed or exceeds the limit, installation stops.
+          - OpenCode project files are created directly in the configured SD workspace when available. No files are copied or transferred between internal storage and SD by the CLI manager.
+          - A manager-created legacy Debian root is removed only when its exact installer marker is present; no data is copied, and unrelated distributions or unmarked rootfs directories are left untouched.
+
+          ### Stock Termux terminal appearance and compact toolbar
+          - The terminal now defaults to a single clean eight-key row: ESC, CTRL, ALT, -, HOME, UP, DOWN, END.
+          - The toolbar loader does not append hidden extra keys to this exact preset. All other user-defined toolbar layouts and key actions remain supported.
+          - The app disables only its own generated Neon wallpaper/palette, prompt and welcome/dashboard blocks during the one-time migration. Saved image/palette files, user shell lines, fonts, profile backups and appearance settings are retained.
+          - The terminal's normal Termux color scheme is restored when the active palette exactly matches the app-generated Neon palette; custom/manual color files are not overwritten.
+          - The optional background picker remains available but no longer generates or applies an image-derived Neon palette.
+
+          ### GitHub Repo Installer
+          - A public GitHub URL triggers a read-only scan of the repository tree, README and recognized manifests before Install now / Save now actions appear.
+          - Save now stores the repository reference privately with no expiry or in-app delete control. It persists across app updates, but Android app-data clearing or uninstalling the app removes private data.
+          - Install now clones into Termux projects and installs only supported Termux-native runtime packages. The Git/runtime package-manager plan must fit within 200 MiB; npm/Python project dependency sets are repository-defined and are not covered by that runtime-package estimate.
+          - npm lifecycle scripts and repository install.sh, Docker, Makefile, Cargo, and other Linux-only build scripts are not auto-executed. A detected npm dev/start/serve entry point runs only after the user selects Install now. A local web server URL is printed for opening in Chrome.
+          - Unsupported or private repositories are not falsely reported as installed; source-only repositories are cloned for manual review.
 
           ### Optional Storage Cleaner
           - OFF by default with a Settings toggle and a manual scan button that stays disabled while OFF.
@@ -295,7 +307,7 @@ jobs:
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.29-Termux-Stock-Terminal-Repo-Installer-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -306,7 +318,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.28 — Native AI CLI & Safe Storage Cleaner (signed)" \
+            --title "Termux 0.118.29 — Stock Terminal & GitHub Repo Installer (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

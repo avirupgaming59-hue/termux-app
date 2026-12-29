@@ -603,7 +603,7 @@
     <string name="ai_clis_title">CLIs</string>
     <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
     <string name="ai_clis_ai_category_title">AI</string>
-    <string name="ai_clis_notice">Antigem lists five agents: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity. This Termux build offers only native Termux packages that pass the 200 MiB installation-plan limit and the applicable age/guardian requirements. It never installs a Debian or other Linux environment. OpenCode projects are written directly to the selected SD workspace when available; no files are copied between storage locations.</string>
+    <string name="ai_clis_notice">OpenCode is the supported AI CLI in this build. It installs natively from Termux packages, without Debian, PRoot or a separate Linux environment. Its complete package plan is checked against the 200 MiB limit before installation.</string>
 
     <string name="ai_cli_opencode_title">OpenCode</string>
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
@@ -629,6 +629,24 @@
     <string name="ai_cli_dsh_details">Antigem includes DeepSeek Harness, but its Android install is about 700 MiB and can need about 1.5 GiB temporarily. This exceeds the storage limit; under-18 use also requires parent or guardian consent. Its Install control is disabled.</string>
     <string name="ai_cli_requires_parental_consent">Guardian consent required</string>
     <string name="ai_cli_over_storage_limit">Exceeds 200 MiB limit</string>
+
+
+    <string name="github_repo_installer_title">GitHub Repo Installer</string>
+    <string name="github_repo_installer_summary">Scan a public GitHub repository, then install it in Termux or save it for later</string>
+    <string name="github_repo_installer_notice">Paste a public github.com repository URL and press Enter. The scanner reads the README, project manifest, lockfile and relevant setup files before showing exactly two actions. Install now clones the source into ~/projects and installs only supported Termux-native requirements. Save now stores the repository in the private Saved repositories list with no expiry or delete action. Shell install scripts, Docker files and Linux-only build scripts are never auto-executed.</string>
+    <string name="github_repo_installer_url_hint">https://github.com/owner/repository</string>
+    <string name="github_repo_installer_enter_url">Paste a public GitHub repository URL, then press Enter to scan.</string>
+    <string name="github_repo_scanning">Reading repository README, file tree and setup manifests…</string>
+    <string name="github_repo_scan_complete">Repository scan complete. Choose one action.</string>
+    <string name="github_repo_scan_error">Repository scan failed: %1$s</string>
+    <string name="github_repo_install_now">Install now</string>
+    <string name="github_repo_save_now">Save now</string>
+    <string name="github_repo_saved_heading">Saved repositories</string>
+    <string name="github_repo_saved_empty">No saved repositories yet. Save now keeps a private copy of each repository reference here.</string>
+    <string name="github_repo_saved_load_error">Could not read the saved repository list.</string>
+    <string name="github_repo_saved">Repository saved in this app. It has no automatic expiry.</string>
+    <string name="github_repo_save_error">Could not save repository</string>
+    <string name="github_repo_install_error">Could not prepare repository installation</string>
 
     <string name="storage_cleaner_title">Storage Cleaner</string>
     <string name="storage_cleaner_summary">Optional daily scan of known cache folders, with same-storage backup before cleanup</string>

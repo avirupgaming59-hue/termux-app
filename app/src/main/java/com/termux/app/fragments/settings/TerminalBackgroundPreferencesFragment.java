@@ -15,7 +15,6 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import com.termux.R;
-import com.termux.app.NeonPaletteGenerator;
 import com.termux.app.TerminalBackgroundManager;
 import com.termux.app.TermuxActivity;
 
@@ -24,7 +23,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -106,12 +104,10 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
                 throw new IOException("Unsupported image dimensions");
             }
 
-            Properties palette = NeonPaletteGenerator.generate(stagedImage);
-
-            // Disable the previous image/palette pair while both new files are atomically replaced.
+            // Keep the wallpaper feature, but do not derive or apply a Neon color scheme.
+            // The terminal's chosen stock/custom colors.properties remains independent.
             TerminalBackgroundManager.setEnabled(context, false);
             writeImageAtomically(stagedImage, TerminalBackgroundManager.getImageFile(context));
-            writePaletteAtomically(palette, TerminalBackgroundManager.getPaletteFile(context));
             TerminalBackgroundManager.setEnabled(context, true);
             stagedImage.delete();
 
@@ -135,19 +131,6 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
         boolean completed = false;
         try (FileInputStream input = new FileInputStream(source)) {
             copyBounded(input, output, MAX_IMAGE_BYTES);
-            atomicFile.finishWrite(output);
-            completed = true;
-        } finally {
-            if (!completed) atomicFile.failWrite(output);
-        }
-    }
-
-    private static void writePaletteAtomically(Properties properties, File destination) throws IOException {
-        AtomicFile atomicFile = new AtomicFile(destination);
-        FileOutputStream output = atomicFile.startWrite();
-        boolean completed = false;
-        try {
-            properties.store(output, "Generated automatically from the selected terminal background image");
             atomicFile.finishWrite(output);
             completed = true;
         } finally {
@@ -187,8 +170,9 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
 
     private void updatePreferenceState() {
         if (!isAdded() || mRemovePreference == null) return;
+        boolean hasAssets = TerminalBackgroundManager.hasBackgroundAssets(requireContext());
         boolean enabled = TerminalBackgroundManager.isEnabled(requireContext());
-        mRemovePreference.setEnabled(enabled);
+        mRemovePreference.setEnabled(hasAssets);
         mRemovePreference.setSummary(enabled
             ? R.string.terminal_background_remove_summary_active
             : R.string.terminal_background_remove_summary_inactive);

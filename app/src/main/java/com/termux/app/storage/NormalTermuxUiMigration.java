@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.app.TerminalBackgroundManager;
 
 import java.io.IOException;
 
@@ -17,6 +18,8 @@ public final class NormalTermuxUiMigration {
     private static final String PREFS_NAME = "termux_normal_ui_migration";
     private static final String KEY_TOOLBAR_RESTORED = "extra_keys_toolbar_restored_v1";
     private static final String KEY_BALANCED_KEYS_MIGRATED = "balanced_extra_keys_v1";
+    private static final String KEY_COMPACT_EIGHT_KEYS_MIGRATED = "compact_eight_keys_v1";
+    private static final String KEY_STOCK_TERMINAL_MIGRATED = "stock_terminal_appearance_v1";
 
     private NormalTermuxUiMigration() {}
 
@@ -30,6 +33,32 @@ public final class NormalTermuxUiMigration {
             // Restore the standard bottom toolbar on upgrade. Users can toggle it afterwards.
             preferences.setShowTerminalToolbar(true);
             state.edit().putBoolean(KEY_TOOLBAR_RESTORED, true).commit();
+        }
+
+        if (!state.getBoolean(KEY_COMPACT_EIGHT_KEYS_MIGRATED, false)) {
+            try {
+                TerminalAppearanceManager.applyCompactEightKeyToolbarDefault();
+                state.edit()
+                    .putBoolean(KEY_COMPACT_EIGHT_KEYS_MIGRATED, true)
+                    .putBoolean(KEY_BALANCED_KEYS_MIGRATED, true)
+                    .commit();
+            } catch (IOException error) {
+                Log.w("NormalTermuxUiMigration", "Could not apply the compact eight-key toolbar", error);
+            }
+        }
+
+        if (!state.getBoolean(KEY_STOCK_TERMINAL_MIGRATED, false)) {
+            try {
+                // Disable only app-generated Neon layers. Image/palette assets and settings remain stored.
+                TerminalBackgroundManager.setEnabled(context, false);
+                TerminalWallpaperController.setWallpaperEnabled(context, false);
+                TerminalAppearanceManager.restoreOriginalNeonPaletteIfActive();
+                TerminalAppearanceManager.disableGeneratedWelcomeBanner();
+                TerminalCustomizationManager.disableManagedPromptAndDashboard();
+                state.edit().putBoolean(KEY_STOCK_TERMINAL_MIGRATED, true).commit();
+            } catch (IOException error) {
+                Log.w("NormalTermuxUiMigration", "Could not restore the standard Termux presentation", error);
+            }
         }
 
         if (!state.getBoolean(KEY_BALANCED_KEYS_MIGRATED, false)) {

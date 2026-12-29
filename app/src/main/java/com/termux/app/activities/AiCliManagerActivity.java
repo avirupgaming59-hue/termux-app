@@ -67,14 +67,6 @@ public final class AiCliManagerActivity extends AppCompatActivity {
 
         addTool(content, R.string.ai_cli_opencode_title, R.string.ai_cli_opencode_summary,
             R.string.ai_cli_opencode_details, TOOL_IDS[0], true, R.string.ai_cli_install_update_launch);
-        addTool(content, R.string.ai_cli_codex_title, R.string.ai_cli_codex_summary,
-            R.string.ai_cli_codex_details, "codex", false, R.string.ai_cli_requires_parental_consent);
-        addTool(content, R.string.ai_cli_dsh_title, R.string.ai_cli_dsh_summary,
-            R.string.ai_cli_dsh_details, "dsh", false, R.string.ai_cli_over_storage_limit);
-        addTool(content, R.string.ai_cli_claude_title, R.string.ai_cli_claude_summary,
-            R.string.ai_cli_claude_details, "claude", false, R.string.ai_cli_unavailable_under_18);
-        addTool(content, R.string.ai_cli_antigravity_title, R.string.ai_cli_antigravity_summary,
-            R.string.ai_cli_antigravity_details, "antigravity", false, R.string.ai_cli_unavailable_under_18);
 
         setContentView(scroll);
     }
