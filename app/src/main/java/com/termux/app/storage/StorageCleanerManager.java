@@ -82,6 +82,7 @@ public final class StorageCleanerManager {
                                              Set<String> openFiles) throws IOException {
         ensureEnabled(context);
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
+        ensureInside(volumeRoot, cacheRoot);
         List<Candidate> candidates = new ArrayList<>();
         File[] files = cacheRoot.listFiles();
         if (files == null) return;
@@ -106,6 +107,7 @@ public final class StorageCleanerManager {
                                        Set<String> openFiles) throws IOException {
         ensureEnabled(context);
         if (!cacheRoot.isDirectory() || isSymlink(cacheRoot)) return;
+        ensureInside(volumeRoot, cacheRoot);
         List<Candidate> candidates = new ArrayList<>();
         long[] bytes = {0L};
         collectCacheFiles(context, volumeRoot, cacheRoot, cacheRoot, cutoff, candidates, bytes, openFiles);
@@ -379,6 +381,8 @@ public final class StorageCleanerManager {
     }
 
     private static void ensureDirectory(File volumeRoot, File directory) throws IOException {
+        if (isSymlink(directory))
+            throw new IOException("Refusing to use a symbolic-link backup directory.");
         if (!directory.isDirectory() && !directory.mkdirs())
             throw new IOException("Could not create backup directory: " + directory.getAbsolutePath());
         ensureInside(volumeRoot, directory);
@@ -388,9 +392,14 @@ public final class StorageCleanerManager {
 
     private static void ensureInside(File volumeRoot, File candidate) throws IOException {
         String root = volumeRoot.getCanonicalPath();
-        String path = candidate.getCanonicalPath();
-        if (!path.startsWith(root + File.separator))
-            throw new IOException("Refusing to access a path outside its storage volume.");
+        File current = candidate.getAbsoluteFile();
+        while (current != null) {
+            if (isSymlink(current))
+                throw new IOException("Refusing to follow a symbolic link in a cache or backup path.");
+            if (current.getCanonicalPath().equals(root)) return;
+            current = current.getParentFile();
+        }
+        throw new IOException("Refusing to access a path outside its storage volume.");
     }
 
     private static long directorySize(File directory) {
