@@ -506,15 +506,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             boolean imageBackgroundEnabled = TerminalBackgroundManager.isEnabled(mActivity);
-            if (imageBackgroundEnabled) {
-                File generatedPalette = TerminalBackgroundManager.getPaletteFile(mActivity);
-                try (InputStream in = new FileInputStream(generatedPalette)) {
-                    props.load(in);
-                } catch (Exception paletteError) {
-                    Logger.logStackTraceWithMessage(LOG_TAG, "Unable to load generated image palette", paletteError);
-                    imageBackgroundEnabled = false;
-                }
-            }
+            // Wallpaper visibility no longer changes the terminal color scheme.
+            // Saved legacy Neon palette files are preserved but never auto-applied.
             mActivity.getTerminalView().setBackgroundImageFile(
                 imageBackgroundEnabled ? TerminalBackgroundManager.getImageFile(mActivity) : null
             );
