@@ -911,7 +911,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         }
         String allText() {
             StringBuilder text = new StringBuilder();
-            for (String content : files.values()) text.append(content).append('\\n');
+            for (String content : files.values()) text.append(content).append('\n');
             return text.toString();
         }
     }
