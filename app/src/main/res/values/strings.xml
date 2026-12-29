@@ -615,6 +615,9 @@
     <string name="repo_installer_confirm_title">Review repository before installation</string>
     <string name="repo_installer_review_repo">Repository: %1$s</string>
     <string name="repo_installer_review_type">Detected project type: %1$s</string>
+    <string name="repo_installer_review_license">Licence: %1$s</string>
+    <string name="repo_installer_review_key_files">Key files read: %1$d</string>
+
     <string name="repo_installer_review_branch">Default branch: %1$s</string>
     <string name="repo_installer_review_files">Repository file entries: %1$d</string>
     <string name="repo_installer_review_launch">Detected launch command: %1$s</string>
