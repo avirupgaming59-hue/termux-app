@@ -328,9 +328,9 @@ public final class TerminalAppearanceManager {
         // No explicit extra-keys property means Termux's built-in two-row default is active.
         // Add the eight-key row while preserving all other properties and comments.
         if (!foundActiveKeys) {
-            if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\\n')
-                updated.append('\\n');
-            updated.append(balanced).append('\\n');
+            if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n')
+                updated.append('\n');
+            updated.append(balanced).append('\n');
             changed = true;
         }
 
