@@ -302,7 +302,7 @@ public final class TerminalAppearanceManager {
             } else {
                 updated.append(line);
             }
-            if (i < lines.length - 1) updated.append('\\n');
+            if (i < lines.length - 1) updated.append((char) 10);
         }
 
         if (changed) writeAtomically(propertiesFile, updated.toString());
