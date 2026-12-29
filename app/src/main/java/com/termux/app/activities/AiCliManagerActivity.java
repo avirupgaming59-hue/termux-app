@@ -274,6 +274,7 @@ public final class AiCliManagerActivity extends AppCompatActivity {
             "      .cache) cp -a \"$entry/.\" \"$CACHE_ROOT/xdg/Legacy-Debian-$stamp/\" || return 1; diff -qr \"$entry\" \"$CACHE_ROOT/xdg/Legacy-Debian-$stamp\" >/dev/null || return 1 ;;\n" +
             "      .npm) cp -a \"$entry/.\" \"$CACHE_ROOT/npm/Legacy-Debian-$stamp/\" || return 1; diff -qr \"$entry\" \"$CACHE_ROOT/npm/Legacy-Debian-$stamp\" >/dev/null || return 1 ;;\n" +
             "      .bun) cp -a \"$entry\" \"$private_backup/\" || return 1; diff -qr \"$entry\" \"$private_backup/.bun\" >/dev/null || return 1; if [ -d \"$entry/install/cache\" ]; then cp -a \"$entry/install/cache/.\" \"$CACHE_ROOT/bun/Legacy-Debian-$stamp/\" || return 1; diff -qr \"$entry/install/cache\" \"$CACHE_ROOT/bun/Legacy-Debian-$stamp\" >/dev/null || return 1; rm -rf \"$private_backup/.bun/install/cache\"; fi ;;\n" +
+            "      .config|.local) cp -a \"$entry\" \"$private_backup/\" || return 1; diff -qr \"$entry\" \"$private_backup/$name\" >/dev/null || return 1; cp -an \"$entry\" \"$HOME/\" || return 1 ;;\n" +
             "      *) cp -a \"$entry\" \"$private_backup/\" || { echo \"[Termux AI CLIs] Could not preserve private Debian settings or credentials; Debian was not removed.\"; return 1; }; diff -qr \"$entry\" \"$private_backup/$name\" >/dev/null || return 1 ;;\n" +
             "    esac\n" +
             "  done\n" +
