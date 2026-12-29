@@ -265,7 +265,8 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
                     inspection.mainFile,
                     inspection.requirementsFile,
                     Boolean.toString(inspection.hasInstallerScript),
-                    workspace
+                    workspace,
+                    inspection.workingDirectory
                 });
             execute.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_WORKDIR,
                 TermuxConstants.TERMUX_HOME_DIR_PATH);
@@ -344,7 +345,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
 
         result.readme = readFiles.findByName("README.md");
         if (result.readme.isEmpty()) result.readme = readFiles.findByName("README");
-        result.hasInstallerScript = paths.contains("install.sh");
+        result.hasInstallerScript = !readFiles.findByName("install.sh").isEmpty();
         result.projectType = "generic";
         result.startScript = "";
         result.mainFile = "";
@@ -357,6 +358,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             JSONObject package = new JSONObject(packageJson);
             JSONObject scripts = package.optJSONObject("scripts");
             result.projectType = "node";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("package.json"));
             if (scripts != null) {
                 result.startScript = selectStartScript(scripts);
                 if (!result.startScript.isEmpty()) {
@@ -368,31 +370,40 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         } else if (readFiles.hasName("requirements.txt") ||
             readFiles.hasName("pyproject.toml")) {
             result.projectType = "python";
-            result.requirementsFile = readFiles.pathByName("requirements.txt");
-            if (result.requirementsFile.isEmpty())
-                result.requirementsFile = readFiles.pathByName("pyproject.toml");
-            result.mainFile = findPythonEntrypoint(paths);
+            String requirementsPath = readFiles.pathByName("requirements.txt");
+            String pyprojectPath = readFiles.pathByName("pyproject.toml");
+            result.workingDirectory = parentDirectory(
+                !requirementsPath.isEmpty() ? requirementsPath : pyprojectPath);
+            if (requirementsPath.isEmpty()) requirementsPath = pyprojectPath;
+            result.requirementsFile = relativeToDirectory(requirementsPath, result.workingDirectory);
+            result.mainFile = findPythonEntrypoint(paths, result.workingDirectory);
             if (!result.mainFile.isEmpty())
                 result.launchSummary = "python " + result.mainFile;
         } else if (readFiles.hasName("go.mod")) {
             result.projectType = "go";
-            result.mainFile = paths.contains("main.go") ? "main.go" : "";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("go.mod"));
+            result.mainFile = paths.contains(joinPath(result.workingDirectory, "main.go")) ? "main.go" : "";
             if (!result.mainFile.isEmpty()) result.launchSummary = "go build and run";
         } else if (readFiles.hasName("Cargo.toml")) {
             result.projectType = "rust";
-            result.launchSummary = "cargo build --release";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("Cargo.toml"));
+            result.launchSummary = "cargo run --release";
         } else if (readFiles.hasName("composer.json")) {
             result.projectType = "php";
-            result.launchSummary = "composer install (if Composer is available in Termux)";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("composer.json"));
+            result.launchSummary = "composer install";
         } else if (readFiles.hasName("Makefile")) {
             result.projectType = "make";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("Makefile"));
             result.launchSummary = "make";
         } else if (readFiles.hasName("index.html")) {
             result.projectType = "static";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("index.html"));
             result.launchSummary = "Python HTTP server";
             if (result.port.isEmpty()) result.port = "8080";
         } else if (result.hasInstallerScript) {
             result.projectType = "script";
+            result.workingDirectory = parentDirectory(readFiles.pathByName("install.sh"));
             result.launchSummary = "bash install.sh";
         }
 
@@ -437,11 +448,28 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         return "";
     }
 
-    private static String findPythonEntrypoint(Set<String> paths) {
+    private static String findPythonEntrypoint(Set<String> paths, String workDirectory) {
         String[] candidates = {"main.py", "app.py", "server.py", "manage.py"};
-        for (String candidate : candidates)
-            if (paths.contains(candidate)) return candidate;
+        for (String candidate : candidates) {
+            if (paths.contains(joinPath(workDirectory, candidate))) return candidate;
+        }
         return "";
+    }
+
+    private static String parentDirectory(String path) {
+        if (path == null || path.isEmpty() || !path.contains("/")) return "";
+        return path.substring(0, path.lastIndexOf('/'));
+    }
+
+    private static String joinPath(String directory, String child) {
+        return directory == null || directory.isEmpty() ? child : directory + "/" + child;
+    }
+
+    private static String relativeToDirectory(String path, String directory) {
+        if (path == null || path.isEmpty()) return "";
+        if (directory == null || directory.isEmpty()) return path;
+        String prefix = directory + "/";
+        return path.startsWith(prefix) ? path.substring(prefix.length()) : path;
     }
 
     private static String detectPort(String readme) {
@@ -601,7 +629,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "set -Eeuo pipefail\n" +
             "REPO_URL=\"$1\"; BRANCH=\"$2\"; NAME=\"$3\"; TYPE=\"$4\"\n" +
             "START_SCRIPT=\"$5\"; PORT=\"$6\"; MAIN_FILE=\"$7\"; REQUIREMENTS=\"$8\"\n" +
-            "HAS_INSTALLER=\"$9\"; PROJECT_ROOT=\"${10}\"\n" +
+            "HAS_INSTALLER=\"$9\"; PROJECT_ROOT=\"${10}\"; WORKDIR=\"${11}\"\n" +
             "TARGET=\"$PROJECT_ROOT/$NAME\"\n" +
             "mkdir -p \"$PROJECT_ROOT\"\n" +
             "if [ -e \"$TARGET\" ]; then\n" +
@@ -613,6 +641,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "pkg install -y git\n" +
             "git clone --depth 1 --branch \"$BRANCH\" -- \"$REPO_URL\" \"$TARGET\"\n" +
             "cd \"$TARGET\"\n" +
+            "if [ -n \"$WORKDIR\" ]; then cd \"$WORKDIR\"; fi\n" +
             "case \"$TYPE\" in\n" +
             "  node)\n" +
             "    pkg install -y nodejs-lts\n" +
@@ -641,16 +670,19 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
             "  rust)\n" +
             "    pkg install -y rust\n" +
             "    cargo build --release\n" +
-            "    echo \"Rust build completed. Review Cargo.toml for the runnable binary target.\"\n" +
+            "    exec cargo run --release\n" +
             "    ;;\n" +
             "  php)\n" +
             "    pkg install -y php composer\n" +
             "    composer install --no-interaction\n" +
+            "    if [ -f public/index.php ]; then echo \"Open in Chrome: http://127.0.0.1:$PORT\"; exec php -S 0.0.0.0:$PORT -t public; fi\n" +
+            "    if [ -f index.php ]; then echo \"Open in Chrome: http://127.0.0.1:$PORT\"; exec php -S 0.0.0.0:$PORT; fi\n" +
             "    echo \"PHP dependencies installed. Review the README for the application entry point.\"\n" +
             "    ;;\n" +
             "  make)\n" +
             "    pkg install -y make clang\n" +
             "    make\n" +
+            "    if grep -qE '^run[[:space:]]*:' Makefile; then exec make run; fi\n" +
             "    echo \"Build completed. Review the README for the run command.\"\n" +
             "    ;;\n" +
             "  static)\n" +
@@ -799,6 +831,7 @@ public final class RepositoryInstallerActivity extends AppCompatActivity {
         String port = "";
         String mainFile = "";
         String requirementsFile = "";
+        String workingDirectory = "";
         String launchSummary = "";
         String readme = "";
         int inspectedFiles;
