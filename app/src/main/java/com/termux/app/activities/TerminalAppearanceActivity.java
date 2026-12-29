@@ -2,10 +2,13 @@ package com.termux.app.activities;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -20,8 +23,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -36,6 +42,9 @@ import com.termux.app.storage.TerminalWallpaperController;
 
 /** GUI for common Termux styling controls; no large shell scripts need to be pasted. */
 public class TerminalAppearanceActivity extends AppCompatActivity {
+    private static final ExecutorService BACKUP_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
     private static final int REQUEST_FONT = 7401;
     private static final int REQUEST_COLORS = 7402;
     private static final int REQUEST_WALLPAPER = 7403;
@@ -170,20 +179,33 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
         super.onResume();
         if (backupStatus == null) return;
         updatePersistentBackupStatus();
-        if (TerminalAppearanceProfileBackupManager.hasSharedStorageAccess(this)) {
+
+        Context appContext = getApplicationContext();
+        WeakReference<TerminalAppearanceActivity> activityReference = new WeakReference<>(this);
+        BACKUP_EXECUTOR.execute(() -> {
+            boolean restored = false;
+            Exception failure = null;
             try {
-                boolean restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(this);
-                if (restored) {
-                    loadSavedProfileIntoControls();
-                    TermuxActivity.updateTermuxActivityStyling(this, false);
-                } else {
-                    TerminalAppearanceProfileBackupManager.refreshAssets(this);
-                }
+                restored = TerminalAppearanceProfileBackupManager.restoreIfNeeded(appContext);
+                if (!restored)
+                    TerminalAppearanceProfileBackupManager.refreshAssetsIfStale(appContext);
             } catch (Exception error) {
-                showError(error);
+                failure = error;
             }
-            updatePersistentBackupStatus();
-        }
+
+            final boolean profileRestored = restored;
+            final Exception operationError = failure;
+            MAIN_HANDLER.post(() -> {
+                TerminalAppearanceActivity activity = activityReference.get();
+                if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+                if (profileRestored) {
+                    activity.loadSavedProfileIntoControls();
+                    TermuxActivity.updateTermuxActivityStyling(appContext, false);
+                }
+                if (operationError != null) activity.showError(operationError);
+                activity.updatePersistentBackupStatus();
+            });
+        });
     }
 
     private Spinner addSpinner(LinearLayout parent, String labelText, String[] values) {

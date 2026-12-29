@@ -1,6 +1,7 @@
 package com.termux.app.fragments.settings;
 
 import android.content.Context;
+import android.os.SystemClock;
 
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.security.TermuxSecurityPolicy;
@@ -48,6 +49,10 @@ final class NerdFontInstaller {
     private static final int MAX_ARCHIVE_ENTRIES = 20000;
     private static final long MAX_ARCHIVE_UNCOMPRESSED_BYTES = 1L * 1024L * 1024L * 1024L;
     private static final int MAX_SFNT_TABLES = 256;
+    private static final long FONT_CATALOG_CACHE_TTL_MS = 30L * 60L * 1000L;
+    private static final Object FONT_CATALOG_CACHE_LOCK = new Object();
+    private static List<FontAsset> cachedLatestFonts;
+    private static long cachedLatestFontsAt;
 
     private NerdFontInstaller() { }
 
@@ -82,7 +87,29 @@ final class NerdFontInstaller {
     }
 
     static List<FontAsset> fetchLatestFonts() throws IOException, JSONException {
-        HttpURLConnection connection = openConnection(new URL(RELEASE_API));
+        synchronized (FONT_CATALOG_CACHE_LOCK) {
+            long now = SystemClock.elapsedRealtime();
+            if (cachedLatestFonts != null &&
+                now - cachedLatestFontsAt < FONT_CATALOG_CACHE_TTL_MS) {
+                return new ArrayList<>(cachedLatestFonts);
+            }
+
+            try {
+                List<FontAsset> latest = fetchLatestFontsFromNetwork();
+                cachedLatestFonts = Collections.unmodifiableList(new ArrayList<>(latest));
+                cachedLatestFontsAt = SystemClock.elapsedRealtime();
+                return new ArrayList<>(cachedLatestFonts);
+            } catch (IOException | JSONException error) {
+                // Keep the last verified list usable when GitHub is temporarily unavailable.
+                if (cachedLatestFonts != null && !cachedLatestFonts.isEmpty())
+                    return new ArrayList<>(cachedLatestFonts);
+                throw error;
+            }
+        }
+    }
+
+    private static List<FontAsset> fetchLatestFontsFromNetwork() throws IOException, JSONException {
+        HttpURLConnection connection = openConnection(new URL(RELEASE_API), 8000, 12000);
         try {
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             int response = connection.getResponseCode();
@@ -423,11 +450,16 @@ final class NerdFontInstaller {
     }
 
     private static HttpURLConnection openConnection(URL url) throws IOException {
+        return openConnection(url, 20000, 60000);
+    }
+
+    private static HttpURLConnection openConnection(URL url, int connectTimeoutMs,
+                                                     int readTimeoutMs) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setInstanceFollowRedirects(true);
         connection.setUseCaches(false);
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(60000);
+        connection.setConnectTimeout(connectTimeoutMs);
+        connection.setReadTimeout(readTimeoutMs);
         connection.setRequestProperty("User-Agent", "Termux-Font-Installer/1.0");
         connection.setRequestProperty("Accept-Encoding", "identity");
         return connection;

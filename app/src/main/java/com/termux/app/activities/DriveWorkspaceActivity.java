@@ -1,8 +1,11 @@
 package com.termux.app.activities;
 
 import android.content.Intent;
+import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -22,6 +25,7 @@ import com.termux.app.storage.WeeklyDriveBackupScheduler;
 import com.termux.app.storage.SdCardStorageManager;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +33,10 @@ import java.util.concurrent.Executors;
 /** Connect a Drive folder and create/restore workspace snapshots using Android's document provider. */
 public class DriveWorkspaceActivity extends AppCompatActivity {
     private static final int REQUEST_DRIVE_FOLDER = 7501;
+    private static final ExecutorService STATUS_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.atomic.AtomicInteger statusGeneration =
+        new java.util.concurrent.atomic.AtomicInteger();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView status;
     private CheckBox weeklyBackup;
@@ -55,7 +63,9 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
         weeklyBackup.setText(R.string.drive_workspace_weekly_backup);
         weeklyBackup.setChecked(WeeklyDriveBackupScheduler.isEnabled(this));
         weeklyBackup.setOnCheckedChangeListener((button, enabled) -> {
-            WeeklyDriveBackupScheduler.setEnabled(this, enabled);
+            Context appContext = getApplicationContext();
+            STATUS_EXECUTOR.execute(() ->
+                WeeklyDriveBackupScheduler.setEnabled(appContext, enabled));
             refreshStatus();
         });
         content.addView(weeklyBackup, params());
@@ -67,7 +77,7 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
             startActivity(new Intent(this, SdCardStorageActivity.class)));
         addButton(content, R.string.drive_workspace_disconnect, this::confirmDisconnect);
         setContentView(scroll);
-        WeeklyDriveBackupScheduler.scheduleIfReady(this);
+        // The persisted job is restored at application startup and updated on configuration changes.
         refreshStatus();
     }
 
@@ -86,11 +96,28 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQUEST_DRIVE_FOLDER || resultCode != RESULT_OK ||
             data == null || data.getData() == null) return;
-        try {
-            DriveWorkspaceManager.connect(this, data.getData(), data.getFlags());
-            refreshStatus();
-            Toast.makeText(this, R.string.drive_workspace_connected, Toast.LENGTH_LONG).show();
-        } catch (Exception error) { showError(error); }
+
+        Uri selectedFolder = data.getData();
+        int grantedFlags = data.getFlags();
+        Context appContext = getApplicationContext();
+        WeakReference<DriveWorkspaceActivity> activityReference = new WeakReference<>(this);
+        STATUS_EXECUTOR.execute(() -> {
+            try {
+                DriveWorkspaceManager.connect(appContext, selectedFolder, grantedFlags);
+                MAIN_HANDLER.post(() -> {
+                    DriveWorkspaceActivity activity = activityReference.get();
+                    if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+                    activity.refreshStatus();
+                    Toast.makeText(activity, R.string.drive_workspace_connected, Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception error) {
+                MAIN_HANDLER.post(() -> {
+                    DriveWorkspaceActivity activity = activityReference.get();
+                    if (activity != null && !activity.isFinishing() && !activity.isDestroyed())
+                        activity.showError(error);
+                });
+            }
+        });
     }
 
     private void backup() {
@@ -158,27 +185,42 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
     }
 
     private void refreshStatus() {
-        Uri uri = DriveWorkspaceManager.getTreeUri(this);
+        int requestId = statusGeneration.incrementAndGet();
+        Context appContext = getApplicationContext();
+        WeakReference<DriveWorkspaceActivity> activityReference = new WeakReference<>(this);
+        STATUS_EXECUTOR.execute(() -> {
+            String summary = buildStatusSummary(appContext);
+            MAIN_HANDLER.post(() -> {
+                DriveWorkspaceActivity activity = activityReference.get();
+                if (activity == null || activity.isFinishing() || activity.isDestroyed() ||
+                    activity.status == null || activity.statusGeneration.get() != requestId) return;
+                activity.status.setText(summary);
+            });
+        });
+    }
+
+    private static String buildStatusSummary(Context context) {
+        Uri uri = DriveWorkspaceManager.getTreeUri(context);
         String connection;
         if (uri == null) {
-            connection = getString(R.string.drive_workspace_not_connected);
+            connection = context.getString(R.string.drive_workspace_not_connected);
         } else {
             try {
-                DocumentFile root = DriveWorkspaceManager.connectedRoot(this);
+                DocumentFile root = DriveWorkspaceManager.connectedRoot(context);
                 String name = root.getName();
-                connection = getString(R.string.drive_workspace_connected_to,
+                connection = context.getString(R.string.drive_workspace_connected_to,
                     name == null ? uri.getAuthority() : name);
             } catch (Exception error) {
-                connection = getString(R.string.drive_workspace_saved_unavailable);
+                connection = context.getString(R.string.drive_workspace_saved_unavailable);
             }
         }
-        String automatic = WeeklyDriveBackupScheduler.isScheduled(this)
-            ? getString(R.string.drive_workspace_weekly_scheduled)
-            : (WeeklyDriveBackupScheduler.isEnabled(this)
-                ? getString(R.string.drive_workspace_weekly_waiting)
-                : getString(R.string.drive_workspace_weekly_disabled));
-        status.setText(connection + "\n" + automatic + "\n" +
-            WeeklyDriveBackupScheduler.getLastRunSummary(this));
+        String automatic = WeeklyDriveBackupScheduler.isScheduled(context)
+            ? context.getString(R.string.drive_workspace_weekly_scheduled)
+            : (WeeklyDriveBackupScheduler.isEnabled(context)
+                ? context.getString(R.string.drive_workspace_weekly_waiting)
+                : context.getString(R.string.drive_workspace_weekly_disabled));
+        return connection + "\n" + automatic + "\n" +
+            WeeklyDriveBackupScheduler.getLastRunSummary(context);
     }
 
     private void showError(Exception error) {
@@ -189,7 +231,8 @@ public class DriveWorkspaceActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
-        executor.shutdown();
+        statusGeneration.incrementAndGet();
+        executor.shutdownNow();
         super.onDestroy();
     }
 

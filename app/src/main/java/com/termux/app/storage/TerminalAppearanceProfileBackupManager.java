@@ -31,7 +31,9 @@ public final class TerminalAppearanceProfileBackupManager {
     private static final String PRIVATE_PROFILE = "profile_blob";
     private static final String PUBLIC_FOLDER = "Termux/AppearanceBackup";
     private static final String PROFILE_FILE = "profile.properties";
+    private static final String KEY_LAST_SHARED_ASSET_BACKUP = "last_shared_asset_backup";
     private static final long MAX_PROFILE_FILE_BYTES = 64L * 1024L * 1024L;
+    private static final long AUTOMATIC_REFRESH_INTERVAL_MS = 10L * 60L * 1000L;
 
     private TerminalAppearanceProfileBackupManager() {}
 
@@ -64,15 +66,38 @@ public final class TerminalAppearanceProfileBackupManager {
         // for a complete backup rather than exposing a half-written profile.
         copyAppearanceAssetsToBackup(directory);
         writePropertiesAtomically(new File(directory, PROFILE_FILE), profile);
+        markSharedAssetsCurrent(context);
         return true;
     }
 
-    /** Refresh imported fonts, palettes, wallpaper and ASCII art without changing profile options. */
+    /** Force a backup refresh after a user changes an appearance asset. */
     public static boolean refreshAssets(Context context) throws IOException {
         if (!hasSharedStorageAccess(context)) return false;
         Properties profile = loadProfile(context);
         if (profile == null) return false;
         return saveProfile(context, profile);
+    }
+
+    /**
+     * Refresh automatically only when the shared copy is stale. This prevents every Activity
+     * resume from re-copying large fonts and wallpaper videos to shared storage.
+     */
+    public static boolean refreshAssetsIfStale(Context context) throws IOException {
+        if (!hasSharedStorageAccess(context)) return false;
+        long now = System.currentTimeMillis();
+        long last = context.getSharedPreferences(PRIVATE_PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_SHARED_ASSET_BACKUP, 0L);
+        if (last > 0L && now >= last && now - last < AUTOMATIC_REFRESH_INTERVAL_MS)
+            return false;
+
+        Properties profile = loadProfile(context);
+        if (profile == null) return false;
+        return saveProfile(context, profile);
+    }
+
+    private static void markSharedAssetsCurrent(Context context) {
+        context.getSharedPreferences(PRIVATE_PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_SHARED_ASSET_BACKUP, System.currentTimeMillis()).apply();
     }
 
     /** Returns the private profile, or the shared-storage profile after a reinstall. */
@@ -130,13 +155,14 @@ public final class TerminalAppearanceProfileBackupManager {
             Boolean.parseBoolean(profile.getProperty("wallpaperShowWhole", "true")));
 
         savePrivateProfile(context, profile);
+        markSharedAssetsCurrent(context);
         return true;
     }
 
     /** Delete the reinstall backup and the private UI profile. */
     public static boolean deleteProfile(Context context) throws IOException {
         context.getSharedPreferences(PRIVATE_PREFS, Context.MODE_PRIVATE)
-            .edit().remove(PRIVATE_PROFILE).commit();
+            .edit().remove(PRIVATE_PROFILE).remove(KEY_LAST_SHARED_ASSET_BACKUP).commit();
 
         if (!hasSharedStorageAccess(context)) return false;
         deleteTree(getBackupDirectory());

@@ -21,6 +21,7 @@ import com.termux.app.security.TermuxSecurityPolicy;
 import org.json.JSONException;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -33,8 +34,11 @@ import java.util.concurrent.Executors;
 @Keep
 public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
 
+    private static final ExecutorService CATALOG_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    // Kept per fragment because font installation is a user-started operation.
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private PreferenceCategory nerdCategory;
     private PreferenceCategory googleCategory;
@@ -79,76 +83,93 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
         loadingPreference.setSummary(R.string.font_catalog_loading_summary);
         nerdCategory.addPreference(loadingPreference);
 
-        final Context appContext = requireContext().getApplicationContext();
-        worker.execute(() -> {
-            List<NerdFontInstaller.FontAsset> nerdFonts = new ArrayList<>();
-            List<NerdFontInstaller.FontAsset> additionalFonts = new ArrayList<>();
-            boolean advancedProtectionEnabled = TermuxSecurityPolicy.isAdvancedProtectionEnabled(appContext);
-            String nerdError = null;
-            String additionalError = null;
+        WeakReference<InstallFontsPreferencesFragment> target = new WeakReference<>(this);
+        Context appContext = requireContext().getApplicationContext();
+        CATALOG_EXECUTOR.execute(() -> loadCatalogsInBackground(target, appContext));
+    }
+
+    /**
+     * Runs without retaining the Fragment or its Activity while a remote catalogue is loading.
+     */
+    private static void loadCatalogsInBackground(
+            WeakReference<InstallFontsPreferencesFragment> target, Context appContext) {
+        List<NerdFontInstaller.FontAsset> nerdFonts = new ArrayList<>();
+        List<NerdFontInstaller.FontAsset> additionalFonts = new ArrayList<>();
+        boolean advancedProtectionEnabled = TermuxSecurityPolicy.isAdvancedProtectionEnabled(appContext);
+        String nerdError = null;
+        String additionalError = null;
+        try {
+            nerdFonts = NerdFontInstaller.fetchLatestFonts();
+        } catch (IOException | JSONException error) {
+            nerdError = error.getMessage();
+        }
+        if (!advancedProtectionEnabled) {
             try {
-                nerdFonts = NerdFontInstaller.fetchLatestFonts();
+                additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(appContext);
             } catch (IOException | JSONException error) {
-                nerdError = error.getMessage();
+                additionalError = error.getMessage();
             }
-            if (!advancedProtectionEnabled) {
-                try {
-                    additionalFonts = NerdFontInstaller.loadAdditionalFontCatalog(appContext);
-                } catch (IOException | JSONException error) {
-                    additionalError = error.getMessage();
-                }
-            }
-            final List<NerdFontInstaller.FontAsset> finalNerd = nerdFonts;
-            final List<NerdFontInstaller.FontAsset> finalAdditional = additionalFonts;
-            final String finalNerdError = nerdError;
-            final String finalAdditionalError = additionalError;
-            final boolean finalAdvancedProtectionEnabled = advancedProtectionEnabled;
+        }
 
-            mainHandler.post(() -> {
-                if (!isAdded()) return;
-                nerdCategory.removeAll();
-                googleCategory.removeAll();
-                developerCategory.removeAll();
+        final List<NerdFontInstaller.FontAsset> finalNerd = nerdFonts;
+        final List<NerdFontInstaller.FontAsset> finalAdditional = additionalFonts;
+        final String finalNerdError = nerdError;
+        final String finalAdditionalError = additionalError;
+        final boolean finalAdvancedProtectionEnabled = advancedProtectionEnabled;
 
-                if (!finalNerd.isEmpty()) {
-                    nerdCategory.setTitle(getString(R.string.nerd_fonts_category_count, finalNerd.size()));
-                    addFontPreferences(nerdCategory, finalNerd);
-                } else {
-                    addRetryPreference(nerdCategory, R.string.nerd_fonts_load_failed,
-                        finalNerdError == null ? getString(R.string.nerd_fonts_retry) : finalNerdError);
-                }
-
-                List<NerdFontInstaller.FontAsset> google = new ArrayList<>();
-                List<NerdFontInstaller.FontAsset> developer = new ArrayList<>();
-                for (NerdFontInstaller.FontAsset font : finalAdditional) {
-                    if ("Google Fonts".equals(font.source)) google.add(font);
-                    else if ("Developer Fonts".equals(font.source)) developer.add(font);
-                }
-
-                if (finalAdvancedProtectionEnabled) {
-                    addInformationPreference(googleCategory, R.string.google_fonts_unavailable,
-                        R.string.advanced_protection_font_policy_summary);
-                    addInformationPreference(developerCategory, R.string.developer_fonts_unavailable,
-                        R.string.advanced_protection_font_policy_summary);
-                } else {
-                    if (!google.isEmpty()) {
-                        googleCategory.setTitle(getString(R.string.google_fonts_category_count, google.size()));
-                        addFontPreferences(googleCategory, google);
-                    } else {
-                        addRetryPreference(googleCategory, R.string.google_fonts_unavailable,
-                            finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
-                    }
-
-                    if (!developer.isEmpty()) {
-                        developerCategory.setTitle(getString(R.string.developer_fonts_category_count, developer.size()));
-                        addFontPreferences(developerCategory, developer);
-                    } else {
-                        addRetryPreference(developerCategory, R.string.developer_fonts_unavailable,
-                            finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
-                    }
-                }
-            });
+        MAIN_HANDLER.post(() -> {
+            InstallFontsPreferencesFragment fragment = target.get();
+            if (fragment == null || !fragment.isAdded()) return;
+            fragment.renderCatalogs(finalNerd, finalAdditional, finalNerdError,
+                finalAdditionalError, finalAdvancedProtectionEnabled);
         });
+    }
+
+    private void renderCatalogs(List<NerdFontInstaller.FontAsset> finalNerd,
+                               List<NerdFontInstaller.FontAsset> finalAdditional,
+                               String finalNerdError, String finalAdditionalError,
+                               boolean finalAdvancedProtectionEnabled) {
+        nerdCategory.removeAll();
+        googleCategory.removeAll();
+        developerCategory.removeAll();
+
+        if (!finalNerd.isEmpty()) {
+            nerdCategory.setTitle(getString(R.string.nerd_fonts_category_count, finalNerd.size()));
+            addFontPreferences(nerdCategory, finalNerd);
+        } else {
+            addRetryPreference(nerdCategory, R.string.nerd_fonts_load_failed,
+                finalNerdError == null ? getString(R.string.nerd_fonts_retry) : finalNerdError);
+        }
+
+        List<NerdFontInstaller.FontAsset> google = new ArrayList<>();
+        List<NerdFontInstaller.FontAsset> developer = new ArrayList<>();
+        for (NerdFontInstaller.FontAsset font : finalAdditional) {
+            if ("Google Fonts".equals(font.source)) google.add(font);
+            else if ("Developer Fonts".equals(font.source)) developer.add(font);
+        }
+
+        if (finalAdvancedProtectionEnabled) {
+            addInformationPreference(googleCategory, R.string.google_fonts_unavailable,
+                R.string.advanced_protection_font_policy_summary);
+            addInformationPreference(developerCategory, R.string.developer_fonts_unavailable,
+                R.string.advanced_protection_font_policy_summary);
+        } else {
+            if (!google.isEmpty()) {
+                googleCategory.setTitle(getString(R.string.google_fonts_category_count, google.size()));
+                addFontPreferences(googleCategory, google);
+            } else {
+                addRetryPreference(googleCategory, R.string.google_fonts_unavailable,
+                    finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
+            }
+
+            if (!developer.isEmpty()) {
+                developerCategory.setTitle(getString(R.string.developer_fonts_category_count, developer.size()));
+                addFontPreferences(developerCategory, developer);
+            } else {
+                addRetryPreference(developerCategory, R.string.developer_fonts_unavailable,
+                    finalAdditionalError == null ? getString(R.string.font_catalog_unavailable) : finalAdditionalError);
+            }
+        }
     }
 
     private void addFontPreferences(PreferenceCategory category, List<NerdFontInstaller.FontAsset> fonts) {
@@ -203,11 +224,11 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             try {
                 Context appContext = activity.getApplicationContext();
                 NerdFontInstaller.downloadAndInstall(appContext, font);
-                mainHandler.post(() -> {
+                MAIN_HANDLER.post(() -> {
                     if (progress.isShowing()) progress.dismiss();
                     Toast.makeText(activity, R.string.nerd_font_install_success, Toast.LENGTH_LONG).show();
                     activity.finish();
-                    mainHandler.postDelayed(
+                    MAIN_HANDLER.postDelayed(
                         () -> TermuxActivity.updateTermuxActivityStyling(appContext, true), 700L);
                 });
             } catch (IOException | RuntimeException error) {
