@@ -108,7 +108,34 @@
             android:name=".app.activities.SettingsActivity"
             android:exported="true"
             android:label="@string/title_activity_termux_settings"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+
+        <activity
+            android:name=".app.activities.SdCardStorageActivity"
+            android:exported="false" />
+        <activity
+            android:name=".app.activities.TermuxFileManagerActivity"
+            android:exported="false" />
+        <activity
+            android:name=".app.activities.TerminalAppearanceActivity"
+            android:exported="false" />
+        <activity
+            android:name=".app.activities.DriveWorkspaceActivity"
+            android:exported="false" />
+        <activity
+            android:name=".app.activities.TermuxStylingActivity"
+            android:exported="false" />
+        <activity
+            android:name=".app.activities.StorageCleanerActivity"
+            android:exported="false"
+            android:label="@string/storage_cleaner_title" />
+        
+        <activity
+            android:name=".app.activities.AiCliManagerActivity"
+            android:exported="false"
+            android:label="@string/ai_clis_title"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
@@ -200,6 +227,13 @@
             android:name=".shared.activities.ReportActivity$ReportActivityBroadcastReceiver"
             android:exported="false" />
 
+
+
+
+        <service
+            android:name=".app.storage.StorageCleanerJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".app.TermuxService"

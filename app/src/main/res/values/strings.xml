@@ -285,7 +285,7 @@
 
 <string name="sd_storage_heading">Local workspace folder</string>
 
-<string name="sd_storage_explanation">Choose any folder in shared phone storage or on a removable SD card. The app verifies access, creates workspace folders and opens new terminal sessions there. Existing data is not moved. Termux HOME, PREFIX, bootstrap binaries and installed packages stay in private internal storage because removable storage does not provide the Linux runtime filesystem Termux requires.</string>
+<string name="sd_storage_explanation">Choose a local phone-storage or removable SD-card folder for projects and user files. New shells use this workspace when the card is mounted. Once each day, Android may run a low-priority job that transfers only cache files in ~/.cache, ~/.npm and ~/.bun/install/cache that have not changed for at least 24 hours. Each file is copied and SHA-256 verified before its internal cache copy is removed. Termux executables, PREFIX, bootstrap files, installed packages, project source, settings, credentials and other personal files are never moved. New XDG, npm and Bun caches use the SD workspace while it is available; Android may defer the scheduled transfer until the device is idle.</string>
 
 <string name="sd_storage_select">Choose workspace folder</string>
 
@@ -299,7 +299,7 @@
 
 <string name="sd_storage_confirm_title">Activate workspace folder?</string>
 
-<string name="sd_storage_confirm_message">The selected local phone-storage or removable SD-card folder will be tested. Workspace folders will be created, and a small startup hook will open new shells there. Existing HOME and PREFIX data will not be moved. Termux runtime files and packages remain in internal app storage.</string>
+<string name="sd_storage_confirm_message">The selected phone-storage or removable SD-card folder will be tested and configured as the shell workspace. Projects and user files are not automatically moved. Only cache files unchanged for at least 24 hours may be copied to the SD workspace, SHA-256 verified, and then removed from internal cache folders. Executables, Termux PREFIX, installed packages, settings and credentials stay in internal app storage.</string>
 
 <string name="sd_storage_activate">Activate</string>
 
@@ -598,5 +598,51 @@
 <string name="termux_styling_reset_style">Restore default colors and font</string>
 
 <string name="termux_styling_source_notice">Theme catalog: termux/termux-styling (GPL-3.0-only). Supported imports include color properties, TrueType/OpenType fonts and images decoded by Android (such as JPEG, PNG and WebP). Imported files are stored in private app storage.</string>
+
+
+    <string name="ai_clis_title">CLIs</string>
+    <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
+    <string name="ai_clis_ai_category_title">AI</string>
+    <string name="ai_clis_notice">Antigem lists five agents: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity. This Termux build offers only native Termux packages that pass the 200 MiB installation-plan limit and the applicable age/guardian requirements. It never installs a Debian or other Linux environment. OpenCode projects are written directly to the selected SD workspace when available; no files are copied between storage locations.</string>
+
+    <string name="ai_cli_opencode_title">OpenCode</string>
+    <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
+    <string name="ai_cli_opencode_details">Installed natively with pkg, using only its declared Termux dependencies. Before installation, the package manager\'s installed-size and download estimates are checked together; if the total exceeds 200 MiB or cannot be measured, the installer stops without installing. No Debian, PRoot, separate Node.js, or SD cache redirection is used. Project files are created directly in the selected SD workspace; settings and credentials stay internal. Use only an AI provider whose terms permit your age.</string>
+
+    <string name="ai_cli_claude_title">Claude Code</string>
+    <string name="ai_cli_claude_summary">Anthropic\'s coding agent for working with projects from the terminal.</string>
+    <string name="ai_cli_claude_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
+
+    <string name="ai_cli_antigravity_title">Antigravity</string>
+    <string name="ai_cli_antigravity_summary">Google Antigravity command-line coding agent (agy).</string>
+    <string name="ai_cli_antigravity_details">This service is unavailable to users under 18. Its Install control is disabled.</string>
+
+    <string name="ai_cli_install_update_launch">Install / Update &amp; Launch</string>
+    <string name="ai_cli_unavailable_under_18">Unavailable under 18</string>
+    <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
+    <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
+    <string name="ai_cli_codex_title">Codex</string>
+    <string name="ai_cli_codex_summary">OpenAI Codex command-line coding agent.</string>
+    <string name="ai_cli_codex_details">Antigem includes Codex. Its ARM64 release binary is larger than this build\'s 200 MiB add-on limit, and under-18 use requires parent or guardian permission. Its Install control is disabled in this build.</string>
+    <string name="ai_cli_dsh_title">DeepSeek Harness</string>
+    <string name="ai_cli_dsh_summary">DeepSeek Harness (dsh) multi-provider coding agent.</string>
+    <string name="ai_cli_dsh_details">Antigem includes DeepSeek Harness, but its Android install is about 700 MiB and can need about 1.5 GiB temporarily. This exceeds the storage limit; under-18 use also requires parent or guardian consent. Its Install control is disabled.</string>
+    <string name="ai_cli_requires_parental_consent">Guardian consent required</string>
+    <string name="ai_cli_over_storage_limit">Exceeds 200 MiB limit</string>
+
+    <string name="storage_cleaner_title">Storage Cleaner</string>
+    <string name="storage_cleaner_summary">Optional daily scan of known cache folders, with same-storage backup before cleanup</string>
+    <string name="storage_cleaner_notice">OFF by default. When ON, Android schedules a low-priority scan about every 24 hours and may delay it until the device is idle and battery is adequate. It checks only known regenerable cache folders, not projects, downloads, configuration, credentials, executable packages or arbitrary files. A candidate must be unchanged and not accessed for at least 7 days. Before removal, the cleaner creates a compressed backup on the same storage volume and verifies every file with SHA-256. If a backup cannot be verified or does not reduce storage, the original files are kept. No files are copied between internal storage and SD. Android may defer scheduled jobs, so this is not an exact 24-hour timer.</string>
+    <string name="storage_cleaner_enable">Enable daily safe cache scan</string>
+    <string name="storage_cleaner_enabled">Daily Storage Cleaner enabled.</string>
+    <string name="storage_cleaner_disabled">Storage Cleaner is OFF. No scheduled scan will run.</string>
+    <string name="storage_cleaner_run_now">Scan known cache folders now</string>
+    <string name="storage_cleaner_running">Checking known cache folders and verifying same-storage backups…</string>
+    <string name="storage_cleaner_never">Never</string>
+    <string name="storage_cleaner_status_on">ON</string>
+    <string name="storage_cleaner_status_off">OFF</string>
+    <string name="storage_cleaner_status">Status: %1$s\nLast scan: %2$s\n%3$s</string>
+    <string name="storage_cleaner_error">Cleanup stopped safely: %1$s</string>
+
 
 </resources>

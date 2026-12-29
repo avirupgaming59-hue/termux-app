@@ -17,6 +17,8 @@ import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.app.storage.WeeklyDriveBackupScheduler;
+import com.termux.app.storage.StorageCleanerScheduler;
+import com.termux.app.storage.SdCardStorageManager;
 
 public class TermuxApplication extends Application {
 
@@ -75,6 +77,8 @@ public class TermuxApplication extends Application {
 
         // Restore the persisted seven-day Drive backup schedule when Termux starts.
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
+        StorageCleanerScheduler.scheduleIfEnabled(context);
+        SdCardStorageManager.refreshConfiguredWorkspaceScript(context);
     }
 
     public static void setLogConfig(Context context) {

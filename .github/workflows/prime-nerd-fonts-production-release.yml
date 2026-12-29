@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-ui-settings-recovery-v0-118-27-code140-release-only
+  group: termux-app-native-ai-cli-safe-storage-v0-118-28-code141
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.27"
-      TERMUX_APK_VERSION_TAG: "0.118.27-apt-android-7-ui-settings-recovery"
+      TERMUX_APP_VERSION_NAME: "0.118.28"
+      TERMUX_APK_VERSION_TAG: "0.118.28-apt-android-7-ai-cli-storage"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.27-ui-settings-recovery.1"
+      RELEASE_TAG: "v0.118.28-ai-cli-storage.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-ui-settings-recovery_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.28-apt-android-7-ai-cli-storage_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -92,7 +92,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='140' versionName='0.118.27'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='141' versionName='0.118.28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
@@ -131,8 +131,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.27-apt-android-7-ui-settings-recovery_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.28-apt-android-7-ai-cli-storage_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -158,7 +158,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='140' versionName='0.118.27'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='141' versionName='0.118.28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
@@ -173,8 +173,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.27
-          Version code: 139
+          Version: 0.118.28
+          Version code: 141
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -197,9 +197,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.27-ui-settings-recovery-signed
+          name: termux-0.118.28-ai-cli-safe-storage-signed
           path: |
-            dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -224,7 +224,7 @@ jobs:
           fi
 
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.27 — Termux UI & Settings Recovery
+          ## Termux 0.118.28 — Native AI CLI & Safe Storage Cleaner
 
           This release completes the on-demand Nerd Fonts, Google Fonts and Developer Fonts installer and adds app-side Android security hardening. The generated Neon palette has been removed; standard Termux colors are restored by default.
 
@@ -269,6 +269,22 @@ jobs:
           - Bundles the official Termux apt.android-7 Bootstrap archive release bootstrap-2026.12.27-r1 with verified SHA-256 checksums for supported ABIs.
           - The Android 11 ARM64 device uses the aarch64 archive.
 
+          ### Native AI CLIs and storage limits
+          - Antigem agent catalog entries: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity.
+          - OpenCode is installed natively from the Termux package repository; no Debian, PRoot, Linux rootfs or separate Node.js is installed.
+          - Before installation, the complete Termux package plan is simulated. The combined download and installed-size estimates must be no more than 200 MiB; if the estimate cannot be parsed or exceeds the limit, installation stops without installing.
+          - Codex and DeepSeek Harness are listed but disabled because their packaged installation requirements exceed the 200 MiB limit and their under-18 terms require parent/guardian consent. Claude Code and Antigravity remain disabled because their providers require users to be 18 or older.
+          - OpenCode project files are written directly into the configured SD workspace when available. No files are copied or transferred between internal storage and SD by the CLI manager.
+          - A manager-owned previous Debian rootfs is removed only when its exact installer marker is present. No contents are migrated or copied; unrelated distributions and unmarked rootfs directories are left untouched.
+
+          ### Optional Storage Cleaner
+          - OFF by default with a Settings toggle and a manual scan button that stays disabled while OFF.
+          - When enabled, Android schedules a low-priority scan about every 24 hours and may defer it until idle and battery conditions permit.
+          - Only known cache directories and APT archive cache entries are inspected; projects, downloads, settings, credentials, installed binaries and arbitrary user files are not scanned or deleted.
+          - A candidate must be unchanged and not accessed for at least seven days, and must not appear in the visible process open-file table.
+          - Before deletion, the cleaner creates a same-volume compressed backup and verifies each file with SHA-256. It skips backups that cannot be verified or that do not reduce storage.
+          - No internal-storage/SD-card file transfer is performed. If the cleaner is switched OFF while running, subsequent cleanup stops.
+
           ### Standard terminal colors
           - Restores the standard Termux 16-color and 256-color palettes plus native 24-bit RGB SGR rendering.
 
@@ -279,7 +295,7 @@ jobs:
           EOF
 
           gh release create "$RELEASE_TAG" \
-            dist/Termux-0.118.27-Termux-UI-Settings-Recovery-universal-signed-v1-v2-v3.apk \
+            dist/Termux-0.118.28-Termux-AI-CLI-Safe-Storage-universal-signed-v1-v2-v3.apk \
             dist/SHA256SUMS.txt \
             dist/SIGNING-INFO.txt \
             dist/VERIFY-V1.txt \
@@ -290,7 +306,7 @@ jobs:
             dist/APK-BADGING-SIGNED.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Termux 0.118.27 — Termux UI & Settings Recovery (signed)" \
+            --title "Termux 0.118.28 — Native AI CLI & Safe Storage Cleaner (signed)" \
             --notes-file dist/RELEASE-NOTES.md
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

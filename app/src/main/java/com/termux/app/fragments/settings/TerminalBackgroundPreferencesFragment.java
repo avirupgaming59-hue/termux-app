@@ -10,6 +10,7 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Keep;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
@@ -28,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Settings for a private terminal wallpaper with an automatically generated neon palette. */
+@Keep
 public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCompat {
 
     private static final long MAX_IMAGE_BYTES = 40L * 1024L * 1024L;

@@ -7,6 +7,7 @@ import android.os.Environment;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
@@ -27,7 +28,7 @@ import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
 
-public class SettingsActivity extends AppCompatActivity {
+public class SettingsActivity extends AppCompatActivity implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +51,25 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     public boolean onSupportNavigateUp() {
         onBackPressed();
+        return true;
+    }
+
+    @Override
+    public boolean onPreferenceStartFragment(@NonNull PreferenceFragmentCompat caller, @NonNull Preference pref) {
+        String fragmentName = pref.getFragment();
+        if (fragmentName == null || fragmentName.trim().isEmpty()) return false;
+
+        Fragment fragment = getSupportFragmentManager().getFragmentFactory()
+            .instantiate(getClassLoader(), fragmentName);
+        Bundle arguments = new Bundle(pref.getExtras());
+        fragment.setArguments(arguments);
+        fragment.setTargetFragment(caller, 0);
+
+        getSupportFragmentManager().beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.settings, fragment)
+            .addToBackStack(fragmentName)
+            .commit();
         return true;
     }
 
@@ -93,17 +113,29 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
-            new Thread() {
-                @Override
-                public void run() {
-                    configureTermuxAPIPreference(context);
-                    configureTermuxFloatPreference(context);
-                    configureTermuxTaskerPreference(context);
-                    configureTermuxWidgetPreference(context);
-                    configureAboutPreference(context);
-                    configureDonatePreference(context);
-                }
-            }.start();
+            Preference storageCleanerPreference = findPreference("storage_cleaner");
+            if (storageCleanerPreference != null) {
+                storageCleanerPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), StorageCleanerActivity.class));
+                    return true;
+                });
+            }
+
+            Preference aiClisPreference = findPreference("ai_clis");
+            if (aiClisPreference != null) {
+                aiClisPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), AiCliManagerActivity.class));
+                    return true;
+                });
+            }
+
+            // Preference objects are UI state: update them on the main thread.
+            configureTermuxAPIPreference(context);
+            configureTermuxFloatPreference(context);
+            configureTermuxTaskerPreference(context);
+            configureTermuxWidgetPreference(context);
+            configureAboutPreference(context);
+            configureDonatePreference(context);
         }
 
         private void configureTermuxAPIPreference(@NonNull Context context) {

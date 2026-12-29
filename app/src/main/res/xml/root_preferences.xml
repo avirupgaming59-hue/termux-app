@@ -37,6 +37,18 @@
         app:persistent="false" />
 
     <Preference
+        app:key="storage_cleaner"
+        app:title="@string/storage_cleaner_title"
+        app:summary="@string/storage_cleaner_summary"
+        app:persistent="false" />
+
+    <Preference
+        app:key="ai_clis"
+        app:title="@string/ai_clis_title"
+        app:summary="@string/ai_clis_summary"
+        app:persistent="false" />
+
+    <Preference
         app:key="termux_api"
         app:title="@string/termux_api_preferences_title"
         app:summary="@string/termux_api_preferences_summary"
