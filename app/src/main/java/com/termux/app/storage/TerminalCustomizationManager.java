@@ -230,6 +230,7 @@ public final class TerminalCustomizationManager {
         }
         replaceAtomically(converted, new File(config, "background.jpeg"));
         removeIfExists(new File(config, "background-video.mp4"));
+        TerminalWallpaperController.setWallpaperEnabled(context, true);
         TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
@@ -292,6 +293,7 @@ public final class TerminalCustomizationManager {
 
         replaceAtomically(temporary, new File(config, "background-video.mp4"));
         removeIfExists(new File(config, "background.jpeg"));
+        TerminalWallpaperController.setWallpaperEnabled(context, true);
         TermuxActivity.updateTermuxActivityStyling(context, false);
     }
 
