@@ -33,30 +33,30 @@ public final class SdCardCacheOffloadManager {
 
         File workspace = new File(workspacePath).getCanonicalFile();
         File cacheRoot = new File(workspace, "Termux-Cache");
-        ensureDirectory(new File(cacheRoot, "xdg"));
-        ensureDirectory(new File(cacheRoot, "npm"));
-        ensureDirectory(new File(cacheRoot, "bun"));
+        ensureDirectory(workspace, new File(cacheRoot, "xdg"));
+        ensureDirectory(workspace, new File(cacheRoot, "npm"));
+        ensureDirectory(workspace, new File(cacheRoot, "bun"));
 
         File home = TermuxConstants.TERMUX_HOME_DIR;
         long cutoff = System.currentTimeMillis() - MINIMUM_AGE_MILLIS;
         Result result = new Result();
 
-        transferTree(new File(home, ".cache"), new File(cacheRoot, "xdg"), cutoff, result);
-        transferTree(new File(home, ".npm"), new File(cacheRoot, "npm"), cutoff, result);
-        transferTree(new File(home, ".bun/install/cache"), new File(cacheRoot, "bun"), cutoff, result);
+        transferTree(workspace, new File(home, ".cache"), new File(cacheRoot, "xdg"), cutoff, result);
+        transferTree(workspace, new File(home, ".npm"), new File(cacheRoot, "npm"), cutoff, result);
+        transferTree(workspace, new File(home, ".bun/install/cache"), new File(cacheRoot, "bun"), cutoff, result);
 
         return result;
     }
 
-    private static void transferTree(File source, File destination, long cutoff, Result result)
-        throws IOException {
+    private static void transferTree(File workspace, File source, File destination,
+                                     long cutoff, Result result) throws IOException {
         if (!source.exists() || isSymbolicLink(source)) return;
 
         if (source.isDirectory()) {
             File[] children = source.listFiles();
             if (children == null) return;
             for (File child : children) {
-                transferTree(child, new File(destination, child.getName()), cutoff, result);
+                transferTree(workspace, child, new File(destination, child.getName()), cutoff, result);
             }
             return;
         }
@@ -64,57 +64,54 @@ public final class SdCardCacheOffloadManager {
         if (!source.isFile() || source.lastModified() <= 0L ||
             source.lastModified() > cutoff || isSymbolicLink(source)) return;
 
-        if (copyVerifyAndDelete(source, destination)) {
+        if (copyVerifyAndDelete(workspace, source, destination)) {
             result.files++;
             result.bytes += destination.length();
         }
     }
 
-    private static boolean copyVerifyAndDelete(File source, File destination) throws IOException {
+    private static boolean copyVerifyAndDelete(File workspace, File source, File destination)
+        throws IOException {
         File parent = destination.getParentFile();
-        ensureDirectory(parent);
+        ensureDirectory(workspace, parent);
 
         long originalLength = source.length();
         long originalModified = source.lastModified();
         if (originalLength < 0L || destination.exists()) return false;
 
-        File temporary = new File(parent, destination.getName() + ".termux-offload.tmp");
-        if (temporary.exists() && !temporary.delete()) return false;
-
-        try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(source));
-             BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(temporary))) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
+        // Use an exclusive, unpredictable temporary filename; never delete another SD file.
+        File temporary = File.createTempFile(".termux-cache-offload-", ".tmp", parent);
+        try {
+            try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(source));
+                 BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(temporary))) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int read;
+                while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                output.flush();
             }
-            output.flush();
-        } catch (IOException error) {
-            temporary.delete();
-            throw error;
-        }
 
-        try (FileOutputStream sync = new FileOutputStream(temporary, true)) {
-            sync.getFD().sync();
-        }
+            try (FileOutputStream sync = new FileOutputStream(temporary, true)) {
+                sync.getFD().sync();
+            }
 
-        if (!source.exists() || source.length() != originalLength ||
-            source.lastModified() != originalModified || temporary.length() != originalLength ||
-            !sha256(source).equals(sha256(temporary))) {
-            temporary.delete();
-            return false;
-        }
+            if (!temporary.setLastModified(originalModified) ||
+                !source.exists() || source.length() != originalLength ||
+                source.lastModified() != originalModified || temporary.length() != originalLength ||
+                !sha256(source).equals(sha256(temporary))) return false;
 
-        if (!temporary.renameTo(destination)) {
-            temporary.delete();
-            return false;
-        }
+            // Recheck canonical containment immediately before committing the destination.
+            ensureInsideWorkspace(workspace, temporary);
+            ensureInsideWorkspace(workspace, destination);
+            if (destination.exists() || !temporary.renameTo(destination)) return false;
 
-        if (!source.delete()) {
-            destination.delete();
-            return false;
+            if (!source.delete()) {
+                destination.delete();
+                return false;
+            }
+            return true;
+        } finally {
+            if (temporary.exists()) temporary.delete();
         }
-        return true;
     }
 
     private static String sha256(File file) throws IOException {
@@ -123,13 +120,13 @@ public final class SdCardCacheOffloadManager {
             try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(file))) {
                 byte[] buffer = new byte[BUFFER_SIZE];
                 int read;
-                while ((read = input.read(buffer)) != -1) {
-                    digest.update(buffer, 0, read);
-                }
+                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
             }
             StringBuilder hex = new StringBuilder(64);
             for (byte value : digest.digest()) {
-                hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+                int unsigned = value & 0xff;
+                hex.append(Character.forDigit((unsigned >>> 4) & 0xf, 16));
+                hex.append(Character.forDigit(unsigned & 0xf, 16));
             }
             return hex.toString();
         } catch (java.security.NoSuchAlgorithmException impossible) {
@@ -146,12 +143,20 @@ public final class SdCardCacheOffloadManager {
         }
     }
 
-    private static void ensureDirectory(File directory) throws IOException {
+    private static void ensureDirectory(File workspace, File directory) throws IOException {
         if (directory == null) throw new IOException("Invalid SD cache destination.");
         if (!directory.isDirectory() && !directory.mkdirs())
             throw new IOException("Could not create SD cache directory: " + directory.getAbsolutePath());
+        ensureInsideWorkspace(workspace, directory);
         if (!directory.canRead() || !directory.canWrite())
             throw new IOException("SD cache directory is not readable and writable.");
+    }
+
+    private static void ensureInsideWorkspace(File workspace, File candidate) throws IOException {
+        String root = workspace.getCanonicalPath();
+        String path = candidate.getCanonicalPath();
+        if (!path.startsWith(root + File.separator))
+            throw new IOException("Refusing to write outside the selected SD workspace.");
     }
 
     public static final class Result {
