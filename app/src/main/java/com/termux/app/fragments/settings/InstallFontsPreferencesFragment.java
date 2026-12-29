@@ -232,7 +232,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
                         () -> TermuxActivity.updateTermuxActivityStyling(appContext, true), 700L);
                 });
             } catch (IOException | RuntimeException error) {
-                mainHandler.post(() -> {
+                MAIN_HANDLER.post(() -> {
                     if (progress.isShowing()) progress.dismiss();
                     installInProgress = false;
                     if (!activity.isFinishing()) {
