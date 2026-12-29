@@ -293,6 +293,8 @@ public final class TerminalAppearanceManager {
         String previousTwoRow = "extra-keys = " +
             "[[ESC, TAB, CTRL, ALT, SHIFT, FN, HOME, UP, END, PGUP], " +
             "[LEFT, DOWN, RIGHT, PGDN, INS, DEL, BKSP, PASTE, KEYBOARD, DRAWER]]";
+        String previousEightKeyRow = "extra-keys = " +
+            "[[ESC, CTRL, ALT, {key: '-', popup: '|'}, HOME, UP, DOWN, END]]";
         String legacyDefault = "extra-keys = " +
             "[['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','PGUP'], " +
             "['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]";
@@ -312,6 +314,7 @@ public final class TerminalAppearanceManager {
                 foundActiveKeys = true;
                 if (trimmed.equals(legacyFullRow) ||
                     trimmed.equals(previousTwoRow) ||
+                    trimmed.equals(previousEightKeyRow) ||
                     trimmed.equals(legacyDefault)) {
                     updated.append(balanced);
                     changed = true;
