@@ -5,6 +5,7 @@ import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import java.util.concurrent.TimeUnit;
 
@@ -48,14 +49,21 @@ public final class StorageCleanerScheduler {
             if (pending.getId() == JOB_ID) return;
         }
 
-        JobInfo job = new JobInfo.Builder(JOB_ID,
+        JobInfo.Builder builder = new JobInfo.Builder(JOB_ID,
                 new ComponentName(app, StorageCleanerJobService.class))
-            .setPersisted(true)
-            .setPeriodic(PERIOD_MILLIS, FLEX_MILLIS)
-            .setRequiresDeviceIdle(true)
-            .setRequiresBatteryNotLow(true)
-            .build();
-        scheduler.schedule(job);
+            .setPersisted(true);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            builder.setPeriodic(PERIOD_MILLIS, FLEX_MILLIS);
+        } else {
+            builder.setPeriodic(PERIOD_MILLIS);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+            builder.setRequiresDeviceIdle(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            builder.setRequiresBatteryNotLow(true);
+
+        scheduler.schedule(builder.build());
     }
 
     public static void recordRun(Context context, String summary) {
