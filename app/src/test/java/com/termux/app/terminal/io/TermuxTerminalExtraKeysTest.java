@@ -51,7 +51,7 @@ public class TermuxTerminalExtraKeysTest {
 
     @Test
     public void recognizesAliasesAndDoesNotDuplicateDefaultKeys() throws Exception {
-        ExtraKeysInfo info = parse("[[ESCAPE, CONTROL, LT, DN, PAGEUP, PAGEDOWN, /, -]]");
+        ExtraKeysInfo info = parse("[['ESCAPE', 'CONTROL', 'LT', 'DN', 'PAGEUP', 'PAGEDOWN', '/', '-']]");
 
         Assert.assertEquals(1, info.getMatrix().length);
         Assert.assertEquals(14, info.getMatrix()[0].length);
