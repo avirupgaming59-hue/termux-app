@@ -603,11 +603,11 @@
     <string name="ai_clis_title">CLIs</string>
     <string name="ai_clis_summary">Install and launch AI command-line tools.</string>
     <string name="ai_clis_ai_category_title">AI</string>
-    <string name="ai_clis_notice">OpenCode runs natively in Termux from its package repository. No Debian, PRoot, or separate Node.js installation is used. Termux installs OpenCode and only its declared dependencies (Bun, libc++ and ripgrep). Keep about 200 MiB free for installation or upgrade; actual usage depends on dependencies already present and cache use. When a verified SD-card workspace is configured, OpenCode projects and supported caches use it; executable packages, configuration and credentials remain in private internal storage.</string>
+    <string name="ai_clis_notice">Antigem lists five agents: OpenCode, Codex, DeepSeek Harness, Claude Code and Antigravity. This Termux build offers only native Termux packages that pass the 200 MiB installation-plan limit and the applicable age/guardian requirements. It never installs a Debian or other Linux environment. OpenCode projects are written directly to the selected SD workspace when available; no files are copied between storage locations.</string>
 
     <string name="ai_cli_opencode_title">OpenCode</string>
     <string name="ai_cli_opencode_summary">Open-source AI coding agent with a full-screen terminal interface.</string>
-    <string name="ai_cli_opencode_details">Installed as the native Termux package. It uses Termux's Bun-based runtime, so separate Node.js and a full Linux distribution are not required. Connect only a model provider whose terms permit your age; OpenCode configuration and credentials stay in private internal storage.</string>
+    <string name="ai_cli_opencode_details">Installed natively with pkg, using only its declared Termux dependencies. Before installation, the package manager's installed-size and download estimates are checked together; if the total exceeds 200 MiB or cannot be measured, the installer stops without installing. No Debian, PRoot, separate Node.js, or SD cache redirection is used. Project files are created directly in the selected SD workspace; settings and credentials stay internal. Use only an AI provider whose terms permit your age.</string>
 
     <string name="ai_cli_claude_title">Claude Code</string>
     <string name="ai_cli_claude_summary">Anthropic's coding agent for working with projects from the terminal.</string>
@@ -621,5 +621,28 @@
     <string name="ai_cli_unavailable_under_18">Unavailable under 18</string>
     <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
     <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
+    <string name="ai_cli_codex_title">Codex</string>
+    <string name="ai_cli_codex_summary">OpenAI Codex command-line coding agent.</string>
+    <string name="ai_cli_codex_details">Antigem includes Codex. Its ARM64 release binary is larger than this build's 200 MiB add-on limit, and under-18 use requires parent or guardian permission. Its Install control is disabled in this build.</string>
+    <string name="ai_cli_dsh_title">DeepSeek Harness</string>
+    <string name="ai_cli_dsh_summary">DeepSeek Harness (dsh) multi-provider coding agent.</string>
+    <string name="ai_cli_dsh_details">Antigem includes DeepSeek Harness, but its Android install is about 700 MiB and can need about 1.5 GiB temporarily. This exceeds the storage limit; under-18 use also requires parent or guardian consent. Its Install control is disabled.</string>
+    <string name="ai_cli_requires_parental_consent">Guardian consent required</string>
+    <string name="ai_cli_over_storage_limit">Exceeds 200 MiB limit</string>
+
+    <string name="storage_cleaner_title">Storage Cleaner</string>
+    <string name="storage_cleaner_summary">Optional daily scan of known cache folders, with same-storage backup before cleanup</string>
+    <string name="storage_cleaner_notice">OFF by default. When ON, Android schedules a low-priority scan about every 24 hours and may delay it until the device is idle and battery is adequate. It checks only known regenerable cache folders, not projects, downloads, configuration, credentials, executable packages or arbitrary files. A candidate must be unchanged and not accessed for at least 7 days. Before removal, the cleaner creates a compressed backup on the same storage volume and verifies every file with SHA-256. If a backup cannot be verified or does not reduce storage, the original files are kept. No files are copied between internal storage and SD. Android may defer scheduled jobs, so this is not an exact 24-hour timer.</string>
+    <string name="storage_cleaner_enable">Enable daily safe cache scan</string>
+    <string name="storage_cleaner_enabled">Daily Storage Cleaner enabled.</string>
+    <string name="storage_cleaner_disabled">Storage Cleaner is OFF. No scheduled scan will run.</string>
+    <string name="storage_cleaner_run_now">Scan known cache folders now</string>
+    <string name="storage_cleaner_running">Checking known cache folders and verifying same-storage backups…</string>
+    <string name="storage_cleaner_never">Never</string>
+    <string name="storage_cleaner_status_on">ON</string>
+    <string name="storage_cleaner_status_off">OFF</string>
+    <string name="storage_cleaner_status">Status: %1$s\nLast scan: %2$s\n%3$s</string>
+    <string name="storage_cleaner_error">Cleanup stopped safely: %1$s</string>
+
 
 </resources>
