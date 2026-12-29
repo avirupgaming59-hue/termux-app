@@ -618,8 +618,6 @@
     <string name="ai_cli_antigravity_details">The first launch opens interactive setup. Complete the requested configuration and Google sign-in in the terminal.</string>
 
     <string name="ai_cli_install_update_launch">Install / Update &amp; Launch</string>
-    <string name="ai_cli_install_confirm_title">Install %1$s?</string>
-    <string name="ai_cli_install_confirm_message">The app will open Termux, install or update the selected CLI in the shared Debian PRoot environment, and then launch it. This downloads packages from the official project installer. Continue?</string>
     <string name="ai_cli_launch_error">Could not start the AI CLI installer</string>
     <string name="ai_cli_unknown_tool">Unknown AI CLI selection.</string>
 
