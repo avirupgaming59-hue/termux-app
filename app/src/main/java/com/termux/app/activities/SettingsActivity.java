@@ -113,6 +113,14 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 });
             }
 
+            Preference aiClisPreference = findPreference("ai_clis");
+            if (aiClisPreference != null) {
+                aiClisPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), AiCliManagerActivity.class));
+                    return true;
+                });
+            }
+
             // Preference objects are UI state: update them on the main thread.
             configureTermuxAPIPreference(context);
             configureTermuxFloatPreference(context);
