@@ -170,8 +170,9 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
 
     private void updatePreferenceState() {
         if (!isAdded() || mRemovePreference == null) return;
-        boolean enabled = TerminalBackgroundManager.hasBackgroundAssets(requireContext());
-        mRemovePreference.setEnabled(enabled);
+        boolean hasAssets = TerminalBackgroundManager.hasBackgroundAssets(requireContext());
+        boolean enabled = TerminalBackgroundManager.isEnabled(requireContext());
+        mRemovePreference.setEnabled(hasAssets);
         mRemovePreference.setSummary(enabled
             ? R.string.terminal_background_remove_summary_active
             : R.string.terminal_background_remove_summary_inactive);
