@@ -113,6 +113,14 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 });
             }
 
+            Preference storageCleanerPreference = findPreference("storage_cleaner");
+            if (storageCleanerPreference != null) {
+                storageCleanerPreference.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), StorageCleanerActivity.class));
+                    return true;
+                });
+            }
+
             Preference aiClisPreference = findPreference("ai_clis");
             if (aiClisPreference != null) {
                 aiClisPreference.setOnPreferenceClickListener(preference -> {
