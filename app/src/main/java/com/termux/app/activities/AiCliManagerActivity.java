@@ -109,17 +109,7 @@ public final class AiCliManagerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams buttonParams = matchWrap();
         buttonParams.topMargin = dp(10);
         card.addView(install, buttonParams);
-        install.setOnClickListener(view -> confirmInstall(toolId, getString(titleId)));
-    }
-
-    private void confirmInstall(String toolId, String displayName) {
-        new AlertDialog.Builder(this)
-            .setTitle(getString(R.string.ai_cli_install_confirm_title, displayName))
-            .setMessage(R.string.ai_cli_install_confirm_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.ai_cli_install_update_launch,
-                (dialog, which) -> installAndLaunch(toolId, displayName))
-            .show();
+        install.setOnClickListener(view -> installAndLaunch(toolId, getString(titleId)));
     }
 
     private void installAndLaunch(String toolId, String displayName) {
