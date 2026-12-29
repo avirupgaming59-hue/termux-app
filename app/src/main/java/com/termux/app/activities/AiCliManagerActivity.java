@@ -256,6 +256,7 @@ public final class AiCliManagerActivity extends AppCompatActivity {
             "    return 0\n" +
             "  fi\n" +
             "  if ! command -v proot-distro >/dev/null 2>&1; then echo \"[Termux AI CLIs] proot-distro is unavailable; Debian was left untouched.\"; return 0; fi\n" +
+            "  command -v diff >/dev/null 2>&1 || pkg install -y diffutils\n" +
             "  local stamp=\"$(date +%Y%m%d-%H%M%S)\"\n" +
             "  local archive=\"$PROJECT_DIR/Imported-from-Debian-$stamp\"\n" +
             "  local private_backup=\"$HOME/.local/share/termux-ai-cli-migration/debian-private-$stamp\"\n" +
@@ -281,10 +282,12 @@ public final class AiCliManagerActivity extends AppCompatActivity {
             "  proot-distro remove debian\n" +
             "  echo \"[Termux AI CLIs] Old manager-created Debian removed. Projects and ordinary files are in the SD workspace; hidden settings and credentials remain in Termux private storage.\"\n" +
             "}\n" +
+            "echo \"[Termux AI CLIs] Refreshing the Termux package index...\"\n" +
+            "pkg update -y\n" +
             "cleanup_previous_manager_debian\n" +
             "echo \"[Termux AI CLIs] Installing the native Termux OpenCode package (no Debian, PRoot, or Node.js required)...\"\n" +
-            "pkg update -y\n" +
             "pkg install -y opencode\n" +
+
             "hash -r\n" +
             "export PATH=\"$PREFIX/bin:$PATH\"\n" +
             "command -v opencode >/dev/null 2>&1 || { echo \"OpenCode command was not installed. Check that the configured Termux package repository is available.\"; exit 1; }\n" +
