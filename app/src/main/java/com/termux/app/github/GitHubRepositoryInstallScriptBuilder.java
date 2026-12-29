@@ -44,10 +44,10 @@ public final class GitHubRepositoryInstallScriptBuilder {
             "  for package in $RUNTIME_PACKAGES; do\n" +
             "    case \"$package\" in nodejs-lts) command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || missing+=(nodejs-lts) ;; python) command -v python >/dev/null 2>&1 || missing+=(python) ;; esac\n" +
             "  done\n" +
-            "  [ \"\${#missing[@]}\" -gt 0 ] || return 0\n" +
+            "  [ \"${#missing[@]}\" -gt 0 ] || return 0\n" +
             "  pkg update -y\n" +
             "  local plan install_spec download_spec install_bytes download_bytes total max_bytes\n" +
-            "  plan=\"$(LC_ALL=C apt-get --simulate install \"\${missing[@]}\" 2>&1)\" || { printf '%s\\n' \"$plan\"; echo \"Could not calculate package requirements; nothing was installed.\"; return 1; }\n" +
+            "  plan=\"$(LC_ALL=C apt-get --simulate install \"${missing[@]}\" 2>&1)\" || { printf '%s\\n' \"$plan\"; echo \"Could not calculate package requirements; nothing was installed.\"; return 1; }\n" +
             "  printf '%s\\n' \"$plan\"\n" +
             "  install_spec=\"$(printf '%s\\n' \"$plan\" | sed -nE 's/^After this operation, ([0-9.,]+ [A-Za-z]+) of additional disk space will be used.*/\\1/p' | tail -n 1)\"\n" +
             "  download_spec=\"$(printf '%s\\n' \"$plan\" | sed -nE 's/^Need to get .*\\/([0-9.,]+ [A-Za-z]+) of archives.*/\\1/p; s/^Need to get ([0-9.,]+ [A-Za-z]+) of archives.*/\\1/p' | tail -n 1)\"\n" +
@@ -58,7 +58,7 @@ public final class GitHubRepositoryInstallScriptBuilder {
             "  local free_kb free_bytes\n" +
             "  free_kb=\"$(df -Pk \"$PREFIX\" | awk 'NR==2 {print $4}')\"; free_bytes=$((free_kb * 1024))\n" +
             "  if [ \"$free_bytes\" -lt \"$((total + 32 * 1024 * 1024))\" ]; then echo \"Not enough free internal Termux storage for the runtime packages.\"; return 1; fi\n" +
-            "  pkg install -y \"\${missing[@]}\"\n" +
+            "  pkg install -y \"${missing[@]}\"\n" +
             "}\n" +
             "ensure_packages\n" +
             "mkdir -p \"$PROJECT_ROOT\"\n" +
