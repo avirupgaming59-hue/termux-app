@@ -130,10 +130,16 @@ public final class TerminalCustomizationManager {
      */
     public static void disableManagedPromptAndDashboard() throws IOException {
         File home = TermuxConstants.TERMUX_HOME_DIR;
-        updateManagedBlock(new File(home, ".bashrc"), PROMPT_BEGIN, PROMPT_END, "");
-        updateManagedBlock(new File(home, ".zshrc"), PROMPT_BEGIN, PROMPT_END, "");
-        updateManagedBlock(new File(home, ".bashrc"), MOTD_BEGIN, MOTD_END, "");
-        updateManagedBlock(new File(home, ".zshrc"), MOTD_BEGIN, MOTD_END, "");
+        File bashrc = new File(home, ".bashrc");
+        File zshrc = new File(home, ".zshrc");
+        if (bashrc.isFile()) {
+            updateManagedBlock(bashrc, PROMPT_BEGIN, PROMPT_END, "");
+            updateManagedBlock(bashrc, MOTD_BEGIN, MOTD_END, "");
+        }
+        if (zshrc.isFile()) {
+            updateManagedBlock(zshrc, PROMPT_BEGIN, PROMPT_END, "");
+            updateManagedBlock(zshrc, MOTD_BEGIN, MOTD_END, "");
+        }
 
         File motd = new File(new File(home, ".termux"), "motd.sh");
         if (motd.isFile() && readUtf8(motd, 1024 * 1024).equals(buildDashboardScript()))
