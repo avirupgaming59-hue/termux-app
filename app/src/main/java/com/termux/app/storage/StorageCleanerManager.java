@@ -376,7 +376,8 @@ public final class StorageCleanerManager {
             StructStat stat = Os.lstat(file.getAbsolutePath());
             return (stat.st_mode & OsConstants.S_IFMT) == OsConstants.S_IFLNK;
         } catch (ErrnoException error) {
-            return true;
+            // A not-yet-created path is not a symlink. Other inspection failures are unsafe.
+            return error.errno != OsConstants.ENOENT && error.errno != OsConstants.ENOTDIR;
         }
     }
 
