@@ -95,23 +95,23 @@ public class TermuxAPIPreferencesFragment extends PreferenceFragmentCompat {
         }
 
         Intent intent = new Intent(context, TermuxService.class);
-        intent.setAction(TermuxConstants.TERMUX_SERVICE.ACTION_SERVICE_EXECUTE);
+        intent.setAction(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.ACTION_SERVICE_EXECUTE);
         intent.setData(new Uri.Builder()
-            .scheme(TermuxConstants.TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
+            .scheme(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
             .path(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash")
             .build());
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_ARGUMENTS, new String[]{"-lc", script});
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_RUNNER,
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_ARGUMENTS, new String[]{"-lc", script});
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_RUNNER,
             ExecutionCommand.Runner.TERMINAL_SESSION.getName());
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_SESSION_ACTION,
-            String.valueOf(TermuxConstants.TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_SHELL_CREATE_MODE,
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_SESSION_ACTION,
+            String.valueOf(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_SHELL_CREATE_MODE,
             ExecutionCommand.ShellCreateMode.ALWAYS.getMode());
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_SHELL_NAME,
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_SHELL_NAME,
             "Termux:API - " + (installCLI ? "Install CLI" : command));
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_COMMAND_LABEL,
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_COMMAND_LABEL,
             "Termux:API - " + (installCLI ? "Install CLI" : command));
-        intent.putExtra(TermuxConstants.TERMUX_SERVICE.EXTRA_WORKDIR, TermuxConstants.TERMUX_HOME_DIR_PATH);
+        intent.putExtra(TermuxConstants.TERMUX_APP.TERMUX_SERVICE.EXTRA_WORKDIR, TermuxConstants.TERMUX_HOME_DIR_PATH);
 
         try {
             context.startService(intent);
