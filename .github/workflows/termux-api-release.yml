@@ -1,0 +1,223 @@
+name: Build, sign and release Termux with Termux:API
+# API-only integration build; master branch remains untouched.
+
+on:
+  push:
+    branches:
+      - termux-api-integration-20261230
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: termux-api-signed-release
+  cancel-in-progress: false
+
+jobs:
+  build-sign-release:
+    name: Build, verify shared certificate, and publish APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Termux app source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Verify release signing secrets are configured
+        shell: bash
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE_B64" || { echo "::error::Termux release keystore secret is unavailable."; exit 1; }
+          test -n "$SIGNING_PASSWORD_INPUT" || { echo "::error::Termux release password secret is unavailable."; exit 1; }
+          echo "Release signing secrets are configured."
+
+      - name: Install Android SDK platforms, build tools and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865"
+
+      - name: Run Termux unit tests, lint and release build
+        shell: bash
+        env:
+          TERMUX_PACKAGE_VARIANT: apt-android-7
+          TERMUX_APP_VERSION_NAME: 0.118.36
+          TERMUX_APK_VERSION_TAG: 0.118.36-termux-api
+          TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: '1'
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_arm64-v8a.apk"
+          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_universal.apk"
+
+      - name: Checkout official Termux:API v0.54.1 source
+        uses: actions/checkout@v6
+        with:
+          repository: termux/termux-api
+          ref: v0.54.1
+          path: termux-api-source
+          persist-credentials: false
+
+      - name: Run official Termux:API lint and release build
+        shell: bash
+        working-directory: termux-api-source
+        env:
+          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.1
+          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.1-termux-api
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:lintRelease :app:assembleRelease
+          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
+
+      - name: Sign both apps with the existing Termux release certificate and verify V1/V2/V3
+        shell: bash
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD_INPUT: ${{ secrets.TERMUX_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          if printf '%s\n' "$SIGNING_PASSWORD_INPUT" | grep -Eiq '^Password([:[:space:]]|$)'; then
+            SIGNING_PASSWORD="$(printf '%s\n' "$SIGNING_PASSWORD_INPUT" | awk 'tolower($1) ~ /^password:?$/ { $1=""; sub(/^[[:space:]]+/, ""); sub(/^:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')"
+          else
+            SIGNING_PASSWORD="$SIGNING_PASSWORD_INPUT"
+          fi
+          test -n "$SIGNING_PASSWORD"
+          export SIGNING_PASSWORD
+          echo "::add-mask::$SIGNING_PASSWORD"
+
+          KEYSTORE="$RUNNER_TEMP/termux-release.jks"
+          printf '%s' "$SIGNING_KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+
+          mkdir -p dist
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+
+          keytool -list -v -keystore "$KEYSTORE" -storepass "$SIGNING_PASSWORD" -alias termux-release > "$RUNNER_TEMP/termux-key-info.txt"
+          keytool -exportcert -rfc -keystore "$KEYSTORE" -storepass "$SIGNING_PASSWORD" \
+            -alias termux-release -file "$RUNNER_TEMP/termux-release-cert.pem" >/dev/null
+          CERT_SHA256="$(openssl x509 -in "$RUNNER_TEMP/termux-release-cert.pem" -noout -fingerprint -sha256 | awk -F= '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')"
+          EXPECTED_CERT_SHA256="95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
+          test "$CERT_SHA256" = "$EXPECTED_CERT_SHA256" || {
+            echo "::error::The signing key does not match the existing Termux release certificate. No APK will be released."
+            exit 1
+          }
+
+          sign_apk() {
+            input_apk="$1"
+            output_apk="$2"
+            aligned_apk="$RUNNER_TEMP/$(basename "$input_apk" .apk)-aligned.apk"
+            zipalign -f -p 4 "$input_apk" "$aligned_apk"
+            apksigner sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias termux-release \
+              --ks-pass env:SIGNING_PASSWORD \
+              --key-pass env:SIGNING_PASSWORD \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$output_apk" \
+              "$aligned_apk"
+            report="$output_apk.VERIFICATION.txt"
+            apksigner verify --verbose --print-certs "$output_apk" > "$report"
+            grep -Fq "Verified using v1 scheme (JAR signing): true" "$report"
+            grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$report"
+            grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$report"
+            actual_cert="$(awk '/Signer #1 certificate SHA-256 digest:/ {gsub(":", "", $NF); print tolower($NF); exit}' "$report")"
+            test "$actual_cert" = "$CERT_SHA256"
+            zipalign -c -v 4 "$output_apk" > "$output_apk.ZIPALIGN.txt"
+            echo "Signed and verified: $(basename "$output_apk")"
+          }
+
+          for input_apk in app/build/outputs/apk/release/termux-app_0.118.36-termux-api_*.apk; do
+            test -s "$input_apk"
+            base_name="$(basename "$input_apk" .apk)"
+            sign_apk "$input_apk" "dist/$base_name-signed.apk"
+          done
+
+          API_UNSIGNED_APK="termux-api-source/app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
+          test -s "$API_UNSIGNED_APK"
+          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+
+          MAIN_ARM64_APK="$(find dist -maxdepth 1 -name '*_arm64-v8a-signed.apk' -print -quit)"
+          API_SIGNED_APK="dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+          test -n "$MAIN_ARM64_APK"
+          test -s "$API_SIGNED_APK"
+
+          aapt dump badging "$MAIN_ARM64_APK" > dist/TERMUX-APK-METADATA.txt
+          grep -Fq "package: name='com.termux' versionCode='149' versionName='0.118.36'" dist/TERMUX-APK-METADATA.txt
+          aapt dump badging "$API_SIGNED_APK" > dist/TERMUX-API-APK-METADATA.txt
+          grep -Fq "package: name='com.termux.api' versionCode='1004' versionName='0.54.1'" dist/TERMUX-API-APK-METADATA.txt
+
+          cat > dist/RELEASE-VERSIONS.txt <<'EOF'
+          Termux app: 0.118.36 (versionCode 149), package com.termux
+          Official Termux:API companion app: 0.54.1 (versionCode 1004), package com.termux.api
+          Official Termux CLI package: termux-api 0.60.1 (install in Termux with: pkg install termux-api)
+          Android package signing: existing Termux release certificate; V1, V2 and V3 verified.
+          Both APKs use the same shared-UID signing certificate.
+          EOF
+
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          rm -f "$KEYSTORE" "$RUNNER_TEMP/termux-release-cert.pem" "$RUNNER_TEMP/termux-key-info.txt"
+          unset SIGNING_PASSWORD SIGNING_PASSWORD_INPUT SIGNING_KEYSTORE_B64
+          echo "All APK signature, certificate, package metadata and alignment checks passed."
+
+      - name: Upload signed APKs and verification reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-0.118.36-termux-api-0.54.1-signed-release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.118.36-termux-api.0.54.1
+          target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
+          name: Termux 0.118.36 + Termux:API 0.54.1
+          body: |
+            Termux app update with the official Termux:API companion app.
+
+            - Termux: 0.118.36 (versionCode 149)
+            - Official Termux:API companion: 0.54.1
+            - Official Termux CLI package: 0.60.1 (pkg install termux-api)
+            - The Termux settings page includes the complete API command launcher.
+            - Both APKs are signed with the existing Termux release certificate. V1, V2 and V3 signatures, package IDs, versions and ZIP alignment are verified in the attached reports.
+
+            For OPPO CPH2269 / Android 11, use the arm64-v8a Termux APK and the Termux:API companion APK.
+          files: |
+            dist/*-signed.apk
+            dist/SHA256SUMS.txt
+            dist/RELEASE-VERSIONS.txt
+            dist/*VERIFICATION.txt
+            dist/*ZIPALIGN.txt
+          fail_on_unmatched_files: true
+          make_latest: true
+          overwrite_files: true
