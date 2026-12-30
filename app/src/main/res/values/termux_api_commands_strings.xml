@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="termux_api_commands_title">Command launcher</string>
+    <string name="termux_api_commands_summary">Tap a command to open a new Terminal session. The command is shown there so you can add its arguments and finish the task.</string>
+    <string name="termux_api_cli_install_title">Install / update Termux:API command package</string>
+    <string name="termux_api_cli_install_summary">Runs: pkg install termux-api</string>
+    <string name="termux_api_command_interactive_summary">Opens Terminal with this command ready to run and edit.</string>
+    <string name="termux_api_command_permissions_summary">May access private device data or communications. Android will request permissions when needed.</string>
+    <string name="termux_api_commands_system_title">System information and API service</string>
+    <string name="termux_api_commands_device_title">Device controls</string>
+    <string name="termux_api_commands_interaction_title">Clipboard, dialogs and speech</string>
+    <string name="termux_api_commands_storage_title">Storage and media</string>
+    <string name="termux_api_commands_notifications_title">Notifications and scheduling</string>
+    <string name="termux_api_commands_private_title">Calls, contacts, location and messaging</string>
+    <string name="termux_api_commands_settings_title">API settings</string>
+</resources>
