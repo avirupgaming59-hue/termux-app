@@ -1,8 +1,86 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        app:title="@string/termux_debugging_preferences_title"
-        app:summary="@string/termux_debugging_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.termux_api.DebuggingPreferencesFragment"/>
+    <PreferenceCategory app:title="@string/termux_api_commands_title" app:summary="@string/termux_api_commands_summary">
+        <Preference app:key="api_cli_install" app:title="@string/termux_api_cli_install_title" app:summary="@string/termux_api_cli_install_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_system_title">
+        <Preference app:key="api_cmd_api_start" app:title="termux-api-start" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_api_stop" app:title="termux-api-stop" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_audio_info" app:title="termux-audio-info" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_battery_status" app:title="termux-battery-status" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_camera_info" app:title="termux-camera-info" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_infrared_frequencies" app:title="termux-infrared-frequencies" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_sensor" app:title="termux-sensor" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_tts_engines" app:title="termux-tts-engines" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_volume" app:title="termux-volume" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_wifi_connectioninfo" app:title="termux-wifi-connectioninfo" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_wifi_scaninfo" app:title="termux-wifi-scaninfo" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_device_title">
+        <Preference app:key="api_cmd_brightness" app:title="termux-brightness" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_camera_photo" app:title="termux-camera-photo" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_fingerprint" app:title="termux-fingerprint" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_infrared_transmit" app:title="termux-infrared-transmit" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_nfc" app:title="termux-nfc" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_torch" app:title="termux-torch" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_vibrate" app:title="termux-vibrate" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_wifi_enable" app:title="termux-wifi-enable" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_interaction_title">
+        <Preference app:key="api_cmd_clipboard_get" app:title="termux-clipboard-get" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_clipboard_set" app:title="termux-clipboard-set" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_dialog" app:title="termux-dialog" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_speech_to_text" app:title="termux-speech-to-text" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_toast" app:title="termux-toast" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_tts_speak" app:title="termux-tts-speak" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_share" app:title="termux-share" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_storage_title">
+        <Preference app:key="api_cmd_download" app:title="termux-download" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_keystore" app:title="termux-keystore" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_media_player" app:title="termux-media-player" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_media_scan" app:title="termux-media-scan" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_microphone_record" app:title="termux-microphone-record" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_create" app:title="termux-saf-create" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_dirs" app:title="termux-saf-dirs" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_ls" app:title="termux-saf-ls" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_managedir" app:title="termux-saf-managedir" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_mkdir" app:title="termux-saf-mkdir" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_read" app:title="termux-saf-read" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_rm" app:title="termux-saf-rm" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_stat" app:title="termux-saf-stat" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_saf_write" app:title="termux-saf-write" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_storage_get" app:title="termux-storage-get" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_usb" app:title="termux-usb" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_wallpaper" app:title="termux-wallpaper" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_notifications_title">
+        <Preference app:key="api_cmd_job_scheduler" app:title="termux-job-scheduler" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_notification_channel" app:title="termux-notification-channel" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_notification_list" app:title="termux-notification-list" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_notification_remove" app:title="termux-notification-remove" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_notification" app:title="termux-notification" app:summary="@string/termux_api_command_interactive_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_private_title">
+        <Preference app:key="api_cmd_call_log" app:title="termux-call-log" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_contact_list" app:title="termux-contact-list" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_location" app:title="termux-location" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_sms_inbox" app:title="termux-sms-inbox" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_sms_list" app:title="termux-sms-list" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_sms_send" app:title="termux-sms-send" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_telephony_call" app:title="termux-telephony-call" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_telephony_cellinfo" app:title="termux-telephony-cellinfo" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+        <Preference app:key="api_cmd_telephony_deviceinfo" app:title="termux-telephony-deviceinfo" app:summary="@string/termux_api_command_permissions_summary" app:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/termux_api_commands_settings_title">
+        <Preference app:title="@string/termux_debugging_preferences_title" app:summary="@string/termux_debugging_preferences_summary" app:fragment="com.termux.app.fragments.settings.termux_api.DebuggingPreferencesFragment" />
+    </PreferenceCategory>
 
 </PreferenceScreen>
