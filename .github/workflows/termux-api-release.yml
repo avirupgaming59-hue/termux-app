@@ -1,4 +1,5 @@
 name: Build, sign and release Termux with Termux:API
+# API-only integration build; master branch remains untouched.
 
 on:
   push:
