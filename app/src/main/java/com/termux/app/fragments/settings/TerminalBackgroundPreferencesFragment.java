@@ -19,6 +19,7 @@ import com.termux.R;
 import com.termux.app.NeonPaletteGenerator;
 import com.termux.app.TerminalBackgroundManager;
 import com.termux.app.TermuxActivity;
+import com.termux.app.storage.AdaptiveStorageEngine;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -144,6 +145,7 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
                 if (!isAdded()) return;
                 updatePreferenceState();
                 TermuxActivity.updateTermuxActivityStyling(context, false);
+                AdaptiveStorageEngine.schedule(context);
                 Toast.makeText(requireContext(), R.string.terminal_background_applied, Toast.LENGTH_SHORT).show();
             });
         } catch (Exception e) {
