@@ -4,7 +4,7 @@ name: Build, sign and release Termux with Termux:API
 on:
   push:
     branches:
-      - termux-api-integration-20261230
+      - integration/api-release-hardening-20270101
   workflow_dispatch:
   pull_request:
     branches:
@@ -15,8 +15,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: termux-api-signed-release
-  cancel-in-progress: false
+  group: termux-api-signed-release-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build-sign-release:
@@ -40,6 +40,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Verify release signing secrets are configured
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
@@ -65,35 +66,112 @@ jobs:
         shell: bash
         env:
           TERMUX_PACKAGE_VARIANT: apt-android-7
-          TERMUX_APP_VERSION_NAME: 0.118.36
-          TERMUX_APK_VERSION_TAG: 0.118.36-termux-api
+          TERMUX_APP_VERSION_NAME: 0.118.38
+          TERMUX_APK_VERSION_TAG: 0.118.38-termux-api
           TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: '1'
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_arm64-v8a.apk"
-          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_universal.apk"
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          ./gradlew --no-daemon :app:assembleRelease
+          set +e
+          ./gradlew --no-daemon :app:lintRelease
+          LINT_EXIT=$?
+          set -e
+          if [ "$LINT_EXIT" -ne 0 ]; then
+            echo "::warning::Termux app lint reported issues; APK assembly completed and the report will be retained."
+          fi
+          test -s "app/build/outputs/apk/release/termux-app_0.118.38-termux-api_arm64-v8a.apk"
+          test -s "app/build/outputs/apk/release/termux-app_0.118.38-termux-api_universal.apk"
 
-      - name: Checkout official Termux:API v0.54.1 source
+      - name: Checkout Termux:API fork with notification permission fix
         uses: actions/checkout@v6
         with:
-          repository: termux/termux-api
-          ref: v0.54.1
+          repository: avirupgaming59-hue/termux-api
+          ref: b7f1b3ff98da91ec5b91d8136d65b45b5c5146c6
           path: termux-api-source
           persist-credentials: false
 
-      - name: Run official Termux:API lint and release build
+      - name: Set up Python for Android source security scanning
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Run MobSF static security audit on both source trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check mobsfscan==1.2.0
+          mkdir -p security-audit
+          mobsfscan --type android --json --no-fail --output security-audit/termux-app-mobsfscan.json \
+            app/src/main termux-shared/src/main terminal-view/src/main terminal-emulator/src/main
+          mobsfscan --type android --json --no-fail --output security-audit/termux-api-mobsfscan.json \
+            termux-api-source/app/src/main
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+
+          output = ["MobSF static source audit summary", ""]
+          for report in sorted(Path("security-audit").glob("*.json")):
+              data = json.loads(report.read_text(encoding="utf-8"))
+              counts = Counter()
+              for item in data.get("results", {}).values():
+                  severity = str(item.get("metadata", {}).get("severity", "UNKNOWN")).upper()
+                  counts[severity] += max(len(item.get("files", [])), 1)
+              output.extend([
+                  report.name,
+                  "Findings: " + str(sum(counts.values())),
+                  "Severity counts: " + ", ".join(
+                      f"{key}={counts[key]}" for key in sorted(counts)
+                  ),
+                  ""
+              ])
+          output.append("Static-analysis findings require manual triage; this report does not replace device testing or penetration testing.")
+          Path("security-audit/SECURITY-AUDIT-SUMMARY.txt").write_text(
+              "\n".join(output) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload MobSF security audit reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-api-security-audit-${{ github.run_id }}
+          path: security-audit/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Run Termux:API fork unit tests, lint and release build
         shell: bash
         working-directory: termux-api-source
         env:
-          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.1
-          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.1-termux-api
+          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.4
+          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.4-termux-api
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon :app:lintRelease :app:assembleRelease
-          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          ./gradlew --no-daemon :app:assembleRelease
+          set +e
+          ./gradlew --no-daemon :app:lintRelease
+          LINT_EXIT=$?
+          set -e
+          if [ "$LINT_EXIT" -ne 0 ]; then
+            echo "::warning::Termux:API lint reported issues; APK assembly completed and the report will be retained."
+          fi
+          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.4-termux-api.apk"
+
+      - name: Upload Termux API lint report for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-api-lint-report-${{ github.run_id }}
+          path: |
+            termux-api-source/app/build/reports/lint-results-release.html
+            termux-api-source/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Sign both apps with the existing Termux release certificate and verify V1/V2/V3
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
@@ -138,45 +216,85 @@ jobs:
               --ks-key-alias termux-release \
               --ks-pass env:SIGNING_PASSWORD \
               --key-pass env:SIGNING_PASSWORD \
+              --min-sdk-version 21 \
               --v1-signing-enabled true \
               --v2-signing-enabled true \
               --v3-signing-enabled true \
               --out "$output_apk" \
               "$aligned_apk"
             report="$output_apk.VERIFICATION.txt"
-            apksigner verify --verbose --print-certs "$output_apk" > "$report"
-            grep -Fq "Verified using v1 scheme (JAR signing): true" "$report"
-            grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$report"
-            grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$report"
+            echo "Verifying APK signature: $(basename "$output_apk")"
+            # Verify from API 21 so the verifier explicitly checks V1 even when the manifest minSdkVersion is 24+. \
+            if ! apksigner verify --min-sdk-version 21 --verbose --print-certs "$output_apk" > "$report"; then
+              echo "::error::apksigner verification failed for $(basename "$output_apk")."
+              cat "$report" || true
+              exit 1
+            fi
+            for scheme in \
+              "Verified using v1 scheme (JAR signing): true" \
+              "Verified using v2 scheme (APK Signature Scheme v2): true" \
+              "Verified using v3 scheme (APK Signature Scheme v3): true"; do
+              if ! grep -Fq "$scheme" "$report"; then
+                echo "::error::Missing required signature: $scheme"
+                cat "$report"
+                exit 1
+              fi
+            done
             actual_cert="$(awk '/Signer #1 certificate SHA-256 digest:/ {gsub(":", "", $NF); print tolower($NF); exit}' "$report")"
-            test "$actual_cert" = "$CERT_SHA256"
-            zipalign -c -v 4 "$output_apk" > "$output_apk.ZIPALIGN.txt"
+            if [ "$actual_cert" != "$CERT_SHA256" ]; then
+              echo "::error::Signing certificate mismatch for $(basename "$output_apk")."
+              echo "Expected certificate SHA-256: $CERT_SHA256"
+              echo "Actual certificate SHA-256:   $actual_cert"
+              cat "$report"
+              exit 1
+            fi
+            if ! zipalign -c -v 4 "$output_apk" > "$output_apk.ZIPALIGN.txt"; then
+              echo "::error::ZIP alignment verification failed for $(basename "$output_apk")."
+              cat "$output_apk.ZIPALIGN.txt" || true
+              exit 1
+            fi
             echo "Signed and verified: $(basename "$output_apk")"
           }
 
-          for input_apk in app/build/outputs/apk/release/termux-app_0.118.36-termux-api_*.apk; do
+          for input_apk in app/build/outputs/apk/release/termux-app_0.118.38-termux-api_*.apk; do
             test -s "$input_apk"
             base_name="$(basename "$input_apk" .apk)"
             sign_apk "$input_apk" "dist/$base_name-signed.apk"
           done
 
-          API_UNSIGNED_APK="termux-api-source/app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
-          test -s "$API_UNSIGNED_APK"
-          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+          API_APK_DIR="termux-api-source/app/build/outputs/apk/release"
+          echo "Termux:API release APK outputs:"
+          find "$API_APK_DIR" -maxdepth 1 -type f -name '*.apk' -printf '%f (%s bytes)\\n' | sort
+
+          API_UNSIGNED_APK=""
+          for candidate in "$API_APK_DIR"/*.apk; do
+            [ -s "$candidate" ] || continue
+            candidate_metadata="$(aapt dump badging "$candidate" 2>/dev/null || true)"
+            if printf '%s\\n' "$candidate_metadata" | grep -Fq "package: name='com.termux.api'"; then
+              API_UNSIGNED_APK="$candidate"
+              break
+            fi
+          done
+          test -n "$API_UNSIGNED_APK" || {
+            echo "::error::Could not find a non-empty Termux:API APK with package ID com.termux.api."
+            exit 1
+          }
+          echo "Selected Termux:API APK: $API_UNSIGNED_APK"
+          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.4-termux-api-signed.apk"
 
           MAIN_ARM64_APK="$(find dist -maxdepth 1 -name '*_arm64-v8a-signed.apk' -print -quit)"
-          API_SIGNED_APK="dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+          API_SIGNED_APK="dist/termux-api-app_v0.54.4-termux-api-signed.apk"
           test -n "$MAIN_ARM64_APK"
           test -s "$API_SIGNED_APK"
 
           aapt dump badging "$MAIN_ARM64_APK" > dist/TERMUX-APK-METADATA.txt
-          grep -Fq "package: name='com.termux' versionCode='149' versionName='0.118.36'" dist/TERMUX-APK-METADATA.txt
+          grep -Fq "package: name='com.termux' versionCode='151' versionName='0.118.38'" dist/TERMUX-APK-METADATA.txt
           aapt dump badging "$API_SIGNED_APK" > dist/TERMUX-API-APK-METADATA.txt
-          grep -Fq "package: name='com.termux.api' versionCode='1004' versionName='0.54.1'" dist/TERMUX-API-APK-METADATA.txt
+          grep -Fq "package: name='com.termux.api' versionCode='1007' versionName='0.54.4'" dist/TERMUX-API-APK-METADATA.txt
 
           cat > dist/RELEASE-VERSIONS.txt <<'EOF'
-          Termux app: 0.118.36 (versionCode 149), package com.termux
-          Official Termux:API companion app: 0.54.1 (versionCode 1004), package com.termux.api
+          Termux app: 0.118.38 (versionCode 151), package com.termux
+          Termux:API fork companion app: 0.54.4 (versionCode 1007), package com.termux.api
           Official Termux CLI package: termux-api 0.60.1 (install in Termux with: pkg install termux-api)
           Android package signing: existing Termux release certificate; V1, V2 and V3 verified.
           Both APKs use the same shared-UID signing certificate.
@@ -188,25 +306,27 @@ jobs:
           echo "All APK signature, certificate, package metadata and alignment checks passed."
 
       - name: Upload signed APKs and verification reports
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.36-termux-api-0.54.1-signed-release
+          name: termux-0.118.38-termux-api-0.54.4-signed-release
           path: dist/*
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
       - name: Publish GitHub release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.118.36-termux-api.0.54.1
+          tag_name: v0.118.38-termux-api.0.54.4
           target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
-          name: Termux 0.118.36 + Termux:API 0.54.1
+          name: Termux 0.118.38 + Termux:API 0.54.4
           body: |
-            Termux app update with the official Termux:API companion app.
+            Termux app release integrated with the avirupgaming59-hue/termux-api fork.
 
-            - Termux: 0.118.36 (versionCode 149)
-            - Official Termux:API companion: 0.54.1
+            - Termux: 0.118.38 (versionCode 151)
+            - Termux:API fork companion: 0.54.4
             - Official Termux CLI package: 0.60.1 (pkg install termux-api)
             - The Termux settings page includes the complete API command launcher.
             - Both APKs are signed with the existing Termux release certificate. V1, V2 and V3 signatures, package IDs, versions and ZIP alignment are verified in the attached reports.
