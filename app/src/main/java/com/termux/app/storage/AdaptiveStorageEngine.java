@@ -149,6 +149,13 @@ public final class AdaptiveStorageEngine {
 
             boolean published = false;
             try {
+                // Preserve empty cache directories as well as files, in parent-before-child order.
+                List<String> directoryPaths = new ArrayList<>(snapshot.directories);
+                java.util.Collections.sort(directoryPaths, (left, right) ->
+                    Integer.compare(left.length(), right.length()));
+                for (String relativeDirectory : directoryPaths)
+                    ensureDirectory(safeChild(staging, relativeDirectory));
+
                 for (FileSnapshot file : snapshot.files) {
                     if (Thread.currentThread().isInterrupted())
                         throw new IOException("Adaptive Storage Engine task was interrupted.");
