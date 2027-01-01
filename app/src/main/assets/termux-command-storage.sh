@@ -15,12 +15,6 @@ fail() { log "termux-command-storage: $*"; return 1; }
 [[ -n "$STORE" && -n "$WORKSPACE" && "$STORE" == "$WORKSPACE/Termux-Command-Store" ]] || { fail "SD workspace is not configured safely."; exit 1; }
 mkdir -p "$STORE" "$ARCHIVES" "$DB/checksums" "$DB/tmp" 2>/dev/null || { fail "cannot prepare storage directories."; exit 1; }
 hash_text() { printf '%s' "$1" | sha256sum | awk '{print $1}'; }
-is_elf() {
-  local magic
-  [[ -f "$1" && -x "$1" ]] || return 1
-  magic="$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')"
-  [[ "$magic" == "7f454c46" ]]
-}
 is_protected_package() {
   local package="$1" metadata essential priority status
   case "$package" in
@@ -123,7 +117,7 @@ scan_index() {
   : > "$fresh"
   IFS=: read -r -a path_dirs <<< "${PATH:-$PREFIX/bin}"
   for dir in "${path_dirs[@]}"; do
-    case "$dir" in "$PREFIX"/bin|"$HOME"/.local/bin|"$HOME"/.cargo/bin|"$HOME"/go/bin|"$HOME"/.bun/bin) ;; *) continue ;; esac
+    case "$dir" in "$PREFIX"/bin|"$HOME"/bin|"$HOME"/.local/bin|"$HOME"/.cargo/bin|"$HOME"/go/bin|"$HOME"/.bun/bin) ;; *) continue ;; esac
     [[ -d "$dir" ]] || continue
     for candidate in "$dir"/*; do
       [[ -e "$candidate" || -L "$candidate" ]] || continue
@@ -239,7 +233,7 @@ restore_locked() {
     file)
       [[ -x "$path" ]] && return 0
       key="file-$id"; verify_archive "$key" || return 1
-      case "$path" in "$PREFIX"/bin/*|"$HOME"/.local/bin/*|"$HOME"/.cargo/bin/*|"$HOME"/go/bin/*|"$HOME"/.bun/bin/*) ;; *) return 1 ;; esac
+      case "$path" in "$PREFIX"/bin/*|"$HOME"/bin/*|"$HOME"/.local/bin/*|"$HOME"/.cargo/bin/*|"$HOME"/go/bin/*|"$HOME"/.bun/bin/*) ;; *) return 1 ;; esac
       safe_tar_listing "$(archive_path "$key")" "${path#/}" || return 1
       tar -C / -xpf "$(archive_path "$key")" 2>/dev/null || return 1
       [[ -x "$path" ]] ;;
