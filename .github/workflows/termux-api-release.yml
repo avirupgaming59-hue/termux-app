@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: termux-api-signed-release-${{ github.event_name }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build-sign-release:
