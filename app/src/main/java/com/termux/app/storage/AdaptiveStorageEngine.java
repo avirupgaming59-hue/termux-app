@@ -44,7 +44,7 @@ public final class AdaptiveStorageEngine {
     private static final String KEY_LAST_SCHEDULED = "last_scheduled";
     private static final String KEY_LAST_COMPLETED = "last_completed";
     private static final long MIN_UNUSED_AGE_MS = TimeUnit.DAYS.toMillis(7);
-    private static final long SCHEDULE_COOLDOWN_MS = TimeUnit.MINUTES.toMillis(5);
+    private static final long SCHEDULE_COOLDOWN_MS = TimeUnit.MINUTES.toMillis(1);
     private static final long JOB_MIN_LATENCY_MS = 3000L;
     private static final long JOB_DEADLINE_MS = TimeUnit.MINUTES.toMillis(2);
     private static final long MAX_TREE_BYTES = 512L * 1024L * 1024L;
