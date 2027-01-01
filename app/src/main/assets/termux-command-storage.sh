@@ -494,7 +494,18 @@ restore_locked() {
         apt)
             package_is_installed "$id" || return 1
             local package_list="$DB/package-lists/$(hash_text "$id").txt" member missing=no
-            [[ -s "$package_list" ]] || return 1
+            if [[ ! -s "$package_list" ]]; then
+                key="$(archive_key_for_package "$id")"
+                archive="$(archive_path "$key")"
+                if verify_archive "$key"; then
+                    safe_tar_listing "$archive" "data/data/com.termux/files/usr/" || return 1
+                    tar -C / -xpf "$archive" 2>/dev/null || return 1
+                    [[ -x "$path" || -L "$path" ]]
+                    return $?
+                fi
+                [[ -x "$path" || -L "$path" ]] && return 0
+                return 1
+            fi
             while IFS= read -r member; do
                 [[ -f "/$member" ]] || { missing=yes; break; }
             done < "$package_list"
