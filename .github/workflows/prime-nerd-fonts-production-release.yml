@@ -174,7 +174,7 @@ jobs:
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
           Version: 0.118.36
-          Version code: 148
+          Version code: 149
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
