@@ -266,9 +266,16 @@ public final class TerminalAppearanceProfileBackupManager {
             byte[] destinationBuffer = new byte[32 * 1024];
             while (true) {
                 int sourceRead = sourceInput.read(sourceBuffer);
-                int destinationRead = destinationInput.read(destinationBuffer);
-                if (sourceRead != destinationRead) return false;
-                if (sourceRead == -1) return true;
+                if (sourceRead == -1) return destinationInput.read() == -1;
+                if (sourceRead == 0) continue;
+
+                int destinationOffset = 0;
+                while (destinationOffset < sourceRead) {
+                    int destinationRead = destinationInput.read(destinationBuffer,
+                        destinationOffset, sourceRead - destinationOffset);
+                    if (destinationRead == -1) return false;
+                    destinationOffset += destinationRead;
+                }
                 for (int i = 0; i < sourceRead; i++) {
                     if (sourceBuffer[i] != destinationBuffer[i]) return false;
                 }
