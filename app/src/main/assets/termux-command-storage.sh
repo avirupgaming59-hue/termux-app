@@ -138,7 +138,7 @@ scan_index() {
         printf '%s\t%s\t%s\t%s\n' "$name" "$kind" "$id" "$path" >> "$fresh"
         continue
       fi
-      is_elf "$target" || continue
+      [[ -f "$target" && -x "$target" ]] || continue
       owner="$(dpkg-query -S "$target" 2>/dev/null | sed -n '1s/: .*//p')"
       if [[ -n "$owner" && "$target" == "$PREFIX"/bin/* ]]; then
         is_protected_package "$owner" && continue
@@ -164,7 +164,7 @@ collect_package_binaries() {
   while IFS= read -r path; do
     case "$path" in "$PREFIX"/bin/*) ;; *) continue ;; esac
     [[ ! -L "$path" ]] || continue
-    is_elf "$path" || continue
+    [[ -f "$path" && -x "$path" ]] || continue
     printf '%s\n' "${path#/}" >> "$output"
   done < <(dpkg-query -L "$package" 2>/dev/null)
   [[ -s "$output" ]]
@@ -184,7 +184,7 @@ offload_apt() {
 offload_file() {
   local id="$1" path="$2" key="file-$id" temporary
   [[ -f "$path" && -x "$path" ]] || return 0
-  is_elf "$path" && ! path_is_in_use "$path" no || return 0
+  [[ -f "$path" && -x "$path" ]] && ! path_is_in_use "$path" no || return 0
   temporary="$ARCHIVES/.$key.$$.tmp"; rm -f "$temporary"
   tar -C / -cpf "$temporary" "${path#/}" 2>/dev/null || { rm -f "$temporary"; return 0; }
   safe_tar_listing "$temporary" "${path#/}" || { rm -f "$temporary"; return 0; }
@@ -197,8 +197,7 @@ offload_directory() {
   case "$path" in "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;; *) return 0 ;; esac
   path_is_in_use "$path" yes && return 0
   local link link_target
-  while IFS= read -r -d ''; do :; done
-  while IFS= read -r -d ' ' link; do
+    while IFS= read -r -d ' ' link; do
     link_target="$(readlink -f "$link" 2>/dev/null || true)"
     [[ -n "$link_target" ]] || continue
     case "$link_target" in "$path"|"$path"/*) ;; *) return 0 ;; esac
