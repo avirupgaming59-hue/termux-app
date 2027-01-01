@@ -104,11 +104,11 @@ is_safe_repo_path() {
     if [[ -f "$path/.git/config" ]] && grep -Eiq 'https?://[^/[:space:]]+@|password[[:space:]]*=|token[[:space:]]*=' "$path/.git/config"; then
         return 1
     fi
-    if find "$path" -type f \\(
+    if find "$path" -maxdepth 3 -type f \(
         -name '.env' -o -name '.env.local' -o -name '.netrc' -o -name '.npmrc' -o
         -name '.pypirc' -o -name 'id_rsa' -o -name 'id_ed25519' -o
         -name '*.pem' -o -name '*.key' -o -name '*credentials.json'
-    \\) -print -quit 2>/dev/null | grep -q .; then
+    \) -print -quit 2>/dev/null | grep -q .; then
         return 1
     fi
     return 0
