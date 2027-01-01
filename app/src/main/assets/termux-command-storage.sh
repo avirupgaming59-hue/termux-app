@@ -506,9 +506,8 @@ restore_locked() {
             safe_tar_listing "$(archive_path "$key")" "$name" || return 1
             tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
             [[ -d "$path" ]] ;;
-        *) return 1 ;;
         repo)
-            [[ -d "$path" ]] && return 0
+            [[ -d "$path/.git" && ! -L "$path/.git" ]] && return 0
             key="dir-$id"
             verify_archive "$key" || return 1
             case "$path" in "$HOME"/*) ;; *) return 1 ;; esac
@@ -517,6 +516,7 @@ restore_locked() {
             safe_tar_listing "$(archive_path "$key")" "$name" || return 1
             tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
             [[ -d "$path/.git" && ! -L "$path/.git" ]] ;;
+        *) return 1 ;;
     esac
 }
 
