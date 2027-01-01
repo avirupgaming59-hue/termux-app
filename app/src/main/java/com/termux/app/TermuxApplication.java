@@ -87,6 +87,11 @@ public class TermuxApplication extends Application {
             "termux-font-cache-cleanup");
         tempCleanup.setDaemon(true);
         tempCleanup.start();
+        Thread appearanceCleanup = new Thread(
+            () -> TermuxTemporaryStorageManager.cleanupStaleAppearanceImportFiles(context),
+            "termux-appearance-temp-cleanup");
+        appearanceCleanup.setDaemon(true);
+        appearanceCleanup.start();
     }
 
     public static void setLogConfig(Context context) {
