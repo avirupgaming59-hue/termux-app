@@ -5,6 +5,7 @@ import android.os.SystemClock;
 
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.security.TermuxSecurityPolicy;
+import com.termux.app.storage.TermuxTemporaryStorageManager;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -44,10 +45,10 @@ final class NerdFontInstaller {
     private static final String RAW_GITHUB_PREFIX = "https://raw.githubusercontent.com/";
     private static final int MAX_FONT_CATALOG_BYTES = 2 * 1024 * 1024;
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
-    private static final long MAX_ARCHIVE_BYTES = 700L * 1024L * 1024L;
+    private static final long MAX_ARCHIVE_BYTES = 128L * 1024L * 1024L;
     private static final long MAX_FONT_BYTES = 64L * 1024L * 1024L;
     private static final int MAX_ARCHIVE_ENTRIES = 20000;
-    private static final long MAX_ARCHIVE_UNCOMPRESSED_BYTES = 1L * 1024L * 1024L * 1024L;
+    private static final long MAX_ARCHIVE_UNCOMPRESSED_BYTES = 256L * 1024L * 1024L;
     private static final int MAX_SFNT_TABLES = 256;
     private static final long FONT_CATALOG_CACHE_TTL_MS = 30L * 60L * 1000L;
     private static final Object FONT_CATALOG_CACHE_LOCK = new Object();
@@ -202,6 +203,9 @@ final class NerdFontInstaller {
 
     static void downloadAndInstall(Context context, FontAsset font) throws IOException {
         if (context == null || font == null) throw new IOException("Invalid font selection");
+
+        // Recover only abandoned temporary files from earlier interrupted font operations.
+        TermuxTemporaryStorageManager.cleanupStaleFontInstallerFiles(context);
         if (TermuxSecurityPolicy.isAdvancedProtectionEnabled(context)
             && !isAllowedUnderAdvancedProtection(font)) {
             throw new IOException("Android Advanced Protection is enabled; only official SHA-256 verified Nerd Fonts can be installed.");

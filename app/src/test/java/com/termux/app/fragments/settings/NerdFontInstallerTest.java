@@ -17,10 +17,11 @@ import static org.junit.Assert.assertTrue;
 public class NerdFontInstallerTest {
 
     @Test
-    public void acceptsLargeOfficialFontArchivesWithinTheStreamingLimit() {
-        assertTrue(NerdFontInstaller.isSafeArchiveSize(620005730L));
-        assertTrue(NerdFontInstaller.isSafeArchiveSize(700L * 1024L * 1024L));
-        assertFalse(NerdFontInstaller.isSafeArchiveSize(700L * 1024L * 1024L + 1L));
+    public void acceptsOnlyFontArchivesWithinTheMobileStorageLimit() {
+        assertTrue(NerdFontInstaller.isSafeArchiveSize(32L * 1024L * 1024L));
+        assertTrue(NerdFontInstaller.isSafeArchiveSize(128L * 1024L * 1024L));
+        assertFalse(NerdFontInstaller.isSafeArchiveSize(128L * 1024L * 1024L + 1L));
+        assertFalse(NerdFontInstaller.isSafeArchiveSize(620005730L));
         assertFalse(NerdFontInstaller.isSafeArchiveSize(0L));
         assertFalse(NerdFontInstaller.isSafeArchiveSize(-1L));
     }

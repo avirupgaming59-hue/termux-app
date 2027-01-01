@@ -19,6 +19,7 @@ import com.termux.shared.termux.theme.TermuxThemeUtils;
 import com.termux.app.storage.WeeklyDriveBackupScheduler;
 import com.termux.app.storage.StorageCleanerScheduler;
 import com.termux.app.storage.SdCardStorageManager;
+import com.termux.app.storage.TermuxTemporaryStorageManager;
 
 public class TermuxApplication extends Application {
 
@@ -79,6 +80,18 @@ public class TermuxApplication extends Application {
         WeeklyDriveBackupScheduler.scheduleIfReady(context);
         StorageCleanerScheduler.scheduleIfEnabled(context);
         SdCardStorageManager.refreshConfiguredWorkspaceScript(context);
+
+        // Remove only abandoned, app-owned font download/extraction files from the cache.
+        Thread tempCleanup = new Thread(
+            () -> TermuxTemporaryStorageManager.cleanupStaleFontInstallerFiles(context),
+            "termux-font-cache-cleanup");
+        tempCleanup.setDaemon(true);
+        tempCleanup.start();
+        Thread appearanceCleanup = new Thread(
+            () -> TermuxTemporaryStorageManager.cleanupStaleAppearanceImportFiles(context),
+            "termux-appearance-temp-cleanup");
+        appearanceCleanup.setDaemon(true);
+        appearanceCleanup.start();
     }
 
     public static void setLogConfig(Context context) {

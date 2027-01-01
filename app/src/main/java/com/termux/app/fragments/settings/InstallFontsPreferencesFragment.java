@@ -17,6 +17,7 @@ import androidx.preference.PreferenceScreen;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.security.TermuxSecurityPolicy;
+import com.termux.app.storage.TermuxTemporaryStorageManager;
 
 import org.json.JSONException;
 
@@ -95,6 +96,8 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             WeakReference<InstallFontsPreferencesFragment> target, Context appContext) {
         List<NerdFontInstaller.FontAsset> nerdFonts = new ArrayList<>();
         List<NerdFontInstaller.FontAsset> additionalFonts = new ArrayList<>();
+        // Clean stale font archives before loading the font catalogue.
+        TermuxTemporaryStorageManager.cleanupStaleFontInstallerFiles(appContext);
         boolean advancedProtectionEnabled = TermuxSecurityPolicy.isAdvancedProtectionEnabled(appContext);
         String nerdError = null;
         String additionalError = null;
