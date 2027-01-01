@@ -28,6 +28,9 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '17'
+    - name: Validate command storage helper syntax
+      shell: bash
+      run: bash -n app/src/main/assets/termux-command-storage.sh
     - name: Execute tests
       run: |
         ./gradlew test
