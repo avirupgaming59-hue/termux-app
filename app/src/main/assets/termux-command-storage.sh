@@ -79,8 +79,15 @@ archive_path() { printf '%s/%s.tar\n' "$ARCHIVES" "$1"; }
 checksum_path() { printf '%s/%s.sha256\n' "$DB/checksums" "$1"; }
 acquire_lock() {
   local attempt
+  local owner
   for attempt in {1..200}; do
-    if mkdir "$LOCK" 2>/dev/null; then printf '%s\n' "$$" > "$LOCK/pid"; return 0; fi
+    if mkdir "$LOCK" 2>/dev/null; then printf '%s\n' "$" > "$LOCK/pid"; return 0; fi
+    if [[ -f "$LOCK/pid" ]]; then
+      owner="$(cat "$LOCK/pid" 2>/dev/null || true)"
+      if [[ -n "$owner" ]] && ! kill -0 "$owner" 2>/dev/null; then
+        rm -rf "$LOCK" 2>/dev/null || true
+      fi
+    fi
     sleep 0.05
   done
   fail "another storage operation is active."
@@ -211,6 +218,7 @@ sweep_locked() {
 }
 restore_locked() {
   local command_name="$1" row kind id path key archive parent name target
+  command_name="${command_name##*/}"
   row="$(awk -F '\t' -v name="$command_name" '$1==name { row=$0 } END { print row }' "$INDEX" 2>/dev/null)"
   [[ -n "$row" ]] || return 1
   IFS=$'\t' read -r _ kind id path <<< "$row"
