@@ -141,7 +141,7 @@ scan_index() {
       fi
       is_elf "$target" || continue
       owner="$(dpkg-query -S "$target" 2>/dev/null | sed -n '1s/: .*//p')"
-      if [[ -n "$owner" ]]; then
+      if [[ -n "$owner" && "$target" == "$PREFIX"/bin/* ]]; then
         is_protected_package "$owner" && continue
         kind=apt; id="$owner"; path="$target"
       else
