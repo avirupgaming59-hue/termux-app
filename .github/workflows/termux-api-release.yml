@@ -222,13 +222,35 @@ jobs:
               --out "$output_apk" \
               "$aligned_apk"
             report="$output_apk.VERIFICATION.txt"
-            apksigner verify --verbose --print-certs "$output_apk" > "$report"
-            grep -Fq "Verified using v1 scheme (JAR signing): true" "$report"
-            grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$report"
-            grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$report"
+            echo "Verifying APK signature: $(basename "$output_apk")"
+            if ! apksigner verify --verbose --print-certs "$output_apk" > "$report"; then
+              echo "::error::apksigner verification failed for $(basename "$output_apk")."
+              cat "$report" || true
+              exit 1
+            fi
+            for scheme in \
+              "Verified using v1 scheme (JAR signing): true" \
+              "Verified using v2 scheme (APK Signature Scheme v2): true" \
+              "Verified using v3 scheme (APK Signature Scheme v3): true"; do
+              if ! grep -Fq "$scheme" "$report"; then
+                echo "::error::Missing required signature: $scheme"
+                cat "$report"
+                exit 1
+              fi
+            done
             actual_cert="$(awk '/Signer #1 certificate SHA-256 digest:/ {gsub(":", "", $NF); print tolower($NF); exit}' "$report")"
-            test "$actual_cert" = "$CERT_SHA256"
-            zipalign -c -v 4 "$output_apk" > "$output_apk.ZIPALIGN.txt"
+            if [ "$actual_cert" != "$CERT_SHA256" ]; then
+              echo "::error::Signing certificate mismatch for $(basename "$output_apk")."
+              echo "Expected certificate SHA-256: $CERT_SHA256"
+              echo "Actual certificate SHA-256:   $actual_cert"
+              cat "$report"
+              exit 1
+            fi
+            if ! zipalign -c -v 4 "$output_apk" > "$output_apk.ZIPALIGN.txt"; then
+              echo "::error::ZIP alignment verification failed for $(basename "$output_apk")."
+              cat "$output_apk.ZIPALIGN.txt" || true
+              exit 1
+            fi
             echo "Signed and verified: $(basename "$output_apk")"
           }
 
