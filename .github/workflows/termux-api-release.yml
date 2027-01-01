@@ -136,12 +136,12 @@ jobs:
         shell: bash
         working-directory: termux-api-source
         env:
-          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.1
-          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.1-termux-api
+          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.2
+          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.2-termux-api
         run: |
           set -euo pipefail
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
+          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.2-termux-api.apk"
 
       - name: Sign both apps with the existing Termux release certificate and verify V1/V2/V3
         if: github.event_name != 'pull_request'
@@ -211,23 +211,23 @@ jobs:
             sign_apk "$input_apk" "dist/$base_name-signed.apk"
           done
 
-          API_UNSIGNED_APK="termux-api-source/app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
+          API_UNSIGNED_APK="termux-api-source/app/build/outputs/apk/release/termux-api-app_v0.54.2-termux-api.apk"
           test -s "$API_UNSIGNED_APK"
-          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.2-termux-api-signed.apk"
 
           MAIN_ARM64_APK="$(find dist -maxdepth 1 -name '*_arm64-v8a-signed.apk' -print -quit)"
-          API_SIGNED_APK="dist/termux-api-app_v0.54.1-termux-api-signed.apk"
+          API_SIGNED_APK="dist/termux-api-app_v0.54.2-termux-api-signed.apk"
           test -n "$MAIN_ARM64_APK"
           test -s "$API_SIGNED_APK"
 
           aapt dump badging "$MAIN_ARM64_APK" > dist/TERMUX-APK-METADATA.txt
           grep -Fq "package: name='com.termux' versionCode='149' versionName='0.118.36'" dist/TERMUX-APK-METADATA.txt
           aapt dump badging "$API_SIGNED_APK" > dist/TERMUX-API-APK-METADATA.txt
-          grep -Fq "package: name='com.termux.api' versionCode='1004' versionName='0.54.1'" dist/TERMUX-API-APK-METADATA.txt
+          grep -Fq "package: name='com.termux.api' versionCode='1005' versionName='0.54.2'" dist/TERMUX-API-APK-METADATA.txt
 
           cat > dist/RELEASE-VERSIONS.txt <<'EOF'
           Termux app: 0.118.36 (versionCode 149), package com.termux
-          Termux:API fork companion app: 0.54.1 (versionCode 1004), package com.termux.api
+          Termux:API fork companion app: 0.54.2 (versionCode 1005), package com.termux.api
           Official Termux CLI package: termux-api 0.60.1 (install in Termux with: pkg install termux-api)
           Android package signing: existing Termux release certificate; V1, V2 and V3 verified.
           Both APKs use the same shared-UID signing certificate.
@@ -242,7 +242,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.36-termux-api-0.54.1-signed-release
+          name: termux-0.118.36-termux-api-0.54.2-signed-release
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -252,14 +252,14 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.118.36-termux-api.0.54.1
+          tag_name: v0.118.36-termux-api.0.54.2
           target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
-          name: Termux 0.118.36 + Termux:API 0.54.1
+          name: Termux 0.118.36 + Termux:API 0.54.2
           body: |
             Termux app release integrated with the avirupgaming59-hue/termux-api fork.
 
             - Termux: 0.118.36 (versionCode 149)
-            - Termux:API fork companion: 0.54.1
+            - Termux:API fork companion: 0.54.2
             - Official Termux CLI package: 0.60.1 (pkg install termux-api)
             - The Termux settings page includes the complete API command launcher.
             - Both APKs are signed with the existing Termux release certificate. V1, V2 and V3 signatures, package IDs, versions and ZIP alignment are verified in the attached reports.
