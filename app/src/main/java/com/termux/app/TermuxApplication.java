@@ -2,6 +2,7 @@ package com.termux.app;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import com.termux.BuildConfig;
 import com.termux.shared.errors.Error;
@@ -20,8 +21,11 @@ import com.termux.app.storage.WeeklyDriveBackupScheduler;
 import com.termux.app.storage.StorageCleanerScheduler;
 import com.termux.app.storage.SdCardStorageManager;
 import com.termux.app.storage.TermuxTemporaryStorageManager;
+import com.termux.app.storage.AdaptiveStorageEngine;
 
 public class TermuxApplication extends Application {
+
+    private SharedPreferences.OnSharedPreferenceChangeListener adaptiveStorageSettingsListener;
 
     private static final String LOG_TAG = "TermuxApplication";
 
@@ -92,6 +96,15 @@ public class TermuxApplication extends Application {
             "termux-appearance-temp-cleanup");
         appearanceCleanup.setDaemon(true);
         appearanceCleanup.start();
+
+        // Observe actual app-setting changes; the storage engine remains dormant otherwise.
+        TermuxAppSharedPreferences appPreferences = TermuxAppSharedPreferences.build(context);
+        if (appPreferences != null && appPreferences.getSharedPreferences() != null) {
+            adaptiveStorageSettingsListener = (sharedPreferences, key) ->
+                AdaptiveStorageEngine.schedule(context);
+            appPreferences.getSharedPreferences()
+                .registerOnSharedPreferenceChangeListener(adaptiveStorageSettingsListener);
+        }
     }
 
     public static void setLogConfig(Context context) {
