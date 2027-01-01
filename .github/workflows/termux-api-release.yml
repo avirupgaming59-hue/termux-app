@@ -4,7 +4,7 @@ name: Build, sign and release Termux with Termux:API
 on:
   push:
     branches:
-      - termux-api-integration-20261230
+      - integration/api-release-hardening-20270101
   workflow_dispatch:
   pull_request:
     branches:
@@ -40,6 +40,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Verify release signing secrets are configured
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
@@ -74,15 +75,64 @@ jobs:
           test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_arm64-v8a.apk"
           test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_universal.apk"
 
-      - name: Checkout official Termux:API v0.54.1 source
+      - name: Checkout Termux:API fork with notification permission fix
         uses: actions/checkout@v6
         with:
-          repository: termux/termux-api
-          ref: v0.54.1
+          repository: avirupgaming59-hue/termux-api
+          ref: integration/api-release-hardening-20270101
           path: termux-api-source
           persist-credentials: false
 
-      - name: Run official Termux:API lint and release build
+      - name: Set up Python for Android source security scanning
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Run MobSF static security audit on both source trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check mobsfscan==1.2.0
+          mkdir -p security-audit
+          mobsfscan --type android --json --no-fail --output security-audit/termux-app-mobsfscan.json \
+            app/src/main termux-shared/src/main terminal-view/src/main terminal-emulator/src/main
+          mobsfscan --type android --json --no-fail --output security-audit/termux-api-mobsfscan.json \
+            termux-api-source/app/src/main
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+
+          output = ["MobSF static source audit summary", ""]
+          for report in sorted(Path("security-audit").glob("*.json")):
+              data = json.loads(report.read_text(encoding="utf-8"))
+              counts = Counter()
+              for item in data.get("results", {}).values():
+                  severity = str(item.get("metadata", {}).get("severity", "UNKNOWN")).upper()
+                  counts[severity] += max(len(item.get("files", [])), 1)
+              output.extend([
+                  report.name,
+                  "Findings: " + str(sum(counts.values())),
+                  "Severity counts: " + ", ".join(
+                      f"{key}={counts[key]}" for key in sorted(counts)
+                  ),
+                  ""
+              ])
+          output.append("Static-analysis findings require manual triage; this report does not replace device testing or penetration testing.")
+          Path("security-audit/SECURITY-AUDIT-SUMMARY.txt").write_text(
+              "\n".join(output) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload MobSF security audit reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-api-security-audit-${{ github.run_id }}
+          path: security-audit/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Run Termux:API fork unit tests, lint and release build
         shell: bash
         working-directory: termux-api-source
         env:
@@ -90,10 +140,11 @@ jobs:
           TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.1-termux-api
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon :app:lintRelease :app:assembleRelease
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           test -s "app/build/outputs/apk/release/termux-api-app_v0.54.1-termux-api.apk"
 
       - name: Sign both apps with the existing Termux release certificate and verify V1/V2/V3
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.TERMUX_SIGNING_KEYSTORE_BASE64 }}
@@ -176,7 +227,7 @@ jobs:
 
           cat > dist/RELEASE-VERSIONS.txt <<'EOF'
           Termux app: 0.118.36 (versionCode 149), package com.termux
-          Official Termux:API companion app: 0.54.1 (versionCode 1004), package com.termux.api
+          Termux:API fork companion app: 0.54.1 (versionCode 1004), package com.termux.api
           Official Termux CLI package: termux-api 0.60.1 (install in Termux with: pkg install termux-api)
           Android package signing: existing Termux release certificate; V1, V2 and V3 verified.
           Both APKs use the same shared-UID signing certificate.
@@ -188,6 +239,7 @@ jobs:
           echo "All APK signature, certificate, package metadata and alignment checks passed."
 
       - name: Upload signed APKs and verification reports
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: termux-0.118.36-termux-api-0.54.1-signed-release
@@ -197,16 +249,17 @@ jobs:
           compression-level: 0
 
       - name: Publish GitHub release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.118.36-termux-api.0.54.1
           target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
           name: Termux 0.118.36 + Termux:API 0.54.1
           body: |
-            Termux app update with the official Termux:API companion app.
+            Termux app release integrated with the avirupgaming59-hue/termux-api fork.
 
             - Termux: 0.118.36 (versionCode 149)
-            - Official Termux:API companion: 0.54.1
+            - Termux:API fork companion: 0.54.1
             - Official Termux CLI package: 0.60.1 (pkg install termux-api)
             - The Termux settings page includes the complete API command launcher.
             - Both APKs are signed with the existing Termux release certificate. V1, V2 and V3 signatures, package IDs, versions and ZIP alignment are verified in the attached reports.
