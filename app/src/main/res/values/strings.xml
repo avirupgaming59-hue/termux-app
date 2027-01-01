@@ -209,7 +209,7 @@
         <string name="appearance_preferences_summary">Fonts and terminal appearance</string>
         <string name="appearance_category_title">Appearance</string>
         <string name="install_fonts_title">Install Fonts</string>
-        <string name="install_fonts_summary">Browse Nerd Fonts, Google Fonts and developer fonts. Only the selected font is downloaded.</string>
+        <string name="install_fonts_summary">Browse Nerd Fonts, Google Fonts and developer fonts. Only the selected font is downloaded. Large font archives above 128 MiB are skipped to limit temporary storage use.</string>
         <string name="terminal_background_title">Terminal Background</string>
         <string name="terminal_background_summary">Choose a background image and automatically generate a matching neon terminal palette.</string>
         <string name="terminal_background_category_title">Image Background</string>
