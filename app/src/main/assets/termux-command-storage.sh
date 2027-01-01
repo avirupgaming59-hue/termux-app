@@ -234,6 +234,10 @@ publish_archive() {
     sync
 }
 
+archive_matches_source() {
+    local archive="$1" source_root="$2"
+    tar --compare --file "$archive" --directory "$source_root" >/dev/null 2>&1
+}
 verify_archive() {
     local key="$1" archive expected actual expected_file
     archive="$(archive_path "$key")"
@@ -371,6 +375,10 @@ offload_apt() {
         rm -f "$temporary"
         return 0
     }
+    archive_matches_source "$temporary" / || {
+        rm -f "$temporary"
+        return 0
+    }
     publish_archive "$key" "$temporary" || {
         rm -f "$temporary"
         return 0
@@ -399,6 +407,10 @@ offload_file() {
         return 0
     }
     safe_tar_listing "$temporary" "${path#/}" || {
+        rm -f "$temporary"
+        return 0
+    }
+    archive_matches_source "$temporary" / || {
         rm -f "$temporary"
         return 0
     }
@@ -447,6 +459,10 @@ offload_directory() {
         return 0
     }
     safe_tar_listing "$temporary" "$name" || {
+        rm -f "$temporary"
+        return 0
+    }
+    archive_matches_source "$temporary" "$parent" || {
         rm -f "$temporary"
         return 0
     }
