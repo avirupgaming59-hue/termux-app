@@ -66,8 +66,8 @@ jobs:
         shell: bash
         env:
           TERMUX_PACKAGE_VARIANT: apt-android-7
-          TERMUX_APP_VERSION_NAME: 0.118.36
-          TERMUX_APK_VERSION_TAG: 0.118.36-termux-api
+          TERMUX_APP_VERSION_NAME: 0.118.37
+          TERMUX_APK_VERSION_TAG: 0.118.37-termux-api
           TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: '1'
         run: |
           set -euo pipefail
@@ -80,14 +80,14 @@ jobs:
           if [ "$LINT_EXIT" -ne 0 ]; then
             echo "::warning::Termux app lint reported issues; APK assembly completed and the report will be retained."
           fi
-          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_arm64-v8a.apk"
-          test -s "app/build/outputs/apk/release/termux-app_0.118.36-termux-api_universal.apk"
+          test -s "app/build/outputs/apk/release/termux-app_0.118.37-termux-api_arm64-v8a.apk"
+          test -s "app/build/outputs/apk/release/termux-app_0.118.37-termux-api_universal.apk"
 
       - name: Checkout Termux:API fork with notification permission fix
         uses: actions/checkout@v6
         with:
           repository: avirupgaming59-hue/termux-api
-          ref: a618206e0de8f9a12f834b001dd2fc0076641488
+          ref: c49297d1b714ad006d36348c8d7121e547ab4a61
           path: termux-api-source
           persist-credentials: false
 
@@ -144,8 +144,8 @@ jobs:
         shell: bash
         working-directory: termux-api-source
         env:
-          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.2
-          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.2-termux-api
+          TERMUX_API_APP__BUILD__APP_VERSION_NAME: 0.54.3
+          TERMUX_API_APP__BUILD__APK_VERSION_TAG: v0.54.3-termux-api
         run: |
           set -euo pipefail
           ./gradlew --no-daemon :app:testDebugUnitTest
@@ -157,7 +157,7 @@ jobs:
           if [ "$LINT_EXIT" -ne 0 ]; then
             echo "::warning::Termux:API lint reported issues; APK assembly completed and the report will be retained."
           fi
-          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.2-termux-api.apk"
+          test -s "app/build/outputs/apk/release/termux-api-app_v0.54.3-termux-api.apk"
 
       - name: Upload Termux API lint report for diagnostics
         if: always()
@@ -256,7 +256,7 @@ jobs:
             echo "Signed and verified: $(basename "$output_apk")"
           }
 
-          for input_apk in app/build/outputs/apk/release/termux-app_0.118.36-termux-api_*.apk; do
+          for input_apk in app/build/outputs/apk/release/termux-app_0.118.37-termux-api_*.apk; do
             test -s "$input_apk"
             base_name="$(basename "$input_apk" .apk)"
             sign_apk "$input_apk" "dist/$base_name-signed.apk"
@@ -280,21 +280,21 @@ jobs:
             exit 1
           }
           echo "Selected Termux:API APK: $API_UNSIGNED_APK"
-          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.2-termux-api-signed.apk"
+          sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.3-termux-api-signed.apk"
 
           MAIN_ARM64_APK="$(find dist -maxdepth 1 -name '*_arm64-v8a-signed.apk' -print -quit)"
-          API_SIGNED_APK="dist/termux-api-app_v0.54.2-termux-api-signed.apk"
+          API_SIGNED_APK="dist/termux-api-app_v0.54.3-termux-api-signed.apk"
           test -n "$MAIN_ARM64_APK"
           test -s "$API_SIGNED_APK"
 
           aapt dump badging "$MAIN_ARM64_APK" > dist/TERMUX-APK-METADATA.txt
-          grep -Fq "package: name='com.termux' versionCode='149' versionName='0.118.36'" dist/TERMUX-APK-METADATA.txt
+          grep -Fq "package: name='com.termux' versionCode='150' versionName='0.118.37'" dist/TERMUX-APK-METADATA.txt
           aapt dump badging "$API_SIGNED_APK" > dist/TERMUX-API-APK-METADATA.txt
-          grep -Fq "package: name='com.termux.api' versionCode='1005' versionName='0.54.2'" dist/TERMUX-API-APK-METADATA.txt
+          grep -Fq "package: name='com.termux.api' versionCode='1006' versionName='0.54.3'" dist/TERMUX-API-APK-METADATA.txt
 
           cat > dist/RELEASE-VERSIONS.txt <<'EOF'
-          Termux app: 0.118.36 (versionCode 149), package com.termux
-          Termux:API fork companion app: 0.54.2 (versionCode 1005), package com.termux.api
+          Termux app: 0.118.37 (versionCode 149), package com.termux
+          Termux:API fork companion app: 0.54.3 (versionCode 1005), package com.termux.api
           Official Termux CLI package: termux-api 0.60.1 (install in Termux with: pkg install termux-api)
           Android package signing: existing Termux release certificate; V1, V2 and V3 verified.
           Both APKs use the same shared-UID signing certificate.
@@ -309,7 +309,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.36-termux-api-0.54.2-signed-release
+          name: termux-0.118.37-termux-api-0.54.3-signed-release
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -319,14 +319,14 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.118.36-termux-api.0.54.2
+          tag_name: v0.118.37-termux-api.0.54.3
           target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
-          name: Termux 0.118.36 + Termux:API 0.54.2
+          name: Termux 0.118.37 + Termux:API 0.54.3
           body: |
             Termux app release integrated with the avirupgaming59-hue/termux-api fork.
 
-            - Termux: 0.118.36 (versionCode 149)
-            - Termux:API fork companion: 0.54.2
+            - Termux: 0.118.37 (versionCode 149)
+            - Termux:API fork companion: 0.54.3
             - Official Termux CLI package: 0.60.1 (pkg install termux-api)
             - The Termux settings page includes the complete API command launcher.
             - Both APKs are signed with the existing Termux release certificate. V1, V2 and V3 signatures, package IDs, versions and ZIP alignment are verified in the attached reports.
