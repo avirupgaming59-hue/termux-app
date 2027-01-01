@@ -3,9 +3,9 @@
 ## Lifecycle
 
 1. At the end of each completed interactive Bash/Zsh command, the prompt hook runs a synchronous storage sweep before showing the next prompt.
-2. A command index maps command names to the relevant apt package, standalone executable, global module or eligible Git repository bundle.
+2. A command index maps command names and interpreter script paths to the relevant apt package, standalone executable, global module or eligible Git repository bundle.
 3. The manager creates a tar archive on the SD card, verifies its SHA-256 digest, records the digest internally, and only then removes the eligible internal payload.
-4. When a cold command is entered again, Bash/Zsh command-not-found handling restores all indexed cold bundles, clears the shell command hash and retries the original command. Restoring all cold bundles ensures package tools and their already-indexed command dependencies are ready before execution.
+4. When a cold command is entered again, Bash/Zsh command-not-found handling restores the indexed cold bundles, clears the shell command hash and retries the original command. Interpreter wrappers also check the first script path passed to Python, Node, Bash, Ruby and other supported interpreters; an eligible cold Git checkout is restored before the interpreter is launched. Restoring all cold bundles ensures package tools and their already-indexed command dependencies are ready before execution.
 5. Before removing a file or bundle, the manager checks same-UID processes' executable paths, working directories, open descriptors and, for module/repository bundles, command lines. A live reference keeps the bundle internal.
 
 There is no seven-day inactivity requirement and no fixed archive-size or file-count ceiling. The command index is cached briefly to avoid running dpkg queries on every prompt; package-manager wrappers force a fresh scan after install/update/remove operations. The sweep runs synchronously before the next interactive prompt, so a large archive can delay that prompt.
