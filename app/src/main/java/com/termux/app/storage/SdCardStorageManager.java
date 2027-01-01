@@ -443,7 +443,7 @@ public final class SdCardStorageManager {
         script.append("    if (( ! $+functions[command_not_found_handler] )); then\n");
         script.append("      command_not_found_handler() {\n");
         script.append("        local __termux_missing_command=\"$1\"\n");
-        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then rehash; command \"$@\"; return $?; fi\n");
+        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore-all; then rehash; command \"$@\"; return $?; fi\n");
         script.append("        print -u2 -- \"zsh: command not found: $__termux_missing_command\"\n");
         script.append("        return 127\n");
         script.append("      }\n");
@@ -457,7 +457,7 @@ public final class SdCardStorageManager {
         script.append("      return \"$__termux_pm_status\"\n");
         script.append("    }\n");
         script.append("    if ! alias apt-get >/dev/null 2>&1; then alias apt-get='__termux_command_storage_run_package_manager apt-get'; fi\n");
-        script.append("    for __termux_pm_command in apt dpkg pkg npm bun pip pip3 pipx cargo go gem; do\n");
+        script.append("    for __termux_pm_command in apt dpkg pkg npm pnpm yarn bun pip pip3 pipx uv poetry cargo go gem; do\n");
         script.append("      if (( ! $+functions[$__termux_pm_command] && ! $+aliases[$__termux_pm_command] )); then\n");
         script.append("        eval \"$__termux_pm_command() { __termux_command_storage_run_package_manager \\\"$__termux_pm_command\\\" \\\"\\$@\\\"; }\"\n");
         script.append("      fi\n");
@@ -469,7 +469,7 @@ public final class SdCardStorageManager {
         script.append("    if ! declare -F command_not_found_handle >/dev/null 2>&1; then\n");
         script.append("      command_not_found_handle() {\n");
         script.append("        local __termux_missing_command=\"$1\"\n");
-        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then hash -r; command \"$@\"; return $?; fi\n");
+        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore-all; then hash -r; command \"$@\"; return $?; fi\n");
         script.append("        printf 'bash: %s: command not found\\\\n' \"$__termux_missing_command\" >&2\n");
         script.append("        return 127\n");
         script.append("      }\n");
@@ -483,7 +483,7 @@ public final class SdCardStorageManager {
         script.append("      return \"$__termux_pm_status\"\n");
         script.append("    }\n");
         script.append("    if ! alias apt-get >/dev/null 2>&1; then alias apt-get='__termux_command_storage_run_package_manager apt-get'; fi\n");
-        script.append("    for __termux_pm_command in apt dpkg pkg npm bun pip pip3 pipx cargo go gem; do\n");
+        script.append("    for __termux_pm_command in apt dpkg pkg npm pnpm yarn bun pip pip3 pipx uv poetry cargo go gem; do\n");
         script.append("      if ! declare -F \"$__termux_pm_command\" >/dev/null 2>&1 && ! alias \"$__termux_pm_command\" >/dev/null 2>&1; then\n");
         script.append("        eval \"$__termux_pm_command() { __termux_command_storage_run_package_manager \\\"$__termux_pm_command\\\" \\\"\\$@\\\"; }\"\n");
         script.append("      fi\n");
