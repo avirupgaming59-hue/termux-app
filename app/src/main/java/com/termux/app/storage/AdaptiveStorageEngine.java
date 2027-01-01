@@ -161,8 +161,11 @@ public final class AdaptiveStorageEngine {
                     throw new IOException("Could not publish the verified SD cache directory.");
                 published = true;
 
+                // Re-resolve the full HOME path to detect a parent directory replaced by a symlink.
+                File sourcePathAfterCopy = safeChild(home, spec.sourceRelativePath);
                 // Re-check once more after publication to avoid unlinking a cache another shell opened.
-                if (hasOpenFileUnder(source, collectOpenFilePaths()) ||
+                if (!sourcePathAfterCopy.getCanonicalPath().equals(source.getCanonicalPath()) ||
+                    hasOpenFileUnder(source, collectOpenFilePaths()) ||
                     !treeStillMatches(source, snapshot)) {
                     result.duplicateTreesKept++;
                     continue;
@@ -410,8 +413,25 @@ public final class AdaptiveStorageEngine {
     }
 
     private static File safeChild(File root, String relativePath) throws IOException {
-        File canonicalRoot = root.getCanonicalFile();
-        File candidate = new File(canonicalRoot, relativePath).getCanonicalFile();
+        if (relativePath == null || relativePath.startsWith("/") ||
+            relativePath.indexOf('\\\\') >= 0)
+            throw new IOException("Invalid adaptive storage relative path.");
+
+        File absoluteRoot = root.getAbsoluteFile();
+        if (isSymlink(absoluteRoot))
+            throw new IOException("Adaptive storage root cannot be a symbolic link.");
+
+        File cursor = absoluteRoot;
+        for (String part : relativePath.split("/")) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part))
+                throw new IOException("Unsafe adaptive storage path component.");
+            cursor = new File(cursor, part);
+            if (isSymlink(cursor))
+                throw new IOException("Adaptive storage refuses symbolic links in managed paths.");
+        }
+
+        File canonicalRoot = absoluteRoot.getCanonicalFile();
+        File candidate = cursor.getCanonicalFile();
         String rootPath = canonicalRoot.getPath();
         if (!candidate.getPath().startsWith(rootPath + File.separator))
             throw new IOException("Adaptive storage path escaped its permitted directory.");
