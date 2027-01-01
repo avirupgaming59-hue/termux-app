@@ -238,8 +238,24 @@ jobs:
             sign_apk "$input_apk" "dist/$base_name-signed.apk"
           done
 
-          API_UNSIGNED_APK="termux-api-source/app/build/outputs/apk/release/termux-api-app_v0.54.2-termux-api.apk"
-          test -s "$API_UNSIGNED_APK"
+          API_APK_DIR="termux-api-source/app/build/outputs/apk/release"
+          echo "Termux:API release APK outputs:"
+          find "$API_APK_DIR" -maxdepth 1 -type f -name '*.apk' -printf '%f (%s bytes)\\n' | sort
+
+          API_UNSIGNED_APK=""
+          for candidate in "$API_APK_DIR"/*.apk; do
+            [ -s "$candidate" ] || continue
+            candidate_metadata="$(aapt dump badging "$candidate" 2>/dev/null || true)"
+            if printf '%s\\n' "$candidate_metadata" | grep -Fq "package: name='com.termux.api'"; then
+              API_UNSIGNED_APK="$candidate"
+              break
+            fi
+          done
+          test -n "$API_UNSIGNED_APK" || {
+            echo "::error::Could not find a non-empty Termux:API APK with package ID com.termux.api."
+            exit 1
+          }
+          echo "Selected Termux:API APK: $API_UNSIGNED_APK"
           sign_apk "$API_UNSIGNED_APK" "dist/termux-api-app_v0.54.2-termux-api-signed.apk"
 
           MAIN_ARM64_APK="$(find dist -maxdepth 1 -name '*_arm64-v8a-signed.apk' -print -quit)"
