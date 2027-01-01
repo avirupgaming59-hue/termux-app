@@ -418,6 +418,7 @@ public final class AdaptiveStorageEngine {
     private static boolean deleteSnapshotFiles(File sourceRoot, TreeSnapshot snapshot)
         throws IOException {
         boolean complete = true;
+        Set<String> openFiles = collectOpenFilePaths();
         for (FileSnapshot expected : snapshot.files) {
             if (Thread.currentThread().isInterrupted())
                 throw new IOException("Adaptive Storage Engine task was interrupted.");
@@ -432,7 +433,7 @@ public final class AdaptiveStorageEngine {
             }
 
             String canonicalPath = source.getCanonicalPath();
-            if (collectOpenFilePaths().contains(canonicalPath)) {
+            if (openFiles.contains(canonicalPath)) {
                 complete = false;
                 continue;
             }
@@ -445,7 +446,7 @@ public final class AdaptiveStorageEngine {
 
         List<String> directories = new ArrayList<>(snapshot.directories);
         java.util.Collections.sort(directories, (left, right) ->
-            Integer.compare(right.length(), left.length()));
+            Integer.compare(right.split("/").length, left.split("/").length));
         for (String relativeDirectory : directories) {
             File directory = safeChild(sourceRoot, relativeDirectory);
             if (!directory.exists()) continue;
@@ -462,9 +463,11 @@ public final class AdaptiveStorageEngine {
             if (!directory.delete()) complete = false;
         }
 
-        File[] remaining = sourceRoot.listFiles();
-        if (remaining != null && remaining.length == 0) sourceRoot.delete();
-        else if (remaining == null || remaining.length > 0) complete = false;
+        if (sourceRoot.exists()) {
+            File[] remaining = sourceRoot.listFiles();
+            if (remaining != null && remaining.length == 0) sourceRoot.delete();
+            else if (remaining == null || remaining.length > 0) complete = false;
+        }
         return complete;
     }
 
