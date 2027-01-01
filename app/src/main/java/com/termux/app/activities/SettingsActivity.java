@@ -1,9 +1,11 @@
 package com.termux.app.activities;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -152,6 +154,18 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 TermuxAPIAppSharedPreferences preferences = TermuxAPIAppSharedPreferences.build(context, false);
                 // If failed to get app preferences, then likely app is not installed, so do not show its preference
                 termuxAPIPreference.setVisible(preferences != null);
+                termuxAPIPreference.setOnPreferenceClickListener(preference -> {
+                    Intent apiIntent = new Intent().setClassName(
+                        "com.termux.api",
+                        "com.termux.api.activities.TermuxAPIMainActivity"
+                    );
+                    try {
+                        context.startActivity(apiIntent);
+                    } catch (ActivityNotFoundException exception) {
+                        Toast.makeText(context, "Termux:API companion app is not installed.", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                });
             }
         }
 
