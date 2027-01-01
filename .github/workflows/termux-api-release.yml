@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: avirupgaming59-hue/termux-api
-          ref: f58dfa6fcf4999c6b4d5a28a94afcb04798deaf9
+          ref: 92f3463f032d6bd2792d51468f040d6cdcaf54ba
           path: termux-api-source
           persist-credentials: false
 
@@ -142,6 +142,17 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           test -s "app/build/outputs/apk/release/termux-api-app_v0.54.2-termux-api.apk"
+
+      - name: Upload Termux API lint report for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-api-lint-report-${{ github.run_id }}
+          path: |
+            termux-api-source/app/build/reports/lint-results-release.html
+            termux-api-source/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Sign both apps with the existing Termux release certificate and verify V1/V2/V3
         if: github.event_name != 'pull_request'
