@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: avirupgaming59-hue/termux-api
-          ref: 46098d6326c731f84ddcf708b54480e98ceb8d8e
+          ref: 166bf5c135f1901c9837c6991bf614b4d22e605d
           path: termux-api-source
           persist-credentials: false
 
