@@ -300,13 +300,18 @@ scan_index() {
     mv -f "$INDEX.tmp" "$INDEX"
 }
 
-collect_package_binaries() {
+collect_package_payload() {
     local package="$1" output="$2" path
     : > "$output"
     while IFS= read -r path; do
-        case "$path" in "$PREFIX"/bin/*) ;; *) continue ;; esac
-        [[ ! -L "$path" ]] || continue
-        is_executable_file "$path" || continue
+        case "$path" in
+            "$PREFIX"/bin/*|"$PREFIX"/lib/*|"$PREFIX"/libexec/*|"$PREFIX"/share/*) ;;
+            *) continue ;;
+        esac
+        case "$path" in
+            *.so|*.so.*|*/doc/*|*/man/*|*/info/*|*/locale/*|*/pkgconfig/*|*/cmake/*) continue ;;
+        esac
+        [[ -f "$path" && ! -L "$path" ]] || continue
         printf '%s\n' "${path#/}" >> "$output"
     done < <(dpkg-query -L "$package" 2>/dev/null)
     [[ -s "$output" ]]
@@ -320,7 +325,7 @@ offload_apt() {
 
     if [[ ! -s "$list" ]]; then
         package_is_installed "$package" || return 0
-        collect_package_binaries "$package" "$list" || return 0
+        collect_package_payload "$package" "$list" || return 0
     fi
 
     while IFS= read -r member; do
@@ -343,7 +348,7 @@ offload_apt() {
         rm -f "$temporary"
         return 0
     }
-    safe_tar_listing "$temporary" "data/data/com.termux/files/usr/bin/" || {
+    safe_tar_listing "$temporary" "data/data/com.termux/files/usr/" || {
         rm -f "$temporary"
         return 0
     }
@@ -473,7 +478,7 @@ restore_locked() {
             key="$(archive_key_for_package "$id")"
             archive="$(archive_path "$key")"
             verify_archive "$key" || return 1
-            safe_tar_listing "$archive" "data/data/com.termux/files/usr/bin/" || return 1
+            safe_tar_listing "$archive" "data/data/com.termux/files/usr/" || return 1
             tar -C / -xpf "$archive" 2>/dev/null || return 1
             [[ -x "$path" || -L "$path" ]] || {
                 target="$(readlink -f "$path" 2>/dev/null || true)"
