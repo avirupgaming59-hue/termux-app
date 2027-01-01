@@ -179,8 +179,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.36
-          Version code: 149
+          Version: 0.118.37
+          Version code: 150
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -239,7 +239,7 @@ jobs:
 
 
           ### Compatibility and verification
-          - Package: com.termux; version: 0.118.36; versionCode: 149.
+          - Package: com.termux; version: 0.118.37; versionCode: 150.
           - Package variant: apt-android-7; universal APK.
           - Existing production signing certificate is preserved for update compatibility.
           - CI verifies APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1, V2 and V3.
