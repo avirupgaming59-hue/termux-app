@@ -306,65 +306,65 @@ public final class SdCardStorageManager {
         String npmCacheDataPath = npmCacheData.getCanonicalPath();
         String bunCache = bunCacheDirectory.getCanonicalPath();
 
-        script.append("__termux_adaptive_apply_cache_paths() {\nn");
+        script.append("__termux_adaptive_apply_cache_paths() {\n");
         script.append("  if [ -d ").append(shellQuote(npmCacheDataPath))
             .append(" ] && [ -w ").append(shellQuote(npmCacheDataPath))
-            .append(" ] && [ ! -d ").append(shellQuote(npmSource)).append(" ]; then\nn");
+            .append(" ] && [ ! -d ").append(shellQuote(npmSource)).append(" ]; then\n");
         script.append("    if { [ -z \"${npm_config_cache-}\" ] || [ \"${npm_config_cache-}\" = ")
             .append(shellQuote(npmCache)).append(" ]; } && { [ -z \"${NPM_CONFIG_CACHE-}\" ] || [ \"${NPM_CONFIG_CACHE-}\" = ")
-            .append(shellQuote(npmCache)).append(" ]; }; then\nn");
-        script.append("      export npm_config_cache=").append(shellQuote(npmCache)).append("\nn");
-        script.append("      export NPM_CONFIG_CACHE=\\"$npm_config_cache\\"\nn");
-        script.append("    fi\nn");
-        script.append("  else\nn");
+            .append(shellQuote(npmCache)).append(" ]; }; then\n");
+        script.append("      export npm_config_cache=").append(shellQuote(npmCache)).append("\n");
+        script.append("      export NPM_CONFIG_CACHE=\"$npm_config_cache\"\n");
+        script.append("    fi\n");
+        script.append("  else\n");
         script.append("    if [ \"${npm_config_cache-}\" = ").append(shellQuote(npmCache))
-            .append(" ]; then unset npm_config_cache; fi\nn");
+            .append(" ]; then unset npm_config_cache; fi\n");
         script.append("    if [ \"${NPM_CONFIG_CACHE-}\" = ").append(shellQuote(npmCache))
-            .append(" ]; then unset NPM_CONFIG_CACHE; fi\nn");
-        script.append("  fi\nn");
+            .append(" ]; then unset NPM_CONFIG_CACHE; fi\n");
+        script.append("  fi\n");
 
         script.append("  if [ -d ").append(shellQuote(bunCache))
             .append(" ] && [ -w ").append(shellQuote(bunCache))
-            .append(" ] && [ ! -d ").append(shellQuote(bunSource)).append(" ]; then\nn");
+            .append(" ] && [ ! -d ").append(shellQuote(bunSource)).append(" ]; then\n");
         script.append("    if [ -z \"${BUN_INSTALL_CACHE_DIR-}\" ] || [ \"${BUN_INSTALL_CACHE_DIR-}\" = ")
-            .append(shellQuote(bunCache)).append(" ]; then\nn");
-        script.append("      export BUN_INSTALL_CACHE_DIR=").append(shellQuote(bunCache)).append("\nn");
-        script.append("    fi\nn");
-        script.append("  else\nn");
+            .append(shellQuote(bunCache)).append(" ]; then\n");
+        script.append("      export BUN_INSTALL_CACHE_DIR=").append(shellQuote(bunCache)).append("\n");
+        script.append("    fi\n");
+        script.append("  else\n");
         script.append("    if [ \"${BUN_INSTALL_CACHE_DIR-}\" = ").append(shellQuote(bunCache))
-            .append(" ]; then unset BUN_INSTALL_CACHE_DIR; fi\nn");
-        script.append("  fi\nn");
-        script.append("}\nn");
-        script.append("__termux_adaptive_apply_cache_paths\nn");
+            .append(" ]; then unset BUN_INSTALL_CACHE_DIR; fi\n");
+        script.append("  fi\n");
+        script.append("}\n");
+        script.append("__termux_adaptive_apply_cache_paths\n");
 
         // Install the local command hook once even when multiple startup files source this script.
-        script.append("if [ \"${__TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED:-0}\" != 1 ]; then\nn");
-        script.append("  __TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED=1\nn");
-        script.append("  __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=0\nn");
-        script.append("  __termux_adaptive_storage_prompt() {\nn");
-        script.append("    local __termux_adaptive_previous_status=$?\nn");
-        script.append("    __termux_adaptive_apply_cache_paths\nn");
-        script.append("    if [ \"$__TERMUX_ADAPTIVE_STORAGE_PROMPT_READY\" = 1 ] && [ -x /system/bin/am ]; then\nn");
+        script.append("if [ \"${__TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED:-0}\" != 1 ]; then\n");
+        script.append("  __TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED=1\n");
+        script.append("  __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=0\n");
+        script.append("  __termux_adaptive_storage_prompt() {\n");
+        script.append("    local __termux_adaptive_previous_status=$?\n");
+        script.append("    __termux_adaptive_apply_cache_paths\n");
+        script.append("    if [ \"$__TERMUX_ADAPTIVE_STORAGE_PROMPT_READY\" = 1 ] && [ -x /system/bin/am ]; then\n");
         script.append("      ( /system/bin/am broadcast -a ")
             .append(shellQuote(AdaptiveStorageEngine.ACTION_TRIGGER))
-            .append(" -p 'com.termux' >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &\nn");
-        script.append("    fi\nn");
-        script.append("    __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=1\nn");
-        script.append("    return \"$__termux_adaptive_previous_status\"\nn");
-        script.append("  }\nn");
-        script.append("  if [ -n \"$ZSH_VERSION\" ]; then\nn");
-        script.append("    autoload -Uz add-zsh-hook 2>/dev/null || true\nn");
-        script.append("    add-zsh-hook precmd __termux_adaptive_storage_prompt 2>/dev/null || true\nn");
-        script.append("  elif [ -n \"$BASH_VERSION\" ]; then\nn");
-        script.append("    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\nn");
-        script.append("      case \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" in *'__termux_adaptive_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_adaptive_storage_prompt) ;; esac\nn");
-        script.append("    elif declare -p PROMPT_COMMAND >/dev/null 2>&1; then\nn");
-        script.append("      case \";$PROMPT_COMMAND;\" in *';__termux_adaptive_storage_prompt;'*) ;; *) if [ -n \"$PROMPT_COMMAND\" ]; then PROMPT_COMMAND=\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\"; else PROMPT_COMMAND=__termux_adaptive_storage_prompt; fi ;; esac\nn");
-        script.append("    else\nn");
-        script.append("      PROMPT_COMMAND=__termux_adaptive_storage_prompt\nn");
-        script.append("    fi\nn");
-        script.append("  fi\nn");
-        script.append("fi\nn");
+            .append(" -p 'com.termux' >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &\n");
+        script.append("    fi\n");
+        script.append("    __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=1\n");
+        script.append("    return \"$__termux_adaptive_previous_status\"\n");
+        script.append("  }\n");
+        script.append("  if [ -n \"$ZSH_VERSION\" ]; then\n");
+        script.append("    autoload -Uz add-zsh-hook 2>/dev/null || true\n");
+        script.append("    add-zsh-hook precmd __termux_adaptive_storage_prompt 2>/dev/null || true\n");
+        script.append("  elif [ -n \"$BASH_VERSION\" ]; then\n");
+        script.append("    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\n");
+        script.append("      case \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" in *'__termux_adaptive_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_adaptive_storage_prompt) ;; esac\n");
+        script.append("    elif declare -p PROMPT_COMMAND >/dev/null 2>&1; then\n");
+        script.append("      case \";$PROMPT_COMMAND;\" in *';__termux_adaptive_storage_prompt;'*) ;; *) if [ -n \"$PROMPT_COMMAND\" ]; then PROMPT_COMMAND=\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\"; else PROMPT_COMMAND=__termux_adaptive_storage_prompt; fi ;; esac\n");
+        script.append("    else\n");
+        script.append("      PROMPT_COMMAND=__termux_adaptive_storage_prompt\n");
+        script.append("    fi\n");
+        script.append("  fi\n");
+        script.append("fi\n");
         appendCdFunction(script, "cproj", "PROJECTS");
         appendCdFunction(script, "clinux", "LINUX_FILES");
         appendCdFunction(script, "csource", "OPENSOURCE");
