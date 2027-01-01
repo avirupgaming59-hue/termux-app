@@ -18,7 +18,7 @@ Only these regenerable package-manager cache roots may be tiered:
 | `$HOME/.npm/_cacache` | `$WORKSPACE/Termux-Cache/npm/_cacache` |
 | `$HOME/.bun/install/cache` | `$WORKSPACE/Termux-Cache/bun/install-cache` |
 
-The shell startup script directs npm and Bun cache writes to the SD folders when the selected workspace is readable and writable. It does not redirect generic XDG cache, so application data remains internal by default.
+The first command continues using the existing internal cache while the engine checks it. Only after the complete inactive cache has been verified and moved does the shell activate the SD path, at the next prompt. The same shell can switch without restarting once the marker is published. It does not redirect generic XDG cache, so application data remains internal by default.
 
 OpenCode databases, sessions, credentials, configs, project files, plugins, managed binaries, Termux `$PREFIX`, DarkFly data, shell startup files and other arbitrary paths are not candidates.
 
@@ -33,6 +33,6 @@ OpenCode databases, sessions, credentials, configs, project files, plugins, mana
 
 ## Runtime behavior and limitations
 
-Cache paths point directly at SD after the next shell starts, so files do not need to be copied back to internal storage before npm/Bun can read them. The engine does not promise 1 ms access or restoration: SD latency depends on the card and Android storage implementation. When the SD workspace is unavailable, the shell does not set these cache variables and npm/Bun can regenerate caches internally.
+After a verified migration, npm/Bun point directly at the SD cache path, so files do not need to be copied back to internal storage before they can be read. The engine does not promise 1 ms access or restoration: SD latency depends on the card and Android storage implementation. When the SD workspace is unavailable, the shell does not set these cache variables and npm/Bun can regenerate caches internally.
 
 The engine deliberately does not move OpenCode or DarkFly installation data because their cache directories can also contain runtime binaries, plugins or application-managed state. Those paths require a tool-specific supported relocation mechanism before they can be safely tiered.
