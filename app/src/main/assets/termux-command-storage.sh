@@ -20,7 +20,7 @@ fail() { log "termux-command-storage: $*"; return 1; }
     fail "SD workspace is not configured safely."
     exit 1
 }
-mkdir -p "$STORE" "$ARCHIVES" "$DB/checksums" "$DB/tmp" 2>/dev/null || {
+mkdir -p "$STORE" "$ARCHIVES" "$DB/checksums" "$DB/tmp" "$DB/package-lists" 2>/dev/null || {
     fail "cannot prepare storage directories."
     exit 1
 }
@@ -290,12 +290,24 @@ collect_package_binaries() {
 }
 
 offload_apt() {
-    local package="$1" key list temporary member full_path
+    local package="$1" key list temporary member full_path has_internal_file=no
     key="$(archive_key_for_package "$package")"
-    list="$DB/tmp/package-files-$(hash_text "$package").txt"
+    list="$DB/package-lists/$(hash_text "$package").txt"
     is_protected_package "$package" && return 0
+
+    if [[ ! -s "$list" ]]; then
+        package_is_installed "$package" || return 0
+        collect_package_binaries "$package" "$list" || return 0
+    fi
+
+    while IFS= read -r member; do
+        if [[ -f "/$member" ]]; then
+            has_internal_file=yes
+            break
+        fi
+    done < "$list"
+    [[ "$has_internal_file" == yes ]] || return 0
     package_is_installed "$package" || return 0
-    collect_package_binaries "$package" "$list" || return 0
 
     while IFS= read -r member; do
         full_path="/$member"
@@ -322,7 +334,6 @@ offload_apt() {
         path_is_in_use "$full_path" no || rm -f -- "$full_path"
     done < "$list"
 }
-
 offload_file() {
     local id="$1" path="$2" key="file-$id" temporary
     is_executable_file "$path" || return 0
@@ -353,7 +364,7 @@ offload_file() {
 }
 
 offload_directory() {
-    local id="$1" path="$2" key="dir-$id" temporary parent name link link_target
+    local id="$1" path="$2" key="dir-$id" temporary parent name link link_target link_list
     [[ -d "$path" && ! -L "$path" ]] || return 0
     case "$path" in
         "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;;
@@ -361,11 +372,23 @@ offload_directory() {
     esac
     path_is_in_use "$path" yes && return 0
 
+    link_list="$DB/tmp/symlinks-$(hash_text "$path").bin"
+    find "$path" -type l -print0 > "$link_list" 2>/dev/null || {
+        rm -f "$link_list"
+        return 0
+    }
     while IFS= read -r -d '' link; do
         link_target="$(readlink -f "$link" 2>/dev/null || true)"
-        [[ -n "$link_target" ]] || return 0
-        case "$link_target" in "$path"|"$path"/*) ;; *) return 0 ;; esac
-    done < <(find "$path" -type l -print0 2>/dev/null)
+        [[ -n "$link_target" ]] || {
+            rm -f "$link_list"
+            return 0
+        }
+        case "$link_target" in
+            "$path"|"$path"/*) ;;
+            *) rm -f "$link_list"; return 0 ;;
+        esac
+    done < "$link_list"
+    rm -f "$link_list"
 
     parent="${path%/*}"
     name="${path##*/}"
@@ -386,14 +409,14 @@ offload_directory() {
 
     path_is_in_use "$path" yes || rm -rf -- "$path"
 }
-
 sweep_locked() {
     local refresh="${1:-no}" command_name kind id path command_path key now last
-    : > "$DB/tmp/swept.keys"
+    local -A seen_bundles=()
     now="$(date +%s 2>/dev/null || printf '0')"
     last="$(cat "$DB/index-scan-time" 2>/dev/null || printf '0')"
     if [[ "$refresh" == yes || ! -s "$INDEX" || ! "$last" =~ ^[0-9]+$ ]] ||
-        (( now > 0 && (now < last || now - last >= 60) )); then
+        (( now > 0 && (now < last || now - last >= 300) )); then
+        rm -f "$DB/package-lists/"*.txt 2>/dev/null || true
         scan_index || return 1
         printf '%s\n' "$now" > "$DB/index-scan-time.tmp"
         mv -f "$DB/index-scan-time.tmp" "$DB/index-scan-time"
@@ -402,18 +425,16 @@ sweep_locked() {
     while IFS=$'\t' read -r command_name kind id path command_path; do
         [[ -n "$kind" && -n "$id" && -n "$path" ]] || continue
         key="$kind|$id"
-        grep -Fqx "$key" "$DB/tmp/swept.keys" 2>/dev/null && continue
-        printf '%s\n' "$key" >> "$DB/tmp/swept.keys"
+        [[ -n "${seen_bundles[$key]:-}" ]] && continue
+        seen_bundles["$key"]=1
+
         case "$kind" in
             apt) offload_apt "$id" ;;
             file) offload_file "$id" "$path" ;;
             dir) offload_directory "$id" "$path" ;;
         esac
     done < "$INDEX"
-
-    rm -f "$DB/tmp/swept.keys"
 }
-
 restore_locked() {
     local command_name="$1" row kind id path command_path key archive parent name target
     command_name="${command_name##*/}"
