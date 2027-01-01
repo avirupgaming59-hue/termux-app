@@ -61,6 +61,11 @@ jobs:
             "build-tools;36.0.0" \
             "ndk;29.0.14206865"
 
+      - name: Validate command storage shell helper syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n app/src/main/assets/termux-command-storage.sh
       - name: Run Termux unit tests, lint and release build
         shell: bash
         env:
