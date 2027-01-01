@@ -477,8 +477,13 @@ restore_locked() {
 
     case "$kind" in
         apt)
-            [[ -x "$path" ]] && return 0
             package_is_installed "$id" || return 1
+            local package_list="$DB/package-lists/$(hash_text "$id").txt" member missing=no
+            [[ -s "$package_list" ]] || return 1
+            while IFS= read -r member; do
+                [[ -f "/$member" ]] || { missing=yes; break; }
+            done < "$package_list"
+            [[ "$missing" == yes ]] || return 0
             key="$(archive_key_for_package "$id")"
             archive="$(archive_path "$key")"
             verify_archive "$key" || return 1
@@ -489,6 +494,7 @@ restore_locked() {
                 [[ -n "$target" && -x "$target" ]]
             } ;;
         file)
+            [[ "$id" == "$(hash_text "file|$path")" ]] || return 1
             [[ -x "$path" ]] && return 0
             key="file-$id"
             verify_archive "$key" || return 1
@@ -501,6 +507,7 @@ restore_locked() {
             tar -C / -xpf "$(archive_path "$key")" 2>/dev/null || return 1
             [[ -x "$path" ]] ;;
         dir)
+            [[ "$id" == "$(hash_text "dir|$path")" ]] || return 1
             [[ -d "$path" ]] && return 0
             [[ -n "$command_path" && -L "$command_path" ]] || return 1
             key="dir-$id"
@@ -516,6 +523,7 @@ restore_locked() {
             tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
             [[ -d "$path" ]] ;;
         repo)
+            [[ "$id" == "$(hash_text "repo|$path")" ]] || return 1
             [[ -d "$path/.git" && ! -L "$path/.git" ]] && return 0
             key="dir-$id"
             verify_archive "$key" || return 1
