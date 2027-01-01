@@ -154,12 +154,19 @@ public final class AdaptiveStorageEngine {
                 }
 
                 // Re-check open descriptors and every source byte immediately before publication.
-                if (hasOpenFileUnder(source, collectOpenFilePaths())) continue;
+                        if (hasOpenFileUnder(source, collectOpenFilePaths())) continue;
                 if (!treeStillMatches(source, snapshot)) continue;
                 if (destination.exists()) continue;
                 if (!staging.renameTo(destination))
                     throw new IOException("Could not publish the verified SD cache directory.");
                 published = true;
+
+                // Re-check once more after publication to avoid unlinking a cache another shell opened.
+                if (hasOpenFileUnder(source, collectOpenFilePaths()) ||
+                    !treeStillMatches(source, snapshot)) {
+                    result.duplicateTreesKept++;
+                    continue;
+                }
 
                 // The destination is now a complete verified copy. Only now remove its stale source.
                 if (deleteTreeWithoutFollowingLinks(source)) {
@@ -209,6 +216,12 @@ public final class AdaptiveStorageEngine {
         int type = stat.st_mode & OsConstants.S_IFMT;
 
         if (type == OsConstants.S_IFDIR) {
+            if (!current.equals(root)) {
+                String rootPath = root.getCanonicalPath();
+                String currentPath = current.getCanonicalPath();
+                if (!currentPath.startsWith(rootPath + File.separator)) return false;
+                snapshot.directories.add(currentPath.substring(rootPath.length() + 1));
+            }
             File[] children = current.listFiles();
             if (children == null) return false;
             for (File child : children) {
@@ -278,15 +291,52 @@ public final class AdaptiveStorageEngine {
     }
 
     private static boolean treeStillMatches(File sourceRoot, TreeSnapshot snapshot) throws IOException {
-        if (snapshot.files.size() == 0) return false;
-        for (FileSnapshot snapshotFile : snapshot.files) {
-            File source = safeChild(sourceRoot, snapshotFile.relativePath);
-            if (isSymlink(source) || !source.isFile() ||
-                source.length() != snapshotFile.length ||
-                source.lastModified() != snapshotFile.modifiedMillis ||
-                snapshotFile.sha256 == null ||
-                !snapshotFile.sha256.equals(sha256(source))) return false;
+        if (snapshot.files.isEmpty()) return false;
+        Set<String> currentDirectories = new HashSet<>();
+        Map<String, File> currentFiles = new HashMap<>();
+        if (!collectCurrentTree(sourceRoot, sourceRoot, currentDirectories, currentFiles)) return false;
+        if (!currentDirectories.equals(snapshot.directories) ||
+            currentFiles.size() != snapshot.files.size()) return false;
+
+        for (FileSnapshot expected : snapshot.files) {
+            File source = currentFiles.get(expected.relativePath);
+            if (source == null || isSymlink(source) || !source.isFile() ||
+                source.length() != expected.length ||
+                source.lastModified() != expected.modifiedMillis ||
+                expected.sha256 == null ||
+                !expected.sha256.equals(sha256(source))) return false;
         }
+        return true;
+    }
+
+    /** Verify the whole source tree shape, not only the files seen during the first scan. */
+    private static boolean collectCurrentTree(File root, File current,
+                                              Set<String> directories,
+                                              Map<String, File> files) throws IOException {
+        if (isSymlink(current)) return false;
+        StructStat stat = lstat(current);
+        int type = stat.st_mode & OsConstants.S_IFMT;
+        String rootPath = root.getCanonicalPath();
+        String currentPath = current.getCanonicalPath();
+
+        if (type == OsConstants.S_IFDIR) {
+            if (!current.equals(root)) {
+                if (!currentPath.startsWith(rootPath + File.separator)) return false;
+                directories.add(currentPath.substring(rootPath.length() + 1));
+            }
+            File[] children = current.listFiles();
+            if (children == null) return false;
+            for (File child : children) {
+                if (!collectCurrentTree(root, child, directories, files)) return false;
+            }
+            return true;
+        }
+
+        if (type != OsConstants.S_IFREG ||
+            !currentPath.startsWith(rootPath + File.separator)) return false;
+        String relative = currentPath.substring(rootPath.length() + 1);
+        if (relative.isEmpty() || files.containsKey(relative)) return false;
+        files.put(relative, current);
         return true;
     }
 
@@ -430,6 +480,7 @@ public final class AdaptiveStorageEngine {
 
     private static final class TreeSnapshot {
         final List<FileSnapshot> files = new ArrayList<>();
+        final Set<String> directories = new HashSet<>();
         long totalBytes;
     }
 
