@@ -216,6 +216,7 @@ jobs:
               --ks-key-alias termux-release \
               --ks-pass env:SIGNING_PASSWORD \
               --key-pass env:SIGNING_PASSWORD \
+              --min-sdk-version 21 \
               --v1-signing-enabled true \
               --v2-signing-enabled true \
               --v3-signing-enabled true \
@@ -223,7 +224,8 @@ jobs:
               "$aligned_apk"
             report="$output_apk.VERIFICATION.txt"
             echo "Verifying APK signature: $(basename "$output_apk")"
-            if ! apksigner verify --verbose --print-certs "$output_apk" > "$report"; then
+            # Verify from API 21 so the verifier explicitly checks V1 even when the manifest minSdkVersion is 24+. \
+            if ! apksigner verify --min-sdk-version 21 --verbose --print-certs "$output_apk" > "$report"; then
               echo "::error::apksigner verification failed for $(basename "$output_apk")."
               cat "$report" || true
               exit 1
