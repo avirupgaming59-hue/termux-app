@@ -11,7 +11,7 @@
 ## Supported bundle types in this first implementation
 
 - Termux apt/dpkg-owned ELF executables in `$PREFIX/bin`.
-- Standalone ELF executables in the usual Termux user command directories: `$PREFIX/bin`, `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`, and `$HOME/.bun/bin`.
+- Standalone ELF executables in the usual Termux user command directories: `$PREFIX/bin`, ``$HOME/bin`, `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`, and `$HOME/.bun/bin`.
 - Global npm/Bun command symlinks whose targets resolve inside `$PREFIX/lib/node_modules` or `$HOME/.bun/install/global/node_modules`; the containing package directory is archived as one bundle.
 
 The command index remains on the SD card so cold commands can still be identified. Archive digests remain in the internal private prefix, so an altered archive is rejected instead of extracted.
