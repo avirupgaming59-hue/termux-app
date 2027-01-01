@@ -29,6 +29,7 @@ public final class StorageCleanerScheduler {
     public static void setEnabled(Context context, boolean enabled) {
         preferences(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
         scheduleIfEnabled(context);
+        AdaptiveStorageEngine.schedule(context);
     }
 
     /** Called at app startup and after the user changes the toggle. */
