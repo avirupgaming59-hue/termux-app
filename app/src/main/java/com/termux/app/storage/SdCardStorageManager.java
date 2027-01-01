@@ -44,10 +44,16 @@ public final class SdCardStorageManager {
 
     /** Restore every cold command bundle before removing the workspace hooks or SD permission. */
     private static void restoreCommandStorageBeforeDeactivate(Context context, File workspace) throws IOException {
-        File manager = new File(workspace, "Termux-Command-Store/command-storage.sh");
-        if (!manager.isFile()) return;
         if (!verifyConfiguredWorkspace(context))
             throw new IOException("The SD workspace is unavailable. Reconnect the SD card before disabling it so cold commands can be restored.");
+        File manager = new File(workspace, "Termux-Command-Store/command-storage.sh");
+        if (!manager.isFile()) {
+            File archiveDirectory = new File(workspace, "Termux-Command-Store/archives");
+            File[] archives = archiveDirectory.listFiles((directory, name) -> name.endsWith(".tar"));
+            if (archives != null && archives.length > 0)
+                throw new IOException("Cold command archives exist but the restore manager is missing. The SD workspace was left active.");
+            return;
+        }
 
         File bash = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR, "bash");
         if (!bash.isFile() || !bash.canExecute())
