@@ -448,6 +448,11 @@ public final class SdCardStorageManager {
         script.append("        return 127\n");
         script.append("      }\n");
         script.append("    fi\n");
+        script.append("    for __termux_pm_command in apt apt-get apt-cache dpkg pkg npm bun pip pip3 pipx cargo go gem; do\n");
+        script.append("      if (( ! $+functions[$__termux_pm_command] && ! $+aliases[$__termux_pm_command] )); then\n");
+        script.append("        eval \"$__termux_pm_command() { ").append(internalBash).append(" ").append(commandStorageScript).append(" restore-all >/dev/null 2>&1 || return 1; command \\\"$__termux_pm_command\\\" \\\"\\$@\\\"; }\"\n");
+        script.append("      fi\n");
+        script.append("    done\n");
         script.append("    __termux_command_storage_prompt() { local __termux_previous_status=$?; ").append(internalBash).append(" ").append(commandStorageScript).append(" sweep >/dev/null 2>&1 || true; return $__termux_previous_status; }\n");
         script.append("    autoload -Uz add-zsh-hook 2>/dev/null || true\n");
         script.append("    add-zsh-hook precmd __termux_command_storage_prompt 2>/dev/null || true\n");
@@ -460,6 +465,11 @@ public final class SdCardStorageManager {
         script.append("        return 127\n");
         script.append("      }\n");
         script.append("    fi\n");
+        script.append("    for __termux_pm_command in apt apt-get apt-cache dpkg pkg npm bun pip pip3 pipx cargo go gem; do\n");
+        script.append("      if ! declare -F \"$__termux_pm_command\" >/dev/null 2>&1 && ! alias \"$__termux_pm_command\" >/dev/null 2>&1; then\n");
+        script.append("        eval \"$__termux_pm_command() { ").append(internalBash).append(" ").append(commandStorageScript).append(" restore-all >/dev/null 2>&1 || return 1; command \\\"$__termux_pm_command\\\" \\\"\\$@\\\"; }\"\n");
+        script.append("      fi\n");
+        script.append("    done\n");
         script.append("    __termux_command_storage_prompt() { local __termux_previous_status=$?; ").append(internalBash).append(" ").append(commandStorageScript).append(" sweep >/dev/null 2>&1 || true; return $__termux_previous_status; }\n");
         script.append("    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\n");
         script.append("      case \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" in *'__termux_command_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_command_storage_prompt) ;; esac\n");
