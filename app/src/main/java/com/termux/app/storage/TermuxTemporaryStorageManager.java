@@ -60,6 +60,30 @@ public final class TermuxTemporaryStorageManager {
         }
     }
 
+    /** Remove only abandoned image-import staging files left by an interrupted appearance import. */
+    public static long cleanupStaleAppearanceImportFiles(Context context) {
+        if (context == null) return 0L;
+        try {
+            File directory = new File(context.getApplicationContext().getFilesDir(),
+                "terminal-background").getCanonicalFile();
+            if (!directory.isDirectory() || isSymlink(directory)) return 0L;
+            long cutoff = System.currentTimeMillis() - STALE_AGE_MS;
+            long bytesFreed = 0L;
+            for (String name : new String[] {"background.import", "background.converted"}) {
+                File file = new File(directory, name);
+                if (!isRegularNonSymlink(file) || !directory.equals(file.getCanonicalFile().getParentFile()))
+                    continue;
+                long modified = file.lastModified();
+                if (modified <= 0L || modified > cutoff) continue;
+                long length = file.length();
+                if (file.delete()) bytesFreed += length;
+            }
+            return bytesFreed;
+        } catch (IOException | SecurityException ignored) {
+            return 0L;
+        }
+    }
+
     static boolean isManagedFontCacheFileName(String name) {
         return name != null && (DOWNLOAD_PATTERN.matcher(name).matches()
             || CANDIDATE_PATTERN.matcher(name).matches()
