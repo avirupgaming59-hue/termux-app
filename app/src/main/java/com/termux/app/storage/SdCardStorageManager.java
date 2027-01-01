@@ -443,7 +443,7 @@ public final class SdCardStorageManager {
         script.append("    if (( ! $+functions[command_not_found_handler] )); then\n");
         script.append("      command_not_found_handler() {\n");
         script.append("        local __termux_missing_command=\"$1\"\n");
-        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then command \"$@\"; return $?; fi\n");
+        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then rehash; command \"$@\"; return $?; fi\n");
         script.append("        print -u2 -- \"zsh: command not found: $__termux_missing_command\"\n");
         script.append("        return 127\n");
         script.append("      }\n");
@@ -469,7 +469,7 @@ public final class SdCardStorageManager {
         script.append("    if ! declare -F command_not_found_handle >/dev/null 2>&1; then\n");
         script.append("      command_not_found_handle() {\n");
         script.append("        local __termux_missing_command=\"$1\"\n");
-        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then command \"$@\"; return $?; fi\n");
+        script.append("        if ").append(internalBash).append(" ").append(commandStorageScript).append(" restore \"$__termux_missing_command\"; then hash -r; command \"$@\"; return $?; fi\n");
         script.append("        printf 'bash: %s: command not found\\\\n' \"$__termux_missing_command\" >&2\n");
         script.append("        return 127\n");
         script.append("      }\n");
