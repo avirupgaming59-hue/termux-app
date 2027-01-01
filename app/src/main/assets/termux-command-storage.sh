@@ -101,6 +101,16 @@ is_safe_repo_path() {
         "$HOME"/.local/share|"$HOME"/.local/share/*|"$HOME"/.local/state|"$HOME"/.local/state/*)
             return 1 ;;
     esac
+    if [[ -f "$path/.git/config" ]] && grep -Eiq 'https?://[^/[:space:]]+@|password[[:space:]]*=|token[[:space:]]*=' "$path/.git/config"; then
+        return 1
+    fi
+    if find "$path" -type f \\(
+        -name '.env' -o -name '.env.local' -o -name '.netrc' -o -name '.npmrc' -o
+        -name '.pypirc' -o -name 'id_rsa' -o -name 'id_ed25519' -o
+        -name '*.pem' -o -name '*.key' -o -name '*credentials.json'
+    \\) -print -quit 2>/dev/null | grep -q .; then
+        return 1
+    fi
     return 0
 }
 
@@ -137,18 +147,26 @@ path_is_in_use() {
             fi
         done
 
-        if [[ "$is_directory" == yes && -r "$process/cmdline" ]]; then
+        if [[ -r "$process/cmdline" ]]; then
             process_cwd="$(readlink "$process/cwd" 2>/dev/null || true)"
             while IFS= read -r -d '' arg; do
+                if [[ "$is_directory" == yes ]]; then
+                    case "$arg" in "$target"|"$target"/*) return 0 ;; esac
+                else
+                    [[ "$arg" == "$target" ]] && return 0
+                fi
                 case "$arg" in
-                    "$target"|"$target"/*) return 0 ;;
-                    /*)
-                        case "$arg" in "$target"/*) return 0 ;; esac ;;
+                    /*) candidate="$arg" ;;
                     */*)
                         [[ -n "$process_cwd" ]] || continue
-                        candidate="$(readlink -m -- "$process_cwd/$arg" 2>/dev/null || true)"
-                        case "$candidate" in "$target"|"$target"/*) return 0 ;; esac ;;
+                        candidate="$(readlink -m -- "$process_cwd/$arg" 2>/dev/null || true)" ;;
+                    *) continue ;;
                 esac
+                if [[ "$is_directory" == yes ]]; then
+                    case "$candidate" in "$target"|"$target"/*) return 0 ;; esac
+                else
+                    [[ "$candidate" == "$target" ]] && return 0
+                fi
             done < "$process/cmdline"
         fi
     done
