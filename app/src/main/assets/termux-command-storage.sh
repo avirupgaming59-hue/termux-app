@@ -86,6 +86,20 @@ module_root_for_target() {
     fi
 }
 
+git_repo_root_for_target() {
+    local target="$1" cursor
+    case "$target" in "$HOME"/*) ;; *) return 1 ;; esac
+    cursor="${target%/*}"
+    while [[ "$cursor" == "$HOME"/* && "$cursor" != "$HOME" ]]; do
+        if [[ -d "$cursor/.git" && ! -L "$cursor/.git" ]]; then
+            printf '%s\n' "$cursor"
+            return 0
+        fi
+        cursor="${cursor%/*}"
+    done
+    return 1
+}
+
 path_is_in_use() {
     local target="$1" is_directory="$2" process uid ref resolved args
     for process in /proc/[0-9]*; do
@@ -247,6 +261,15 @@ scan_index() {
                 continue
             fi
 
+            root="$(git_repo_root_for_target "$target" 2>/dev/null || true)"
+            if [[ -n "$root" && -d "$root/.git" ]]; then
+                kind=repo
+                path="$root"
+                id="$(hash_text "$kind|$path")"
+                printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$kind" "$id" "$path" "$candidate" >> "$fresh"
+                continue
+            fi
+
             owner="$(dpkg-query -S "$target" 2>/dev/null | sed -n '1s/: .*//p')"
             if [[ -n "$owner" && "$target" == "$PREFIX"/bin/* ]]; then
                 is_protected_package "$owner" && continue
@@ -368,6 +391,7 @@ offload_directory() {
     [[ -d "$path" && ! -L "$path" ]] || return 0
     case "$path" in
         "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;;
+        "$HOME"/*) [[ -d "$path/.git" && ! -L "$path/.git" ]] || return 0 ;;
         *) return 0 ;;
     esac
     path_is_in_use "$path" yes && return 0
@@ -431,7 +455,7 @@ sweep_locked() {
         case "$kind" in
             apt) offload_apt "$id" ;;
             file) offload_file "$id" "$path" ;;
-            dir) offload_directory "$id" "$path" ;;
+            dir|repo) offload_directory "$id" "$path" ;;
         esac
     done < "$INDEX"
 }
@@ -483,6 +507,16 @@ restore_locked() {
             tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
             [[ -d "$path" ]] ;;
         *) return 1 ;;
+        repo)
+            [[ -d "$path" ]] && return 0
+            key="dir-$id"
+            verify_archive "$key" || return 1
+            case "$path" in "$HOME"/*) ;; *) return 1 ;; esac
+            parent="${path%/*}"
+            name="${path##*/}"
+            safe_tar_listing "$(archive_path "$key")" "$name" || return 1
+            tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+            [[ -d "$path/.git" && ! -L "$path/.git" ]] ;;
     esac
 }
 
