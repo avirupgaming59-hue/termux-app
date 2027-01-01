@@ -183,7 +183,7 @@ public final class AdaptiveStorageEngine {
                 // The destination is now a complete verified copy and can become authoritative.
                 // Publish the marker before source cleanup so a partial cleanup never blocks SD use.
                 writeActivationMarker(cacheRoot, spec);
-                if (deleteTreeWithoutFollowingLinks(source)) {
+                if (deleteSnapshotFiles(source, snapshot)) {
                     result.cacheTreesMoved++;
                     result.filesMoved += snapshot.files.size();
                     result.bytesMoved += snapshot.totalBytes;
@@ -409,6 +409,63 @@ public final class AdaptiveStorageEngine {
             if (path.equals(rootPath) || path.startsWith(rootPath + File.separator)) return true;
         }
         return false;
+    }
+
+    /**
+     * Delete only the exact files copied and verified. Files added or opened after the snapshot
+     * are retained, rather than being swept up by a recursive directory delete.
+     */
+    private static boolean deleteSnapshotFiles(File sourceRoot, TreeSnapshot snapshot)
+        throws IOException {
+        boolean complete = true;
+        for (FileSnapshot expected : snapshot.files) {
+            if (Thread.currentThread().isInterrupted())
+                throw new IOException("Adaptive Storage Engine task was interrupted.");
+
+            File source = safeChild(sourceRoot, expected.relativePath);
+            if (!source.exists()) continue;
+            if (isSymlink(source) || !source.isFile() ||
+                source.length() != expected.length ||
+                source.lastModified() != expected.modifiedMillis) {
+                complete = false;
+                continue;
+            }
+
+            String canonicalPath = source.getCanonicalPath();
+            if (collectOpenFilePaths().contains(canonicalPath)) {
+                complete = false;
+                continue;
+            }
+            if (!expected.sha256.equals(sha256(source))) {
+                complete = false;
+                continue;
+            }
+            if (!source.delete()) complete = false;
+        }
+
+        List<String> directories = new ArrayList<>(snapshot.directories);
+        java.util.Collections.sort(directories, (left, right) ->
+            Integer.compare(right.length(), left.length()));
+        for (String relativeDirectory : directories) {
+            File directory = safeChild(sourceRoot, relativeDirectory);
+            if (!directory.exists()) continue;
+            if (isSymlink(directory) || !directory.isDirectory()) {
+                complete = false;
+                continue;
+            }
+            File[] children = directory.listFiles();
+            if (children == null || children.length != 0) {
+                // Preserve any new or unrecognized files created after the original snapshot.
+                complete = false;
+                continue;
+            }
+            if (!directory.delete()) complete = false;
+        }
+
+        File[] remaining = sourceRoot.listFiles();
+        if (remaining != null && remaining.length == 0) sourceRoot.delete();
+        else if (remaining == null || remaining.length > 0) complete = false;
+        return complete;
     }
 
     private static boolean deleteTreeWithoutFollowingLinks(File file) throws IOException {
