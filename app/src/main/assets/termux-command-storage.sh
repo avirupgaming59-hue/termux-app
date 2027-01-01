@@ -129,7 +129,7 @@ scan_index() {
       if [[ -n "$root" && -d "$root" ]]; then
         case "$root" in "$PREFIX"/lib/node_modules/npm|"$PREFIX"/lib/node_modules/corepack|"$PREFIX"/lib/node_modules/npx|"$HOME"/.bun/install/global/node_modules/npm|"$HOME"/.bun/install/global/node_modules/corepack) continue ;; esac
         kind=dir; path="$root"; id="$(hash_text "$kind|$path")"
-        printf '%s\t%s\t%s\t%s\n' "$name" "$kind" "$id" "$path" >> "$fresh"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$kind" "$id" "$path" "$candidate" >> "$fresh"
         continue
       fi
       [[ -f "$target" && -x "$target" ]] || continue
@@ -204,10 +204,253 @@ offload_directory() {
   path_is_in_use "$path" yes || rm -rf -- "$path"
 }
 sweep_locked() {
-  local command_name kind id path key
+  local command_name kind id path command_path key
   : > "$DB/tmp/swept.keys"
   scan_index
+  while IFS=
+    [[ -n "$kind" && -n "$id" && -n "$path" ]] || continue
+    key="$kind|$id"
+    grep -Fqx "$key" "$DB/tmp/swept.keys" 2>/dev/null && continue
+    printf '%s\n' "$key" >> "$DB/tmp/swept.keys"
+    case "$kind" in apt) offload_apt "$id" ;; file) offload_file "$id" "$path" ;; dir) offload_directory "$id" "$path" ;; esac
+  done < "$INDEX"
+  rm -f "$DB/tmp/swept.keys"
+}
+restore_locked() {
+  local command_name="$1" row kind id path command_path key archive parent name target
+  command_name="${command_name##*/}"
+  row="$(awk -F '\t' -v name="$command_name" '$1==name { row=$0 } END { print row }' "$INDEX" 2>/dev/null)"
+  [[ -n "$row" ]] || return 1
+  IFS=
+  case "$kind" in
+    apt)
+      [[ -x "$path" ]] && return 0
+      package_is_installed "$id" || return 1
+      key="apt-$id"; archive="$(archive_path "$key")"; verify_archive "$key" || return 1
+      safe_tar_listing "$archive" "data/data/com.termux/files/usr/bin/" || return 1
+      tar -C / -xpf "$archive" 2>/dev/null || return 1
+      [[ -x "$path" || -L "$path" ]] || { target="$(readlink -f "$path" 2>/dev/null || true)"; [[ -n "$target" && -x "$target" ]]; } ;;
+    file)
+      [[ -x "$path" ]] && return 0
+      key="file-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/bin/*|"$HOME"/bin/*|"$HOME"/.local/bin/*|"$HOME"/.cargo/bin/*|"$HOME"/go/bin/*|"$HOME"/.bun/bin/*) ;; *) return 1 ;; esac
+      safe_tar_listing "$(archive_path "$key")" "${path#/}" || return 1
+      tar -C / -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -x "$path" ]] ;;
+    dir)
+      [[ -d "$path" ]] && return 0
+      [[ -n "$command_path" && -L "$command_path" ]] || return 1
+      key="dir-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;; *) return 1 ;; esac
+      parent="${path%/*}"; name="${path##*/}"; mkdir -p "$parent" || return 1
+      safe_tar_listing "$(archive_path "$key")" "$name/" || return 1
+      tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -d "$path" ]] ;;
+    *) return 1 ;;
+  esac
+}
+restore_all_locked() {
+  local command_name kind id path command_path
+  if [[ ! -s "$INDEX" ]]; then
+    if find "$ARCHIVES" -type f -name '*.tar' -print -quit 2>/dev/null | grep -q .; then
+      fail "cold archives exist but the command index is missing."
+      return 1
+    fi
+    return 0
+  fi
   while IFS=$'\t' read -r command_name kind id path; do
+    [[ -n "$command_name" ]] || continue
+    if [[ "$kind" == dir && -n "$command_path" && ! -L "$command_path" ]]; then continue; fi
+    restore_locked "$command_name" || {
+      # Ignore stale dpkg mappings only when the package was explicitly removed.
+      if [[ "$kind" == apt ]] && ! package_is_installed "$id"; then
+        continue
+      fi
+      return 1
+    }
+  done < "$INDEX"
+}
+case "${1:-}" in
+  sweep)
+    acquire_lock || exit 0
+    sweep_locked
+    release_lock ;;
+  restore)
+    [[ -n "${2:-}" ]] || exit 1
+    acquire_lock || exit 1
+    restore_locked "$2"; result=$?
+    release_lock
+    exit "$result" ;;
+  restore-all)
+    acquire_lock || exit 1
+    restore_all_locked; result=$?
+    release_lock
+    exit "$result" ;;
+  status)
+    printf 'Command storage: %s\n' "$STORE"
+    printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
+    printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
+  *)
+    printf 'Usage: %s {sweep|restore COMMAND|restore-all|status}\n' "$0" >&2
+    exit 2 ;;
+esac
+\t' read -r command_name kind id path command_path; do
+    [[ -n "$kind" && -n "$id" && -n "$path" ]] || continue
+    key="$kind|$id"
+    grep -Fqx "$key" "$DB/tmp/swept.keys" 2>/dev/null && continue
+    printf '%s\n' "$key" >> "$DB/tmp/swept.keys"
+    case "$kind" in apt) offload_apt "$id" ;; file) offload_file "$id" "$path" ;; dir) offload_directory "$id" "$path" ;; esac
+  done < "$INDEX"
+  rm -f "$DB/tmp/swept.keys"
+}
+restore_locked() {
+  local command_name="$1" row kind id path key archive parent name target
+  command_name="${command_name##*/}"
+  row="$(awk -F '\t' -v name="$command_name" '$1==name { row=$0 } END { print row }' "$INDEX" 2>/dev/null)"
+  [[ -n "$row" ]] || return 1
+  IFS=$'\t' read -r _ kind id path <<< "$row"
+  case "$kind" in
+    apt)
+      [[ -x "$path" ]] && return 0
+      package_is_installed "$id" || return 1
+      key="apt-$id"; archive="$(archive_path "$key")"; verify_archive "$key" || return 1
+      safe_tar_listing "$archive" "data/data/com.termux/files/usr/bin/" || return 1
+      tar -C / -xpf "$archive" 2>/dev/null || return 1
+      [[ -x "$path" || -L "$path" ]] || { target="$(readlink -f "$path" 2>/dev/null || true)"; [[ -n "$target" && -x "$target" ]]; } ;;
+    file)
+      [[ -x "$path" ]] && return 0
+      key="file-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/bin/*|"$HOME"/bin/*|"$HOME"/.local/bin/*|"$HOME"/.cargo/bin/*|"$HOME"/go/bin/*|"$HOME"/.bun/bin/*) ;; *) return 1 ;; esac
+      safe_tar_listing "$(archive_path "$key")" "${path#/}" || return 1
+      tar -C / -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -x "$path" ]] ;;
+    dir)
+      [[ -d "$path" ]] && return 0
+      key="dir-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;; *) return 1 ;; esac
+      parent="${path%/*}"; name="${path##*/}"; mkdir -p "$parent" || return 1
+      safe_tar_listing "$(archive_path "$key")" "$name/" || return 1
+      tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -d "$path" ]] ;;
+    *) return 1 ;;
+  esac
+}
+restore_all_locked() {
+  local command_name kind id path
+  if [[ ! -s "$INDEX" ]]; then
+    if find "$ARCHIVES" -type f -name '*.tar' -print -quit 2>/dev/null | grep -q .; then
+      fail "cold archives exist but the command index is missing."
+      return 1
+    fi
+    return 0
+  fi
+  while IFS=$'\t' read -r command_name kind id path; do
+    [[ -n "$command_name" ]] || continue
+    restore_locked "$command_name" || {
+      # Ignore stale dpkg mappings only when the package was explicitly removed.
+      if [[ "$kind" == apt ]] && ! package_is_installed "$id"; then
+        continue
+      fi
+      return 1
+    }
+  done < "$INDEX"
+}
+case "${1:-}" in
+  sweep)
+    acquire_lock || exit 0
+    sweep_locked
+    release_lock ;;
+  restore)
+    [[ -n "${2:-}" ]] || exit 1
+    acquire_lock || exit 1
+    restore_locked "$2"; result=$?
+    release_lock
+    exit "$result" ;;
+  restore-all)
+    acquire_lock || exit 1
+    restore_all_locked; result=$?
+    release_lock
+    exit "$result" ;;
+  status)
+    printf 'Command storage: %s\n' "$STORE"
+    printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
+    printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
+  *)
+    printf 'Usage: %s {sweep|restore COMMAND|restore-all|status}\n' "$0" >&2
+    exit 2 ;;
+esac
+\t' read -r _ kind id path command_path <<< "$row"
+  case "$kind" in
+    apt)
+      [[ -x "$path" ]] && return 0
+      package_is_installed "$id" || return 1
+      key="apt-$id"; archive="$(archive_path "$key")"; verify_archive "$key" || return 1
+      safe_tar_listing "$archive" "data/data/com.termux/files/usr/bin/" || return 1
+      tar -C / -xpf "$archive" 2>/dev/null || return 1
+      [[ -x "$path" || -L "$path" ]] || { target="$(readlink -f "$path" 2>/dev/null || true)"; [[ -n "$target" && -x "$target" ]]; } ;;
+    file)
+      [[ -x "$path" ]] && return 0
+      key="file-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/bin/*|"$HOME"/bin/*|"$HOME"/.local/bin/*|"$HOME"/.cargo/bin/*|"$HOME"/go/bin/*|"$HOME"/.bun/bin/*) ;; *) return 1 ;; esac
+      safe_tar_listing "$(archive_path "$key")" "${path#/}" || return 1
+      tar -C / -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -x "$path" ]] ;;
+    dir)
+      [[ -d "$path" ]] && return 0
+      key="dir-$id"; verify_archive "$key" || return 1
+      case "$path" in "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;; *) return 1 ;; esac
+      parent="${path%/*}"; name="${path##*/}"; mkdir -p "$parent" || return 1
+      safe_tar_listing "$(archive_path "$key")" "$name/" || return 1
+      tar -C "$parent" -xpf "$(archive_path "$key")" 2>/dev/null || return 1
+      [[ -d "$path" ]] ;;
+    *) return 1 ;;
+  esac
+}
+restore_all_locked() {
+  local command_name kind id path
+  if [[ ! -s "$INDEX" ]]; then
+    if find "$ARCHIVES" -type f -name '*.tar' -print -quit 2>/dev/null | grep -q .; then
+      fail "cold archives exist but the command index is missing."
+      return 1
+    fi
+    return 0
+  fi
+  while IFS=$'\t' read -r command_name kind id path; do
+    [[ -n "$command_name" ]] || continue
+    restore_locked "$command_name" || {
+      # Ignore stale dpkg mappings only when the package was explicitly removed.
+      if [[ "$kind" == apt ]] && ! package_is_installed "$id"; then
+        continue
+      fi
+      return 1
+    }
+  done < "$INDEX"
+}
+case "${1:-}" in
+  sweep)
+    acquire_lock || exit 0
+    sweep_locked
+    release_lock ;;
+  restore)
+    [[ -n "${2:-}" ]] || exit 1
+    acquire_lock || exit 1
+    restore_locked "$2"; result=$?
+    release_lock
+    exit "$result" ;;
+  restore-all)
+    acquire_lock || exit 1
+    restore_all_locked; result=$?
+    release_lock
+    exit "$result" ;;
+  status)
+    printf 'Command storage: %s\n' "$STORE"
+    printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
+    printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
+  *)
+    printf 'Usage: %s {sweep|restore COMMAND|restore-all|status}\n' "$0" >&2
+    exit 2 ;;
+esac
+\t' read -r command_name kind id path command_path; do
     [[ -n "$kind" && -n "$id" && -n "$path" ]] || continue
     key="$kind|$id"
     grep -Fqx "$key" "$DB/tmp/swept.keys" 2>/dev/null && continue
