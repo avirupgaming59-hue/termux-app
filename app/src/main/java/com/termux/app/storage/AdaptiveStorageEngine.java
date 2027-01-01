@@ -52,8 +52,8 @@ public final class AdaptiveStorageEngine {
     private static final int BUFFER_SIZE = 64 * 1024;
 
     private static final CacheSpec[] CACHE_SPECS = {
-        new CacheSpec(".npm/_cacache", "Termux-Cache/npm/_cacache"),
-        new CacheSpec(".bun/install/cache", "Termux-Cache/bun/install-cache")
+        new CacheSpec(".npm/_cacache", "Termux-Cache/npm/_cacache", ".npm-cache-active"),
+        new CacheSpec(".bun/install/cache", "Termux-Cache/bun/install-cache", ".bun-cache-active")
     };
 
     private AdaptiveStorageEngine() { }
@@ -182,6 +182,8 @@ public final class AdaptiveStorageEngine {
 
                 // The destination is now a complete verified copy. Only now remove its stale source.
                 if (deleteTreeWithoutFollowingLinks(source)) {
+                    // The marker is published only after the verified source tree is gone.
+                    writeActivationMarker(cacheRoot, spec);
                     result.cacheTreesMoved++;
                     result.filesMoved += snapshot.files.size();
                     result.bytesMoved += snapshot.totalBytes;
@@ -195,6 +197,16 @@ public final class AdaptiveStorageEngine {
         }
 
         return result;
+    }
+
+    private static void writeActivationMarker(File cacheRoot, CacheSpec spec) throws IOException {
+        File marker = safeChild(cacheRoot, spec.markerFileName);
+        if (marker.exists() && (isSymlink(marker) || !marker.isFile()))
+            throw new IOException("Adaptive cache activation marker is not a regular managed file.");
+        try (FileOutputStream output = new FileOutputStream(marker, false)) {
+            output.write("adaptive-cache-v1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.getFD().sync();
+        }
     }
 
     static String destinationForManagedCache(String sourceRelativePath) {
@@ -500,10 +512,12 @@ public final class AdaptiveStorageEngine {
     private static final class CacheSpec {
         final String sourceRelativePath;
         final String destinationRelativePath;
+        final String markerFileName;
 
-        CacheSpec(String source, String destination) {
+        CacheSpec(String source, String destination, String marker) {
             sourceRelativePath = source;
             destinationRelativePath = destination;
+            markerFileName = marker;
         }
     }
 
