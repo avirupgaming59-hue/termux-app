@@ -86,15 +86,30 @@ module_root_for_target() {
     fi
 }
 
+is_safe_repo_path() {
+    local path="$1"
+    case "$path" in "$HOME"/*) ;; *) return 1 ;; esac
+    case "$path" in
+        "$HOME"/.ssh|"$HOME"/.ssh/*|"$HOME"/.gnupg|"$HOME"/.gnupg/*)
+            return 1 ;;
+        "$HOME"/.config|"$HOME"/.config/*|"$HOME"/.termux|"$HOME"/.termux/*)
+            return 1 ;;
+        "$HOME"/storage|"$HOME"/storage/*|"$HOME"/.npm|"$HOME"/.npm/*)
+            return 1 ;;
+        "$HOME"/.bun|"$HOME"/.bun/*|"$HOME"/.cache|"$HOME"/.cache/*)
+            return 1 ;;
+        "$HOME"/.local/share|"$HOME"/.local/share/*|"$HOME"/.local/state|"$HOME"/.local/state/*)
+            return 1 ;;
+    esac
+    return 0
+}
+
 git_repo_root_for_target() {
     local target="$1" cursor
     case "$target" in "$HOME"/*) ;; *) return 1 ;; esac
     cursor="${target%/*}"
     while [[ "$cursor" == "$HOME"/* && "$cursor" != "$HOME" ]]; do
-        case "$cursor" in
-            "$HOME"/.ssh|"$HOME"/.gnupg|"$HOME"/.config|"$HOME"/.termux|            "$HOME"/storage|"$HOME"/.npm|"$HOME"/.bun|"$HOME"/.cache|            "$HOME"/.local/share|"$HOME"/.local/state|"$HOME"/.local/share/*|            "$HOME"/.local/state/*|"$HOME"/.ssh/*|"$HOME"/.gnupg/*|            "$HOME"/.config/*|"$HOME"/.termux/*|"$HOME"/storage/*|            "$HOME"/.npm/*|"$HOME"/.bun/*|"$HOME"/.cache/*)
-                return 1 ;;
-        esac
+        is_safe_repo_path "$cursor" || return 1
         if [[ -d "$cursor/.git" && ! -L "$cursor/.git" ]]; then
             printf '%s\n' "$cursor"
             return 0
@@ -400,7 +415,7 @@ offload_directory() {
     [[ -d "$path" && ! -L "$path" ]] || return 0
     case "$path" in
         "$PREFIX"/lib/node_modules/*|"$HOME"/.bun/install/global/node_modules/*) ;;
-        "$HOME"/*) [[ -d "$path/.git" && ! -L "$path/.git" ]] || return 0 ;;
+        "$HOME"/*) [[ -d "$path/.git" && ! -L "$path/.git" ]] && is_safe_repo_path "$path" || return 0 ;;
         *) return 0 ;;
     esac
     path_is_in_use "$path" yes && return 0
@@ -527,7 +542,7 @@ restore_locked() {
             [[ -d "$path/.git" && ! -L "$path/.git" ]] && return 0
             key="dir-$id"
             verify_archive "$key" || return 1
-            case "$path" in "$HOME"/*) ;; *) return 1 ;; esac
+            is_safe_repo_path "$path" || return 1
             parent="${path%/*}"
             name="${path##*/}"
             safe_tar_listing "$(archive_path "$key")" "$name" || return 1
