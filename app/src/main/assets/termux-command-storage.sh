@@ -120,7 +120,7 @@ git_repo_root_for_target() {
 }
 
 path_is_in_use() {
-    local target="$1" is_directory="$2" process uid ref resolved args
+    local target="$1" is_directory="$2" process uid ref resolved arg process_cwd candidate
     for process in /proc/[0-9]*; do
         [[ -d "$process" ]] || continue
         uid="$(awk '/^Uid:/{print $2; exit}' "$process/status" 2>/dev/null)"
@@ -138,8 +138,18 @@ path_is_in_use() {
         done
 
         if [[ "$is_directory" == yes && -r "$process/cmdline" ]]; then
-            args="$(tr '\0' ' ' < "$process/cmdline" 2>/dev/null)"
-            case "$args" in *"$target"*) return 0 ;; esac
+            process_cwd="$(readlink "$process/cwd" 2>/dev/null || true)"
+            while IFS= read -r -d '' arg; do
+                case "$arg" in
+                    "$target"|"$target"/*) return 0 ;;
+                    /*)
+                        case "$arg" in "$target"/*) return 0 ;; esac ;;
+                    */*)
+                        [[ -n "$process_cwd" ]] || continue
+                        candidate="$(readlink -m -- "$process_cwd/$arg" 2>/dev/null || true)"
+                        case "$candidate" in "$target"|"$target"/*) return 0 ;; esac ;;
+                esac
+            done < "$process/cmdline"
         fi
     done
     return 1
