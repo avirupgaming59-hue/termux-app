@@ -333,27 +333,32 @@ public final class SdCardStorageManager {
         script.append("fi\n");
 
         // A small private signal runs after each completed command. It only schedules a one-shot job.
-        script.append("__TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=0\n");
-        script.append("__termux_adaptive_storage_prompt() {\n");
-        script.append("  if [ \\"$__TERMUX_ADAPTIVE_STORAGE_PROMPT_READY\\" = 1 ] && [ -x /system/bin/am ]; then\n");
-        script.append("    ( /system/bin/am broadcast -a ")
+        script.append("if [ \\"${__TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED:-0}\\" != 1 ]; then\\n");
+        script.append("  __TERMUX_ADAPTIVE_STORAGE_HOOK_INITIALIZED=1\\n");
+        script.append("  __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=0\\n");
+        script.append("  __termux_adaptive_storage_prompt() {\\n");
+        script.append("    local __termux_adaptive_previous_status=$?\\n");
+        script.append("    if [ \\"$__TERMUX_ADAPTIVE_STORAGE_PROMPT_READY\\" = 1 ] && [ -x /system/bin/am ]; then\\n");
+        script.append("      ( /system/bin/am broadcast -a ")
             .append(shellQuote(AdaptiveStorageEngine.ACTION_TRIGGER))
-            .append(" -p 'com.termux' >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &\n");
-        script.append("  fi\n");
-        script.append("  __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=1\n");
-        script.append("}\n");
-        script.append("if [ -n \\"$ZSH_VERSION\\" ]; then\n");
-        script.append("  autoload -Uz add-zsh-hook 2>/dev/null || true\n");
-        script.append("  add-zsh-hook precmd __termux_adaptive_storage_prompt 2>/dev/null || true\n");
-        script.append("elif [ -n \\"$BASH_VERSION\\" ]; then\n");
-        script.append("  if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\n");
-        script.append("    case \\"$(declare -p PROMPT_COMMAND 2>/dev/null)\\" in *'__termux_adaptive_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_adaptive_storage_prompt) ;; esac\n");
-        script.append("  elif declare -p PROMPT_COMMAND >/dev/null 2>&1; then\n");
-        script.append("    case \\";$PROMPT_COMMAND;\\" in *';__termux_adaptive_storage_prompt;'*) ;; *) if [ -n \\"$PROMPT_COMMAND\\" ]; then PROMPT_COMMAND=\\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\\"; else PROMPT_COMMAND=__termux_adaptive_storage_prompt; fi ;; esac\n");
-        script.append("  else\n");
-        script.append("    PROMPT_COMMAND=__termux_adaptive_storage_prompt\n");
-        script.append("  fi\n");
-        script.append("fi\n");
+            .append(" -p 'com.termux' >/dev/null 2>&1 ) </dev/null >/dev/null 2>&1 &\\n");
+        script.append("    fi\\n");
+        script.append("    __TERMUX_ADAPTIVE_STORAGE_PROMPT_READY=1\\n");
+        script.append("    return \\"$__termux_adaptive_previous_status\\"\\n");
+        script.append("  }\\n");
+        script.append("  if [ -n \\"$ZSH_VERSION\\" ]; then\\n");
+        script.append("    autoload -Uz add-zsh-hook 2>/dev/null || true\\n");
+        script.append("    add-zsh-hook precmd __termux_adaptive_storage_prompt 2>/dev/null || true\\n");
+        script.append("  elif [ -n \\"$BASH_VERSION\\" ]; then\\n");
+        script.append("    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\\n");
+        script.append("      case \\"$(declare -p PROMPT_COMMAND 2>/dev/null)\\" in *'__termux_adaptive_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_adaptive_storage_prompt) ;; esac\\n");
+        script.append("    elif declare -p PROMPT_COMMAND >/dev/null 2>&1; then\\n");
+        script.append("      case \\";$PROMPT_COMMAND;\\" in *';__termux_adaptive_storage_prompt;'*) ;; *) if [ -n \\"$PROMPT_COMMAND\\" ]; then PROMPT_COMMAND=\\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\\"; else PROMPT_COMMAND=__termux_adaptive_storage_prompt; fi ;; esac\\n");
+        script.append("    else\\n");
+        script.append("      PROMPT_COMMAND=__termux_adaptive_storage_prompt\\n");
+        script.append("    fi\\n");
+        script.append("  fi\\n");
+        script.append("fi\\n");
         appendCdFunction(script, "cproj", "PROJECTS");
         appendCdFunction(script, "clinux", "LINUX_FILES");
         appendCdFunction(script, "csource", "OPENSOURCE");
