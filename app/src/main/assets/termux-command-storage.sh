@@ -91,6 +91,10 @@ git_repo_root_for_target() {
     case "$target" in "$HOME"/*) ;; *) return 1 ;; esac
     cursor="${target%/*}"
     while [[ "$cursor" == "$HOME"/* && "$cursor" != "$HOME" ]]; do
+        case "$cursor" in
+            "$HOME"/.ssh|"$HOME"/.gnupg|"$HOME"/.config|"$HOME"/.termux|            "$HOME"/storage|"$HOME"/.npm|"$HOME"/.bun|"$HOME"/.cache|            "$HOME"/.local/share|"$HOME"/.local/state|"$HOME"/.local/share/*|            "$HOME"/.local/state/*|"$HOME"/.ssh/*|"$HOME"/.gnupg/*|            "$HOME"/.config/*|"$HOME"/.termux/*|"$HOME"/storage/*|            "$HOME"/.npm/*|"$HOME"/.bun/*|"$HOME"/.cache/*)
+                return 1 ;;
+        esac
         if [[ -d "$cursor/.git" && ! -L "$cursor/.git" ]]; then
             printf '%s\n' "$cursor"
             return 0
