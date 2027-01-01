@@ -1,5 +1,6 @@
 package com.termux.app.fragments.settings;
 
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
@@ -85,6 +86,7 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
     private void importImage(android.content.Context context, Uri uri) {
         File directory = TerminalBackgroundManager.getDirectory(context);
         File stagedImage = new File(directory, "background.import");
+        File convertedImage = new File(directory, "background.converted");
         try {
             if (!directory.isDirectory() && !directory.mkdirs()) {
                 throw new IOException("Unable to create private background directory");
@@ -95,6 +97,7 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
                 if (input == null) throw new IOException("Unable to read selected image");
                 copyBounded(input, output, MAX_IMAGE_BYTES);
                 output.flush();
+                output.getFD().sync();
             }
 
             BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -106,14 +109,36 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
                 throw new IOException("Unsupported image dimensions");
             }
 
-            Properties palette = NeonPaletteGenerator.generate(stagedImage);
+            // Keep only enough pixels for a modern phone terminal viewport.
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = 1;
+            while (bounds.outWidth / options.inSampleSize > 2048 ||
+                   bounds.outHeight / options.inSampleSize > 2048) {
+                options.inSampleSize *= 2;
+            }
+            Bitmap bitmap = BitmapFactory.decodeFile(stagedImage.getAbsolutePath(), options);
+            if (bitmap == null) throw new IOException("Could not decode selected image");
+            try (FileOutputStream output = new FileOutputStream(convertedImage, false)) {
+                Bitmap.CompressFormat format = bitmap.hasAlpha()
+                    ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG;
+                int quality = format == Bitmap.CompressFormat.JPEG ? 88 : 100;
+                if (!bitmap.compress(format, quality, output))
+                    throw new IOException("Could not optimize the selected background image");
+                output.flush();
+                output.getFD().sync();
+            } finally {
+                bitmap.recycle();
+            }
+
+            Properties palette = NeonPaletteGenerator.generate(convertedImage);
 
             // Disable the previous image/palette pair while both new files are atomically replaced.
             TerminalBackgroundManager.setEnabled(context, false);
-            writeImageAtomically(stagedImage, TerminalBackgroundManager.getImageFile(context));
+            writeImageAtomically(convertedImage, TerminalBackgroundManager.getImageFile(context));
             writePaletteAtomically(palette, TerminalBackgroundManager.getPaletteFile(context));
             TerminalBackgroundManager.setEnabled(context, true);
             stagedImage.delete();
+            convertedImage.delete();
 
             mMainHandler.post(() -> {
                 if (!isAdded()) return;
@@ -123,6 +148,7 @@ public class TerminalBackgroundPreferencesFragment extends PreferenceFragmentCom
             });
         } catch (Exception e) {
             stagedImage.delete();
+            convertedImage.delete();
             mMainHandler.post(() -> {
                 if (isAdded()) Toast.makeText(requireContext(), R.string.terminal_background_error, Toast.LENGTH_LONG).show();
             });
