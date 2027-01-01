@@ -304,9 +304,15 @@ public final class SdCardStorageManager {
         String bunSource = new File(home, ".bun/install/cache").getCanonicalPath();
         String npmMarker = new File(cacheRoot, ".npm-cache-active").getCanonicalPath();
         String bunMarker = new File(cacheRoot, ".bun-cache-active").getCanonicalPath();
+        String legacyXdgCache = new File(cacheRoot, "xdg").getCanonicalPath();
         String npmCache = npmCacheRoot.getCanonicalPath();
         String npmCacheDataPath = npmCacheData.getCanonicalPath();
         String bunCache = bunCacheDirectory.getCanonicalPath();
+
+        // Retire the old app-managed XDG redirect without touching any user-selected XDG path.
+        script.append("case \\"$XDG_CACHE_HOME\\" in ")
+            .append(shellQuote(legacyXdgCache)).append("|")
+            .append(shellQuote(legacyXdgCache + File.separator)).append("*) unset XDG_CACHE_HOME ;; esac\\n");
 
         script.append("__termux_adaptive_apply_cache_paths() {\n");
         script.append("  if [ -d ").append(shellQuote(npmCacheDataPath))
