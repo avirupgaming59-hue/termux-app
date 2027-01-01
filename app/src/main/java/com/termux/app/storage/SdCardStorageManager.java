@@ -302,6 +302,8 @@ public final class SdCardStorageManager {
         File home = TermuxConstants.TERMUX_HOME_DIR;
         String npmSource = new File(home, ".npm/_cacache").getCanonicalPath();
         String bunSource = new File(home, ".bun/install/cache").getCanonicalPath();
+        String npmMarker = new File(cacheRoot, ".npm-cache-active").getCanonicalPath();
+        String bunMarker = new File(cacheRoot, ".bun-cache-active").getCanonicalPath();
         String npmCache = npmCacheRoot.getCanonicalPath();
         String npmCacheDataPath = npmCacheData.getCanonicalPath();
         String bunCache = bunCacheDirectory.getCanonicalPath();
@@ -309,7 +311,8 @@ public final class SdCardStorageManager {
         script.append("__termux_adaptive_apply_cache_paths() {\n");
         script.append("  if [ -d ").append(shellQuote(npmCacheDataPath))
             .append(" ] && [ -w ").append(shellQuote(npmCacheDataPath))
-            .append(" ] && [ ! -d ").append(shellQuote(npmSource)).append(" ]; then\n");
+            .append(" ] && { [ -f ").append(shellQuote(npmMarker))
+            .append(" ] || [ ! -d ").append(shellQuote(npmSource)).append(" ]; }; then\n");
         script.append("    if { [ -z \"${npm_config_cache-}\" ] || [ \"${npm_config_cache-}\" = ")
             .append(shellQuote(npmCache)).append(" ]; } && { [ -z \"${NPM_CONFIG_CACHE-}\" ] || [ \"${NPM_CONFIG_CACHE-}\" = ")
             .append(shellQuote(npmCache)).append(" ]; }; then\n");
@@ -325,7 +328,8 @@ public final class SdCardStorageManager {
 
         script.append("  if [ -d ").append(shellQuote(bunCache))
             .append(" ] && [ -w ").append(shellQuote(bunCache))
-            .append(" ] && [ ! -d ").append(shellQuote(bunSource)).append(" ]; then\n");
+            .append(" ] && { [ -f ").append(shellQuote(bunMarker))
+            .append(" ] || [ ! -d ").append(shellQuote(bunSource)).append(" ]; }; then\n");
         script.append("    if [ -z \"${BUN_INSTALL_CACHE_DIR-}\" ] || [ \"${BUN_INSTALL_CACHE_DIR-}\" = ")
             .append(shellQuote(bunCache)).append(" ]; then\n");
         script.append("      export BUN_INSTALL_CACHE_DIR=").append(shellQuote(bunCache)).append("\n");
