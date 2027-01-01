@@ -349,7 +349,7 @@ public final class SdCardStorageManager {
         script.append("  if declare -p PROMPT_COMMAND 2>/dev/null | grep -q 'declare -a'; then\n");
         script.append("    case \\"$(declare -p PROMPT_COMMAND 2>/dev/null)\\" in *'__termux_adaptive_storage_prompt'*) ;; *) PROMPT_COMMAND+=(__termux_adaptive_storage_prompt) ;; esac\n");
         script.append("  elif declare -p PROMPT_COMMAND >/dev/null 2>&1; then\n");
-        script.append("    case \\";$PROMPT_COMMAND;\\" in *';__termux_adaptive_storage_prompt;'*) ;; *) PROMPT_COMMAND=\\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\\" ;; esac\n");
+        script.append("    case \\";$PROMPT_COMMAND;\\" in *';__termux_adaptive_storage_prompt;'*) ;; *) if [ -n \\"$PROMPT_COMMAND\\" ]; then PROMPT_COMMAND=\\"$PROMPT_COMMAND;__termux_adaptive_storage_prompt\\"; else PROMPT_COMMAND=__termux_adaptive_storage_prompt; fi ;; esac\n");
         script.append("  else\n");
         script.append("    PROMPT_COMMAND=__termux_adaptive_storage_prompt\n");
         script.append("  fi\n");
