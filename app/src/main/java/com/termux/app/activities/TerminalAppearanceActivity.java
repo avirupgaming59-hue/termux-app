@@ -408,7 +408,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 try {
                     TerminalAppearanceManager.importSystemFont(fonts.get(which));
                     TerminalAppearanceProfileBackupManager.refreshAssets(this);
-            AdaptiveStorageEngine.schedule(this);
+                    AdaptiveStorageEngine.schedule(this);
                     TermuxActivity.updateTermuxActivityStyling(this, false);
                     Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
