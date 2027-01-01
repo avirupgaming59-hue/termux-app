@@ -180,10 +180,10 @@ public final class AdaptiveStorageEngine {
                     continue;
                 }
 
-                // The destination is now a complete verified copy. Only now remove its stale source.
+                // The destination is now a complete verified copy and can become authoritative.
+                // Publish the marker before source cleanup so a partial cleanup never blocks SD use.
+                writeActivationMarker(cacheRoot, spec);
                 if (deleteTreeWithoutFollowingLinks(source)) {
-                    // The marker is published only after the verified source tree is gone.
-                    writeActivationMarker(cacheRoot, spec);
                     result.cacheTreesMoved++;
                     result.filesMoved += snapshot.files.size();
                     result.bytesMoved += snapshot.totalBytes;
