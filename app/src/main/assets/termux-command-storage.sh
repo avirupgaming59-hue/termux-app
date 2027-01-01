@@ -388,16 +388,22 @@ offload_directory() {
 }
 
 sweep_locked() {
-    local command_name kind id path command_path key
+    local refresh="${1:-no}" command_name kind id path command_path key now last
     : > "$DB/tmp/swept.keys"
-    scan_index || return 1
+    now="$(date +%s 2>/dev/null || printf '0')"
+    last="$(cat "$DB/index-scan-time" 2>/dev/null || printf '0')"
+    if [[ "$refresh" == yes || ! -s "$INDEX" || ! "$last" =~ ^[0-9]+$ ]] ||
+        (( now > 0 && (now < last || now - last >= 60) )); then
+        scan_index || return 1
+        printf '%s\n' "$now" > "$DB/index-scan-time.tmp"
+        mv -f "$DB/index-scan-time.tmp" "$DB/index-scan-time"
+    fi
 
     while IFS=$'\t' read -r command_name kind id path command_path; do
         [[ -n "$kind" && -n "$id" && -n "$path" ]] || continue
         key="$kind|$id"
         grep -Fqx "$key" "$DB/tmp/swept.keys" 2>/dev/null && continue
         printf '%s\n' "$key" >> "$DB/tmp/swept.keys"
-
         case "$kind" in
             apt) offload_apt "$id" ;;
             file) offload_file "$id" "$path" ;;
@@ -489,7 +495,13 @@ restore_all_locked() {
 case "${1:-}" in
     sweep)
         acquire_lock || exit 0
-        sweep_locked
+        sweep_locked no
+        result=$?
+        release_lock
+        exit "$result" ;;
+    sweep-refresh)
+        acquire_lock || exit 0
+        sweep_locked yes
         result=$?
         release_lock
         exit "$result" ;;
@@ -511,6 +523,6 @@ case "${1:-}" in
         printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
         printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
     *)
-        printf 'Usage: %s {sweep|restore COMMAND|restore-all|status}\n' "$0" >&2
+        printf 'Usage: %s {sweep|sweep-refresh|restore COMMAND|restore-all|status}\n' "$0" >&2
         exit 2 ;;
 esac
