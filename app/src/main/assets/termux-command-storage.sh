@@ -552,6 +552,104 @@ restore_locked() {
     esac
 }
 
+prepare_script_locked() {
+    local script_arg="$1" target command_name kind id path command_path root
+    [[ -n "$script_arg" ]] || return 0
+    case "$script_arg" in
+        /*) target="$(readlink -m -- "$script_arg" 2>/dev/null || true)" ;;
+        *) target="$(readlink -m -- "$PWD/$script_arg" 2>/dev/null || true)" ;;
+    esac
+    [[ -n "$target" ]] || return 0
+    case "$target" in "$HOME"/*) ;; *) return 0 ;; esac
+
+    if [[ -s "$INDEX" ]]; then
+        while IFS=
+    local command_name kind id path command_path
+    if [[ ! -s "$INDEX" ]]; then
+        if find "$ARCHIVES" -type f -name '*.tar' -print -quit 2>/dev/null | grep -q .; then
+            fail "cold archives exist but the command index is missing."
+            return 1
+        fi
+        return 0
+    fi
+
+    while IFS=$'\t' read -r command_name kind id path command_path; do
+        [[ -n "$command_name" ]] || continue
+        if [[ "$kind" == dir && -n "$command_path" && ! -L "$command_path" ]]; then
+            continue
+        fi
+        restore_locked "$command_name" || {
+            if [[ "$kind" == apt ]] && ! package_is_installed "$id"; then
+                continue
+            fi
+            if [[ "$kind" == dir && -n "$command_path" && ! -L "$command_path" ]]; then
+                continue
+            fi
+            return 1
+        }
+    done < "$INDEX"
+}
+
+case "${1:-}" in
+    sweep)
+        acquire_lock || exit 0
+        sweep_locked no
+        result=$?
+        release_lock
+        exit "$result" ;;
+    sweep-refresh)
+        acquire_lock || exit 0
+        sweep_locked yes
+        result=$?
+        release_lock
+        exit "$result" ;;
+    restore)
+        [[ -n "${2:-}" ]] || exit 1
+        acquire_lock || exit 1
+        restore_locked "$2"
+        result=$?
+        release_lock
+        exit "$result" ;;
+    restore-all)
+        acquire_lock || exit 1
+        restore_all_locked
+        result=$?
+        release_lock
+        exit "$result" ;;
+    prepare-script)
+        [[ -n "${2:-}" ]] || exit 0
+        acquire_lock || exit 1
+        prepare_script_locked "$2"
+        result=$?
+        release_lock
+        exit "$result" ;;
+    status)
+        printf 'Command storage: %s\n' "$STORE"
+        printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
+        printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
+    *)
+        printf 'Usage: %s {sweep|sweep-refresh|restore COMMAND|restore-all|prepare-script FILE|status}\n' "$0" >&2
+        exit 2 ;;
+esac
+\t' read -r command_name kind id path command_path; do
+            [[ "$kind" == repo ]] || continue
+            case "$target" in
+                "$path"/*)
+                    restore_locked "$command_name"
+                    return $? ;;
+            esac
+        done < "$INDEX"
+    fi
+
+    root="$(git_repo_root_for_target "$target" 2>/dev/null || true)"
+    [[ -n "$root" ]] || return 0
+    is_safe_repo_path "$root" || return 0
+    id="$(hash_text "repo|$root")"
+    command_name="__termux_repo_$id"
+    printf '%s\trepo\t%s\t%s\t%s\n' "$command_name" "$id" "$root" "$target" >> "$INDEX"
+    return 0
+}
+
 restore_all_locked() {
     local command_name kind id path command_path
     if [[ ! -s "$INDEX" ]]; then
