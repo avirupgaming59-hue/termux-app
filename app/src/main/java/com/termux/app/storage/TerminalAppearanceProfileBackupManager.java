@@ -245,10 +245,46 @@ public final class TerminalAppearanceProfileBackupManager {
         for (Map.Entry<String, File> entry : getAppearanceAssets().entrySet()) {
             File destination = safeChild(backupDirectory, "files/" + entry.getKey());
             File source = entry.getValue();
-            if (source.isFile()) copyFileAtomically(source, destination);
-            else if (destination.exists() && !destination.delete())
+            if (source.isFile()) {
+                if (filesHaveSameContent(source, destination)) {
+                    // Avoid rewriting large images/fonts just because a small setting changed.
+                    cleanupReplacementTemps(destination);
+                } else {
+                    copyFileAtomically(source, destination);
+                }
+            } else if (destination.exists() && !destination.delete()) {
                 throw new IOException("Could not remove a stale appearance backup asset.");
+            }
         }
+    }
+
+    private static boolean filesHaveSameContent(File source, File destination) throws IOException {
+        if (!destination.isFile() || source.length() != destination.length()) return false;
+        try (FileInputStream sourceInput = new FileInputStream(source);
+             FileInputStream destinationInput = new FileInputStream(destination)) {
+            byte[] sourceBuffer = new byte[32 * 1024];
+            byte[] destinationBuffer = new byte[32 * 1024];
+            while (true) {
+                int sourceRead = sourceInput.read(sourceBuffer);
+                int destinationRead = destinationInput.read(destinationBuffer);
+                if (sourceRead != destinationRead) return false;
+                if (sourceRead == -1) return true;
+                for (int i = 0; i < sourceRead; i++) {
+                    if (sourceBuffer[i] != destinationBuffer[i]) return false;
+                }
+            }
+        }
+    }
+
+    /** Remove only this manager's abandoned atomic-replacement files after the backup is verified. */
+    private static void cleanupReplacementTemps(File destination) throws IOException {
+        File parent = destination.getParentFile();
+        File temporary = new File(parent, "." + destination.getName() + ".tmp");
+        File previous = new File(parent, "." + destination.getName() + ".previous");
+        if (temporary.exists() && !temporary.delete())
+            throw new IOException("Could not remove an abandoned appearance backup temporary file.");
+        if (previous.exists() && !previous.delete())
+            throw new IOException("Could not remove an obsolete appearance backup replacement.");
     }
 
     private static void copyAppearanceAssetsToHome(File backupDirectory) throws IOException {
