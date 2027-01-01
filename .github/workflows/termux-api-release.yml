@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: termux-api-signed-release
+  group: termux-api-signed-release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
