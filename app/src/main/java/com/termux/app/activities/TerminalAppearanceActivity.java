@@ -39,6 +39,7 @@ import com.termux.app.storage.TerminalAppearanceManager;
 import com.termux.app.storage.TerminalCustomizationManager;
 import com.termux.app.storage.TerminalAppearanceProfileBackupManager;
 import com.termux.app.storage.TerminalWallpaperController;
+import com.termux.app.storage.AdaptiveStorageEngine;
 
 /** GUI for common Termux styling controls; no large shell scripts need to be pasted. */
 public class TerminalAppearanceActivity extends AppCompatActivity {
@@ -277,6 +278,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 R.string.terminal_appearance_saved_local_only, Toast.LENGTH_LONG).show();
             updatePersistentBackupStatus();
             TermuxActivity.updateTermuxActivityStyling(this, false);
+            AdaptiveStorageEngine.schedule(this);
         } catch (Exception error) {
             showError(error);
         }
@@ -406,6 +408,7 @@ public class TerminalAppearanceActivity extends AppCompatActivity {
                 try {
                     TerminalAppearanceManager.importSystemFont(fonts.get(which));
                     TerminalAppearanceProfileBackupManager.refreshAssets(this);
+                    AdaptiveStorageEngine.schedule(this);
                     TermuxActivity.updateTermuxActivityStyling(this, false);
                     Toast.makeText(this, R.string.terminal_appearance_font_saved, Toast.LENGTH_LONG).show();
                 } catch (Exception error) {

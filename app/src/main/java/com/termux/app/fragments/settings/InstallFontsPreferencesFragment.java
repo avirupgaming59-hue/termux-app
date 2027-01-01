@@ -18,6 +18,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.security.TermuxSecurityPolicy;
 import com.termux.app.storage.TermuxTemporaryStorageManager;
+import com.termux.app.storage.AdaptiveStorageEngine;
 
 import org.json.JSONException;
 
@@ -227,6 +228,7 @@ public class InstallFontsPreferencesFragment extends PreferenceFragmentCompat {
             try {
                 Context appContext = activity.getApplicationContext();
                 NerdFontInstaller.downloadAndInstall(appContext, font);
+                AdaptiveStorageEngine.schedule(appContext);
                 MAIN_HANDLER.post(() -> {
                     if (progress.isShowing()) progress.dismiss();
                     Toast.makeText(activity, R.string.nerd_font_install_success, Toast.LENGTH_LONG).show();

@@ -233,6 +233,15 @@
             android:name=".shared.activities.ReportActivity$ReportActivityBroadcastReceiver"
             android:exported="false" />
 
+        <!-- Private shell-prompt signal; exported=false prevents external apps from triggering it. -->
+        <receiver
+            android:name=".app.storage.AdaptiveStorageEngineReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.termux.action.ADAPTIVE_STORAGE_TICK" />
+            </intent-filter>
+        </receiver>
+
 
 
 
@@ -244,6 +253,11 @@
         <!-- Required by WeeklyDriveBackupScheduler's persisted seven-day JobScheduler task. -->
         <service
             android:name=".app.storage.WeeklyDriveBackupJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".app.storage.AdaptiveStorageEngineJobService"
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
