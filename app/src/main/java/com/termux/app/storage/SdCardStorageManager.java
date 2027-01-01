@@ -42,6 +42,52 @@ public final class SdCardStorageManager {
         return value == null ? null : Uri.parse(value);
     }
 
+    /** Restore every cold command bundle before removing the workspace hooks or SD permission. */
+    private static void restoreCommandStorageBeforeDeactivate(Context context, File workspace) throws IOException {
+        File manager = new File(workspace, "Termux-Command-Store/command-storage.sh");
+        if (!manager.isFile()) return;
+        if (!verifyConfiguredWorkspace(context))
+            throw new IOException("The SD workspace is unavailable. Reconnect the SD card before disabling it so cold commands can be restored.");
+
+        File bash = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR, "bash");
+        if (!bash.isFile() || !bash.canExecute())
+            throw new IOException("The internal Termux Bash runtime is unavailable; the SD workspace was not disabled.");
+
+        ProcessBuilder builder = new ProcessBuilder(
+            bash.getAbsolutePath(), manager.getAbsolutePath(), "restore-all");
+        java.util.Map<String, String> environment = builder.environment();
+        environment.put("PREFIX", TermuxConstants.TERMUX_PREFIX_DIR_PATH);
+        environment.put("HOME", TermuxConstants.TERMUX_HOME_DIR_PATH);
+        environment.put("WORKSPACE", workspace.getCanonicalPath());
+        environment.put("TERMUX_SD_WORKSPACE", workspace.getCanonicalPath());
+        environment.put("TERMUX_COMMAND_STORAGE_ROOT",
+            new File(workspace, "Termux-Command-Store").getCanonicalPath());
+        environment.put("PATH", TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + ":" +
+            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/applets");
+        builder.redirectErrorStream(true);
+
+        Process process = builder.start();
+        StringBuilder outputText = new StringBuilder();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+            new java.io.InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (outputText.length() < 4096) outputText.append(line).append('\n');
+            }
+        }
+        final int exitCode;
+        try {
+            exitCode = process.waitFor();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            process.destroy();
+            throw new IOException("Command storage restoration was interrupted; the SD workspace remains active.", interrupted);
+        }
+        if (exitCode != 0)
+            throw new IOException("Could not restore every cold command bundle. The SD workspace remains active. " +
+                outputText.toString().trim());
+    }
+
     /** Select, map, test and activate a removable SD-card directory. */
     public static File activate(Context context, Uri treeUri, int grantFlags) throws IOException {
         if (treeUri == null) throw new IOException("No SD-card folder was selected.");
@@ -121,6 +167,7 @@ public final class SdCardStorageManager {
         String path = getWorkspacePath(context);
         if (path != null) {
             File workspace = new File(path).getCanonicalFile();
+            restoreCommandStorageBeforeDeactivate(context, workspace);
             removeShellStartupIntegration();
             File script = new File(workspace, INIT_SCRIPT_NAME);
             if (script.exists()) {
