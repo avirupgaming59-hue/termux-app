@@ -250,31 +250,14 @@ restore_locked() {
 }
 restore_all_locked() {
   local command_name kind id path
-  while IFS=
-  sweep)
-    acquire_lock || exit 0
-    sweep_locked
-    release_lock ;;
-  restore)
-    [[ -n "${2:-}" ]] || exit 1
-    acquire_lock || exit 1
-    restore_locked "$2"; result=$?
-    release_lock
-    exit "$result" ;;
-  restore-all)
-    acquire_lock || exit 1
-    restore_all_locked; result=$?
-    release_lock
-    exit "$result" ;;
-  status)
-    printf 'Command storage: %s\n' "$STORE"
-    printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
-    printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
-  *)
-    printf 'Usage: %s {sweep|restore COMMAND|status}\n' "$0" >&2
-    exit 2 ;;
-esac
-\t' read -r command_name kind id path; do
+  if [[ ! -s "$INDEX" ]]; then
+    if find "$ARCHIVES" -type f -name '*.tar' -print -quit 2>/dev/null | grep -q .; then
+      fail "cold archives exist but the command index is missing."
+      return 1
+    fi
+    return 0
+  fi
+  while IFS=$'\t' read -r command_name kind id path; do
     [[ -n "$command_name" ]] || continue
     restore_locked "$command_name" || {
       # Ignore stale dpkg mappings only when the package was explicitly removed.
@@ -296,11 +279,16 @@ case "${1:-}" in
     restore_locked "$2"; result=$?
     release_lock
     exit "$result" ;;
+  restore-all)
+    acquire_lock || exit 1
+    restore_all_locked; result=$?
+    release_lock
+    exit "$result" ;;
   status)
     printf 'Command storage: %s\n' "$STORE"
     printf 'Indexed commands: %s\n' "$(wc -l < "$INDEX" 2>/dev/null || printf '0')"
     printf 'Cold archives: %s\n' "$(find "$ARCHIVES" -type f -name '*.tar' 2>/dev/null | wc -l)" ;;
   *)
-    printf 'Usage: %s {sweep|restore COMMAND|status}\n' "$0" >&2
+    printf 'Usage: %s {sweep|restore COMMAND|restore-all|status}\n' "$0" >&2
     exit 2 ;;
 esac
