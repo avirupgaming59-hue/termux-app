@@ -3,34 +3,35 @@
 ## Lifecycle
 
 1. At the end of each completed interactive Bash/Zsh command, the prompt hook runs a synchronous storage sweep before showing the next prompt.
-2. A command index maps command names to the relevant executable bundle.
-3. The manager creates an archive on the SD card, verifies its SHA-256 digest, records the digest internally, and only then removes eligible internal executable files.
-4. When a cold command is entered again, Bash/Zsh command-not-found handling restores its bundle, clears the shell's command hash, and retries the original command.
-5. Before removing a file or package directory, the manager checks same-UID processes' executable paths, working directories, open descriptors and, for Node bundles, command lines. Active files are kept internal.
+2. A command index maps command names to the relevant apt package, standalone executable, global module or eligible Git repository bundle.
+3. The manager creates a tar archive on the SD card, verifies its SHA-256 digest, records the digest internally, and only then removes the eligible internal payload.
+4. When a cold command is entered again, Bash/Zsh command-not-found handling restores all indexed cold bundles, clears the shell command hash and retries the original command. Restoring all cold bundles ensures package tools and their already-indexed command dependencies are ready before execution.
+5. Before removing a file or bundle, the manager checks same-UID processes' executable paths, working directories, open descriptors and, for module/repository bundles, command lines. A live reference keeps the bundle internal.
 
-There is no seven-day inactivity requirement and no fixed archive-size or file-count ceiling. A scan of the command index is cached briefly to avoid running dpkg queries on every prompt; package-manager wrappers force a fresh scan after install/update/remove operations.
+There is no seven-day inactivity requirement and no fixed archive-size or file-count ceiling. The command index is cached briefly to avoid running dpkg queries on every prompt; package-manager wrappers force a fresh scan after install/update/remove operations. The sweep runs synchronously before the next interactive prompt, so a large archive can delay that prompt.
 
 ## Supported bundles
 
-- Executable files owned by installed Termux apt/dpkg packages and located in `$PREFIX/bin`. The full set of executable entry points from the owning package is stored as one archive.
+- For non-essential installed Termux apt/dpkg packages with a command under `$PREFIX/bin`, the package-owned regular runtime files under `$PREFIX/bin`, `$PREFIX/lib`, `$PREFIX/libexec` and `$PREFIX/share` are stored together. Shared-library files (`.so`), configuration under `$PREFIX/etc`, package database files, headers, man pages, docs and locale files are retained internally.
 - Standalone executable files in `$PREFIX/bin`, `$HOME/bin`, `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin` and `$HOME/.bun/bin`.
-- Global npm/Bun command symlinks whose targets resolve inside `$PREFIX/lib/node_modules` or `$HOME/.bun/install/global/node_modules`. The containing module directory is archived as one bundle, provided its symlinks remain inside that module directory.
+- Global npm/Bun command symlinks whose targets resolve inside `$PREFIX/lib/node_modules` or `$HOME/.bun/install/global/node_modules`. The containing module directory is archived as one bundle, provided all its symlinks remain inside that module directory.
+- A Git checkout under HOME when an executable command or launcher exposed from one of the supported PATH folders resolves inside that repository. The repository root is archived as one bundle only if it is not under protected directories and no process is using the repository. A manual checkout invoked directly as `python /path/to/script.py` without a supported PATH launcher is not discovered automatically.
 
-This includes global npm-installed tools such as OpenCode when installed in the supported global module layout. The SD card stores archives only; Termux restores files into internal executable paths before they run.
+This includes globally npm-installed tools such as OpenCode when installed in the supported global module layout. A DarkFly checkout is detected only when its executable launcher is exposed through a supported PATH folder; direct Python-script invocations without such a launcher are outside this initial adapter.
 
 ## Retained internally
 
-- Shared libraries and runtime data beneath `$PREFIX/lib`, shell binaries, essential tools and package managers.
+- Shared libraries (`.so`), interpreters, shell binaries, essential tools and package managers.
 - dpkg status and package metadata under `$PREFIX/var/lib/dpkg`.
-- Configuration, Termux sessions, credentials and user data under `$HOME`.
-- Any executable or module directory that is referenced by a live process, contains an unsafe external symlink, or falls outside the allowlisted command locations.
+- Configuration, Termux sessions, credentials and protected folders such as `$HOME/.ssh`, `$HOME/.gnupg`, `$HOME/.config`, `$HOME/.termux`, `$HOME/storage`, `$HOME/.npm`, `$HOME/.bun` and cache/state directories.
+- Any executable or bundle referenced by a live process, containing unsafe external symlinks, or outside the allowlisted locations.
 
-Package-management commands (apt, apt-get, dpkg, pkg, npm, Bun, pip, pipx, Cargo, Go and RubyGems) restore all cold bundles before changing package state, then refresh the index after the operation. Disabling the SD workspace also restores all cold bundles first. If the card, index, checksum or archive is unavailable, deactivation is refused rather than leaving known cold commands behind.
+Package-management commands (apt, dpkg, pkg, npm, pnpm, Yarn, Bun, pip, pipx, uv, Poetry, Cargo, Go and RubyGems) restore cold bundles before changing package state and refresh the command index after the operation. Disabling the SD workspace also restores all cold bundles first. If the card, index, checksum or archive is unavailable, deactivation is refused rather than knowingly leaving cold commands behind.
 
-## Boundaries
+## Platform boundaries
 
-This targets unrooted Android 11 Termux. Shared-storage SD paths are used as an archive, not as an executable filesystem; no root, symlinks on SD or mount operation is required.
+This targets unrooted Android 11 Termux. Shared-storage SD paths are used as an archive, not as an executable filesystem; no root, mount or SD symlink is required. A restored tool executes from its original internal Termux path.
 
-It does not relocate arbitrary project directories, Python site-packages, manual Git clones (including a DarkFly checkout not installed through a supported command bundle), shared libraries, or the entire `$PREFIX`. For these paths there is no reliable command-to-data ownership relation. Moving them automatically could remove user data or break unrelated commands.
+This is not a blanket relocation of every file installed by every ecosystem. Python site-packages, arbitrary project directories, manually invoked scripts outside the indexed command roots, shared libraries, package database and the entire `$PREFIX` are not automatically moved. Those require additional package-manager-specific dependency adapters. The current release is a command-bundle tier, not a universal filesystem mover.
 
-There is no software-imposed size cap, but the SD card still has finite capacity. Archive creation, restore and package-manager operations fail closed on a missing card, checksum mismatch, unsafe path, active process or storage error. Cold commands require the SD card to remain available; if it is removed, reinsert it before using those commands.
+There is no software-imposed size cap, but SD capacity is finite. Archive creation, restore and package-manager operations fail closed on a missing card, checksum mismatch, unsafe path, active process or storage error. Cold commands require the SD card to remain available; reinsert it before using them if it was removed. This implementation is triggered by interactive Bash/Zsh prompts; non-interactive shell jobs that do not return to a prompt are not swept until a later interactive prompt runs.
