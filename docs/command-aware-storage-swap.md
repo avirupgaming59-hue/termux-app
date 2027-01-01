@@ -1,34 +1,36 @@
 # Command-Aware Storage Swap
 
-## Intended lifecycle
+## Lifecycle
 
-1. At the end of a completed interactive command, the Bash/Zsh prompt hook runs an SD-store sweep. There is no seven-day age test and no arbitrary 512 MiB / 30,000-file cap.
-2. The command index maps command names to their cold-storage bundle.
-3. The sweep archives eligible executable entry points to `$WORKSPACE/Termux-Command-Store`, verifies each archive, records its SHA-256 digest in the internal Termux prefix, and only then removes the internal copy.
-4. When a later command lookup fails because its entry point is cold, Bash's `command_not_found_handle` or Zsh's `command_not_found_handler` asks the manager to verify and restore the bundle before retrying the requested command.
-5. Before removing a file, the manager checks same-UID processes' executable, cwd, open descriptors and (for Node package bundles) command lines. A live reference keeps the bundle hot.
+1. At the end of each completed interactive Bash/Zsh command, the prompt hook runs a synchronous storage sweep before showing the next prompt.
+2. A command index maps command names to the relevant executable bundle.
+3. The manager creates an archive on the SD card, verifies its SHA-256 digest, records the digest internally, and only then removes eligible internal executable files.
+4. When a cold command is entered again, Bash/Zsh command-not-found handling restores its bundle, clears the shell's command hash, and retries the original command.
+5. Before removing a file or package directory, the manager checks same-UID processes' executable paths, working directories, open descriptors and, for Node bundles, command lines. Active files are kept internal.
 
-## Supported bundle types in this first implementation
+There is no seven-day inactivity requirement and no fixed archive-size or file-count ceiling. A scan of the command index is cached briefly to avoid running dpkg queries on every prompt; package-manager wrappers force a fresh scan after install/update/remove operations.
 
-- Termux apt/dpkg-owned ELF executables in `$PREFIX/bin`.
-- Standalone ELF executables in the usual Termux user command directories: `$PREFIX/bin`, ``$HOME/bin`, `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`, and `$HOME/.bun/bin`.
-- Global npm/Bun command symlinks whose targets resolve inside `$PREFIX/lib/node_modules` or `$HOME/.bun/install/global/node_modules`; the containing package directory is archived as one bundle.
+## Supported bundles
 
-The command index remains on the SD card so cold commands can still be identified. Archive digests remain in the internal private prefix, so an altered archive is rejected instead of extracted.
+- Executable files owned by installed Termux apt/dpkg packages and located in `$PREFIX/bin`. The full set of executable entry points from the owning package is stored as one archive.
+- Standalone executable files in `$PREFIX/bin`, `$HOME/bin`, `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin` and `$HOME/.bun/bin`.
+- Global npm/Bun command symlinks whose targets resolve inside `$PREFIX/lib/node_modules` or `$HOME/.bun/install/global/node_modules`. The containing module directory is archived as one bundle, provided its symlinks remain inside that module directory.
 
-## Intentionally retained internally
+This includes global npm-installed tools such as OpenCode when installed in the supported global module layout. The SD card stores archives only; Termux restores files into internal executable paths before they run.
 
-- Shared libraries under `$PREFIX/lib`, shell runtimes and package-manager / archive / checksum tools.
+## Retained internally
+
+- Shared libraries and runtime data beneath `$PREFIX/lib`, shell binaries, essential tools and package managers.
 - dpkg status and package metadata under `$PREFIX/var/lib/dpkg`.
-- Configuration under `$PREFIX/etc`, user data under `$HOME`, Termux sessions and credentials.
-- Scripts with shebangs, files outside supported command roots, and any binary or package directory referenced by a live process.
+- Configuration, Termux sessions, credentials and user data under `$HOME`.
+- Any executable or module directory that is referenced by a live process, contains an unsafe external symlink, or falls outside the allowlisted command locations.
 
-This is designed for an unrooted Android 11 Termux installation. The SD card is a data archive, not an executable filesystem; commands are copied back to the app-private executable prefix before they run. The engine does not mount SD storage, create symlinks on it, or require root.
+Package-management commands (apt, apt-get, dpkg, pkg, npm, Bun, pip, pipx, Cargo, Go and RubyGems) restore all cold bundles before changing package state, then refresh the index after the operation. Disabling the SD workspace also restores all cold bundles first. If the card, index, checksum or archive is unavailable, deactivation is refused rather than leaving known cold commands behind.
 
-## Operational notes
+## Boundaries
 
-- The manager is invoked synchronously before the next prompt is drawn, so the user does not race a background mover while entering the next command. A large archive can make the next prompt take longer.
-- If the SD card is unavailable, archive verification fails, internal free space is insufficient, or a process is still using a file, the source stays in place.
-- Package managers, core shell utilities, script interpreters, and common runtime packages are pinned. apt/dpkg updates are reconciled by rescanning command paths at the next prompt.
-- This initial implementation intentionally does not relocate arbitrary project directories, pip site-packages, arbitrary Git clones (including a manually run DarkFly checkout), Termux's shared libraries, or the entire `$PREFIX`. Those do not have a reliable package-to-command ownership mapping and require dedicated adapters; moving them blindly can break unrelated installed tools or destroy live state.
-- The absence of a size cap does not create extra physical space: if the SD card fills or the internal prefix cannot hold a restored bundle, migration/restoration fails closed and leaves the verified archive/source untouched.
+This targets unrooted Android 11 Termux. Shared-storage SD paths are used as an archive, not as an executable filesystem; no root, symlinks on SD or mount operation is required.
+
+It does not relocate arbitrary project directories, Python site-packages, manual Git clones (including a DarkFly checkout not installed through a supported command bundle), shared libraries, or the entire `$PREFIX`. For these paths there is no reliable command-to-data ownership relation. Moving them automatically could remove user data or break unrelated commands.
+
+There is no software-imposed size cap, but the SD card still has finite capacity. Archive creation, restore and package-manager operations fail closed on a missing card, checksum mismatch, unsafe path, active process or storage error. Cold commands require the SD card to remain available; if it is removed, reinsert it before using those commands.
