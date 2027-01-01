@@ -140,6 +140,8 @@ public final class AdaptiveStorageEngine {
 
             File parent = destination.getParentFile();
             ensureDirectory(parent);
+            long requiredBytes = snapshot.totalBytes + 16L * 1024L * 1024L;
+            if (parent.getUsableSpace() < requiredBytes) continue;
             File staging = new File(parent,
                 "." + destination.getName() + ".adaptive-stage-" + UUID.randomUUID());
             if (!staging.mkdirs())
@@ -154,7 +156,7 @@ public final class AdaptiveStorageEngine {
                 }
 
                 // Re-check open descriptors and every source byte immediately before publication.
-                        if (hasOpenFileUnder(source, collectOpenFilePaths())) continue;
+                if (hasOpenFileUnder(source, collectOpenFilePaths())) continue;
                 if (!treeStillMatches(source, snapshot)) continue;
                 if (destination.exists()) continue;
                 if (!staging.renameTo(destination))
@@ -414,7 +416,7 @@ public final class AdaptiveStorageEngine {
 
     private static File safeChild(File root, String relativePath) throws IOException {
         if (relativePath == null || relativePath.startsWith("/") ||
-            relativePath.indexOf('\\\\') >= 0)
+            relativePath.indexOf((char) 92) >= 0)
             throw new IOException("Invalid adaptive storage relative path.");
 
         File absoluteRoot = root.getAbsoluteFile();
