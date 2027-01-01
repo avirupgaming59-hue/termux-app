@@ -232,9 +232,9 @@ jobs:
           ### Command-Aware Storage Swap
           - On each completed interactive Bash/Zsh command, the next prompt runs a local storage sweep; there is no seven-day age requirement or fixed cache size/file-count cap.
           - When a later command lookup fails because its executable is cold, the command-not-found handler verifies its archive and restores it before retrying.
-          - Supports apt/dpkg-owned ELF entry points in $PREFIX/bin, standalone ELF tools in common Termux user bin folders, and global npm/Bun command bundles.
+          - Supports apt/dpkg-owned executable and package runtime payloads, standalone command files in common Termux bin folders, global npm/Bun module bundles, and eligible Git repositories exposed through a supported PATH launcher.
           - Checks same-UID process executable paths, working directories, open descriptors and Node process command lines before removing a bundle.
-          - Keeps shared libraries, shell runtimes, package databases, configuration and user data internal. The SD card stores archives only; commands execute from the internal prefix.
+          - Keeps shared .so libraries, shell runtimes, package databases, configuration, credentials and protected user folders internal. The SD card stores archives only; commands execute from the internal prefix.
           - Disabling the SD workspace first restores cold bundles. If restoration cannot be verified, the workspace remains active.
 
 
