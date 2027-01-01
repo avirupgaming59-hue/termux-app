@@ -220,7 +220,7 @@ public final class AdaptiveStorageEngine {
     static boolean isOldEnoughForOffload(long accessTimeSeconds, long modifiedTimeSeconds,
                                          long cutoffSeconds) {
         return accessTimeSeconds > 0L && modifiedTimeSeconds > 0L &&
-            accessTimeSeconds <= cutoffSeconds && modifiedTimeSeconds <= cutoffSeconds;
+            accessTimeSeconds < cutoffSeconds && modifiedTimeSeconds < cutoffSeconds;
     }
 
     private static TreeSnapshot inspectOldTree(File root, long cutoffSeconds,
