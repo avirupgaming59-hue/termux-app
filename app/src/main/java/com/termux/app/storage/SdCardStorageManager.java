@@ -310,7 +310,7 @@ public final class SdCardStorageManager {
         String bunCache = bunCacheDirectory.getCanonicalPath();
 
         // Retire the old app-managed XDG redirect without touching any user-selected XDG path.
-        script.append("case \"$XDG_CACHE_HOME\" in ");
+        script.append("case \"$XDG_CACHE_HOME\" in ")
             .append(shellQuote(legacyXdgCache)).append("|")
             .append(shellQuote(legacyXdgCache + File.separator)).append("*) unset XDG_CACHE_HOME ;; esac\n");
 
