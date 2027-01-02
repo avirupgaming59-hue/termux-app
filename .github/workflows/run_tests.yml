@@ -31,6 +31,9 @@ jobs:
     - name: Validate command storage helper syntax
       shell: bash
       run: bash -n app/src/main/assets/termux-command-storage.sh
+    - name: Validate automatic swap smoke test syntax
+      shell: bash
+      run: bash -n app/src/test/command-storage-auto-swap-test.sh
     - name: Exercise automatic command storage swap lifecycle
       shell: bash
       run: bash app/src/test/command-storage-auto-swap-test.sh
