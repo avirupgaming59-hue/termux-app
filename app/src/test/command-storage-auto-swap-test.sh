@@ -34,11 +34,13 @@ archive_count="$(find "$TERMUX_COMMAND_STORAGE_ROOT/archives" -type f -name '*.t
 bash "$MANAGER" restore auto-swap-alpha
 [[ -x "$PREFIX/bin/auto-swap-alpha" ]]
 [[ ! -e "$PREFIX/bin/auto-swap-beta" ]]
-[[ "$("$PREFIX/bin/auto-swap-alpha")" == "automatic-swap-ok" ]]
+alpha_output=$("$PREFIX/bin/auto-swap-alpha")
+[[ "$alpha_output" == "automatic-swap-ok" ]]
 
 # The second cold command remains recoverable independently.
 bash "$MANAGER" restore auto-swap-beta
 [[ -x "$PREFIX/bin/auto-swap-beta" ]]
-[[ "$("$PREFIX/bin/auto-swap-beta")" == "automatic-swap-ok" ]]
+beta_output=$("$PREFIX/bin/auto-swap-beta")
+[[ "$beta_output" == "automatic-swap-ok" ]]
 
 echo "Automatic command storage swap smoke test passed."
