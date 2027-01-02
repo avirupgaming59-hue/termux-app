@@ -21,7 +21,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: termux-app-command-aware-storage-v0-118-37-code150
+  group: termux-app-automatic-storage-swap-v0-118-38-code151
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       actions: read
     env:
       TERMUX_PACKAGE_VARIANT: apt-android-7
-      TERMUX_APP_VERSION_NAME: "0.118.37"
-      TERMUX_APK_VERSION_TAG: "0.118.37-command-aware-storage-swap"
+      TERMUX_APP_VERSION_NAME: "0.118.38"
+      TERMUX_APK_VERSION_TAG: "0.118.38-automatic-command-storage-swap"
       TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
-      RELEASE_TAG: "v0.118.37-command-aware-storage-swap.1"
+      RELEASE_TAG: "v0.118.38-automatic-command-storage-swap.1"
       EXPECTED_CERT_SHA256: "95564e1bdbaff083bad96645e687bc757dde652c2ccbaddfc645e4aca8f3eca8"
     steps:
       - name: Checkout exact source
@@ -77,6 +77,12 @@ jobs:
           set -euo pipefail
           bash -n app/src/main/assets/termux-command-storage.sh
 
+      - name: Exercise automatic command storage swap lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash app/src/test/command-storage-auto-swap-test.sh
+
       - name: Run Android lint and production release build (unit tests run by dedicated workflow)
         shell: bash
         run: |
@@ -88,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          APK="app/build/outputs/apk/release/termux-app_0.118.37-command-aware-storage-swap_universal.apk"
+          APK="app/build/outputs/apk/release/termux-app_0.118.38-automatic-command-storage-swap_universal.apk"
           if [[ ! -s "$APK" ]]; then
             echo "::error::Expected universal release APK was not created."
             find app/build/outputs/apk -type f -name '*.apk' -print || true
@@ -98,7 +104,7 @@ jobs:
           unzip -tq "$APK"
           "$TOOLS/zipalign" -c -v 4 "$APK" > dist/ZIPALIGN-UNSIGNED.txt
           "$TOOLS/aapt" dump badging "$APK" > dist/APK-BADGING-UNSIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='150' versionName='0.118.37'" dist/APK-BADGING-UNSIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='151' versionName='0.118.38'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-UNSIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-UNSIGNED.txt
@@ -137,8 +143,8 @@ jobs:
           printf '%s' "$TERMUX_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
 
-          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.37-command-aware-storage-swap_universal.apk"
-          OUTPUT_APK="dist/Termux-0.118.37-Command-Aware-Storage-Swap-universal-signed-v1-v2-v3.apk"
+          INPUT_APK="app/build/outputs/apk/release/termux-app_0.118.38-automatic-command-storage-swap_universal.apk"
+          OUTPUT_APK="dist/Termux-0.118.38-Automatic-Command-Storage-Swap-universal-signed-v1-v2-v3.apk"
           test -s "$INPUT_APK"
 
           "$TOOLS/apksigner" sign \
@@ -164,7 +170,7 @@ jobs:
 
           "$TOOLS/zipalign" -c -v 4 "$OUTPUT_APK" > dist/ZIPALIGN-SIGNED.txt
           "$TOOLS/aapt" dump badging "$OUTPUT_APK" > dist/APK-BADGING-SIGNED.txt
-          grep -Fq "package: name='com.termux' versionCode='150' versionName='0.118.37'" dist/APK-BADGING-SIGNED.txt
+          grep -Fq "package: name='com.termux' versionCode='151' versionName='0.118.38'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "sdkVersion:'21'" dist/APK-BADGING-SIGNED.txt
           grep -Fq "targetSdkVersion:'28'" dist/APK-BADGING-SIGNED.txt
@@ -179,8 +185,8 @@ jobs:
           Application: Termux
           Package: com.termux
           Application ID: com.termux (explicitly pinned)
-          Version: 0.118.37
-          Version code: 150
+          Version: 0.118.38
+          Version code: 151
           Update compatibility: same package ID and preserved production signing certificate
           Package variant: apt-android-7
           APK: universal
@@ -203,9 +209,9 @@ jobs:
       - name: Upload signed APK and verification evidence
         uses: actions/upload-artifact@v6
         with:
-          name: termux-0.118.37-command-aware-storage-swap-signed
+          name: termux-0.118.38-automatic-command-storage-swap-signed
           path: |
-            dist/Termux-0.118.37-Command-Aware-Storage-Swap-universal-signed-v1-v2-v3.apk
+            dist/Termux-0.118.38-Automatic-Command-Storage-Swap-universal-signed-v1-v2-v3.apk
             dist/SHA256SUMS.txt
             dist/SIGNING-INFO.txt
             dist/VERIFY-V1.txt
@@ -225,13 +231,14 @@ jobs:
         run: |
           set -euo pipefail
           cat > dist/RELEASE-NOTES.md <<'EOF'
-          ## Termux 0.118.37 — Command-Aware Storage Swap
+          ## Termux 0.118.38 — Automatic Command Storage Swap
 
           This release adds a command-aware SD cold-storage manager.
 
-          ### Command-Aware Storage Swap
-          - On each completed interactive Bash/Zsh command, the next prompt runs a local storage sweep; there is no seven-day age requirement or fixed cache size/file-count cap.
-          - When a later command lookup fails because its executable is cold, the command-not-found handler verifies its archive and restores it before retrying.
+          ### Automatic Command Storage Swap
+          - No manual swap command is required after SD workspace activation. The automatically installed Bash/Zsh prompt hook sweeps eligible command bundles after each completed interactive command and clears the shell command cache after a successful offload.
+          - When a cold command is invoked again, only that command's verified bundle is restored before retrying; unrelated cold bundles remain on SD. Any pre-existing user command-not-found handler is preserved.
+          - There is no seven-day inactivity threshold or fixed archive-size/file-count cap for command bundles.
           - Supports apt/dpkg-owned executable/runtime payloads, standalone command files in common Termux bin folders, global npm/Bun module bundles, and eligible Git repositories discovered through PATH launchers or supported script-interpreter invocations.
           - Checks same-UID process executable paths, working directories, open descriptors and Node process command lines before removing a bundle.
           - Keeps shared .so libraries, shell runtimes, package databases, configuration, credentials and protected user folders internal. The SD card stores archives only; commands execute from the internal prefix.
@@ -239,7 +246,7 @@ jobs:
 
 
           ### Compatibility and verification
-          - Package: com.termux; version: 0.118.37; versionCode: 150.
+          - Package: com.termux; version: 0.118.38; versionCode: 151.
           - Package variant: apt-android-7; universal APK.
           - Existing production signing certificate is preserved for update compatibility.
           - CI verifies APK metadata, archive integrity, ZIP alignment, and APK Signature Schemes V1, V2 and V3.
@@ -247,8 +254,8 @@ jobs:
           - Physical-device testing is not performed by CI. Back up Termux data before installing.
           EOF
 
-          RELEASE_APK="dist/Termux-0.118.37-Command-Aware-Storage-Swap-universal-signed-v1-v2-v3.apk"
-          RELEASE_TITLE="Termux 0.118.37 — Command-Aware Storage Swap (signed)"
+          RELEASE_APK="dist/Termux-0.118.38-Automatic-Command-Storage-Swap-universal-signed-v1-v2-v3.apk"
+          RELEASE_TITLE="Termux 0.118.38 — Automatic Command Storage Swap (signed)"
           RELEASE_ASSETS=(
             "$RELEASE_APK"
             dist/SHA256SUMS.txt
