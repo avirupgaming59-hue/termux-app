@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.. && pwd)"
 MANAGER="$ROOT/app/src/main/assets/termux-command-storage.sh"
 TEMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TEMP_ROOT"' EXIT
@@ -16,7 +16,7 @@ export PATH="$PREFIX/bin:/usr/bin:/bin"
 mkdir -p "$PREFIX/bin" "$HOME" "$WORKSPACE"
 for command_name in auto-swap-alpha auto-swap-beta; do
     cat > "$PREFIX/bin/$command_name" <<'COMMAND'
-#!/system/bin/sh
+#!/usr/bin/env sh
 printf '%s\n' "automatic-swap-ok"
 COMMAND
     chmod 0755 "$PREFIX/bin/$command_name"
