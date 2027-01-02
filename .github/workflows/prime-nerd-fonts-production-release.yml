@@ -77,6 +77,12 @@ jobs:
           set -euo pipefail
           bash -n app/src/main/assets/termux-command-storage.sh
 
+      - name: Validate automatic swap smoke test syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n app/src/test/command-storage-auto-swap-test.sh
+
       - name: Exercise automatic command storage swap lifecycle
         shell: bash
         run: |
